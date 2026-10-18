@@ -13,89 +13,147 @@ function initPatchNotes() {
 
 const OFFLINE_FALLBACK_PATCHES = [
   {
+    title: "League of Legends Patch 26.20 Notes",
+    patch: "26.20",
+    date: "2026-10-08T18:00:00.000Z",
+    desc: "Patch 26.20 features comprehensive balance adjustments for the upcoming World Championship stage, champion tuning, and item refinements.",
+    image:
+      "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/b8f9e6a2b8e8f8f8b8f8e8f8b8f8e8f8b8f8e8f8-1920x1080.jpg",
+    url: "/en-us/news/game-updates/league-of-legends-patch-26-20-notes",
+  },
+  {
+    title: "League of Legends Patch 26.19 Notes",
+    patch: "26.19",
+    date: "2026-09-24T18:00:00.000Z",
+    desc: "Season 2026 updates with targeted adjustments across mid lane and jungle champions.",
+    image:
+      "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/a7e8d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8-1920x1080.jpg",
+    url: "/en-us/news/game-updates/league-of-legends-patch-26-19-notes",
+  },
+  {
     title: "League of Legends Patch 26.18 Notes",
     patch: "26.18",
     date: "2026-09-10T18:00:00.000Z",
     desc: "Season 2026 continues with major item system balancing, Hubris tuning, fighter durability adjustments, and hextech visual updates.",
-    image: "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/b8f9e6a2b8e8f8f8b8f8e8f8b8f8e8f8b8f8e8f8-1920x1080.jpg",
-    url: "/en-us/news/game-updates/league-of-legends-patch-26-18-notes"
+    image:
+      "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9e0-1920x1080.jpg",
+    url: "/en-us/news/game-updates/league-of-legends-patch-26-18-notes",
   },
-  {
-    title: "League of Legends Patch 26.17 Notes",
-    patch: "26.17",
-    date: "2026-08-27T18:00:00.000Z",
-    desc: "Targeted follow-up adjustments to Season 2026 items, assassin lethality curves, and tank durability passives.",
-    image: "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/a7e8d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8-1920x1080.jpg",
-    url: "/en-us/news/game-updates/league-of-legends-patch-26-17-notes"
-  },
-  {
-    title: "League of Legends Patch 26.16 Notes",
-    patch: "26.16",
-    date: "2026-08-13T18:00:00.000Z",
-    desc: "Mid-season balance patch introducing system-wide updates to support economy, boot enchantments, and jungle clear speeds.",
-    image: "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9e0-1920x1080.jpg",
-    url: "/en-us/news/game-updates/league-of-legends-patch-26-16-notes"
-  }
 ];
 
-function loadPatchNotesList() {
+function loadPatchNotesList(force = false) {
   const loadingState = document.getElementById("patchLoadingState");
   const errorState = document.getElementById("patchErrorState");
   const articleView = document.getElementById("patchArticleView");
+  const btnRefresh = document.getElementById("btnRefreshPatches");
 
-  if (loadingState) loadingState.style.display = "flex";
-  if (errorState) errorState.style.display = "none";
-  if (articleView) articleView.style.display = "none";
+  if (btnRefresh) btnRefresh.classList.add("spinning");
+
+  if (!force) {
+    if (loadingState) loadingState.style.display = "flex";
+    if (errorState) errorState.style.display = "none";
+    if (articleView) articleView.style.display = "none";
+  }
 
   if (window.chrome && window.chrome.webview) {
     try {
-      window.chrome.webview.postMessage("get-patch-notes-list");
+      window.chrome.webview.postMessage(
+        force ? "get-patch-notes-list:force" : "get-patch-notes-list",
+      );
     } catch (e) {
-      handlePatchNotesMessage({ patchNotesType: "patch-list", success: true, patches: OFFLINE_FALLBACK_PATCHES });
+      if (btnRefresh) btnRefresh.classList.remove("spinning");
+      handlePatchNotesMessage({
+        patchNotesType: "patch-list",
+        success: true,
+        patches: OFFLINE_FALLBACK_PATCHES,
+      });
     }
   } else {
     // Standalone browser testing
-    fetch("https://www.leagueoflegends.com/en-us/news/game-updates/")
-      .then(r => r.text())
-      .then(html => {
-        const match = html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/);
+    const fetchUrl = force
+      ? "https://www.leagueoflegends.com/en-us/news/game-updates/?_t=" +
+        Date.now()
+      : "https://www.leagueoflegends.com/en-us/news/game-updates/";
+    fetch(fetchUrl)
+      .then((r) => r.text())
+      .then((html) => {
+        if (btnRefresh) btnRefresh.classList.remove("spinning");
+        const match = html.match(
+          /<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/,
+        );
         if (match) {
           const data = JSON.parse(match[1]);
           const blades = data.props.pageProps.page.blades;
-          const grid = blades.find(b => b.type === "articleCardGrid");
+          const grid = blades.find((b) => b.type === "articleCardGrid");
           if (grid && grid.items) {
             const list = [];
-            grid.items.forEach(itm => {
+            grid.items.forEach((itm) => {
               const t = itm.title || "";
-              if (t.toLowerCase().includes("patch") && t.toLowerCase().includes("notes") && !t.toLowerCase().includes("tft")) {
+              if (
+                t.toLowerCase().includes("patch") &&
+                t.toLowerCase().includes("notes") &&
+                !t.toLowerCase().includes("tft")
+              ) {
                 const pMatch = t.match(/patch\s+([0-9\.]+)/i);
                 list.push({
                   title: t,
                   patch: pMatch ? pMatch[1] : "",
                   date: itm.publishedAt,
-                  desc: typeof itm.description === "string" ? itm.description : (itm.description && itm.description.body ? itm.description.body : ""),
-                  image: (itm.media && itm.media.url) || (itm.imageMedia && itm.imageMedia.url) || "",
-                  url: itm.action && itm.action.payload ? itm.action.payload.url : ""
+                  desc:
+                    typeof itm.description === "string"
+                      ? itm.description
+                      : itm.description && itm.description.body
+                        ? itm.description.body
+                        : "",
+                  image:
+                    (itm.media && itm.media.url) ||
+                    (itm.imageMedia && itm.imageMedia.url) ||
+                    "",
+                  url:
+                    itm.action && itm.action.payload
+                      ? itm.action.payload.url
+                      : "",
                 });
               }
             });
             if (list.length > 0) {
-              handlePatchNotesMessage({ patchNotesType: "patch-list", success: true, patches: list });
+              handlePatchNotesMessage({
+                patchNotesType: "patch-list",
+                success: true,
+                patches: list,
+              });
               return;
             }
           }
         }
-        handlePatchNotesMessage({ patchNotesType: "patch-list", success: true, patches: OFFLINE_FALLBACK_PATCHES });
+        handlePatchNotesMessage({
+          patchNotesType: "patch-list",
+          success: true,
+          patches: OFFLINE_FALLBACK_PATCHES,
+        });
       })
       .catch(() => {
-        handlePatchNotesMessage({ patchNotesType: "patch-list", success: true, patches: OFFLINE_FALLBACK_PATCHES });
+        if (btnRefresh) btnRefresh.classList.remove("spinning");
+        handlePatchNotesMessage({
+          patchNotesType: "patch-list",
+          success: true,
+          patches: OFFLINE_FALLBACK_PATCHES,
+        });
       });
   }
 }
 
+function refreshPatchNotes(force = true) {
+  loadPatchNotesList(force);
+}
+window.refreshPatchNotes = refreshPatchNotes;
+
 function normalizePatchUrl(u) {
   if (!u) return "";
-  return u.replace(/^https?:\/\/[^\/]+/i, "").replace(/\/+$/, "").toLowerCase();
+  return u
+    .replace(/^https?:\/\/[^\/]+/i, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
 }
 
 function isSamePatchUrl(a, b) {
@@ -106,16 +164,26 @@ function isSamePatchUrl(a, b) {
 function handlePatchNotesMessage(data) {
   if (!data) return;
 
+  const btnRefresh = document.getElementById("btnRefreshPatches");
+  if (btnRefresh) btnRefresh.classList.remove("spinning");
+
   if (data.patchNotesType === "patch-list") {
-    if (data.success && Array.isArray(data.patches) && data.patches.length > 0) {
+    if (
+      data.success &&
+      Array.isArray(data.patches) &&
+      data.patches.length > 0
+    ) {
       _patchesList = data.patches;
       renderPatchArchiveSidebar(_patchesList);
 
       // Sync actual League version (e.g. 26.18) to UI
-      const latestLeaguePatch = (_patchesList[0] && _patchesList[0].patch) ? _patchesList[0].patch : "";
+      const latestLeaguePatch =
+        _patchesList[0] && _patchesList[0].patch ? _patchesList[0].patch : "";
       if (latestLeaguePatch) {
         window._currentLeaguePatch = latestLeaguePatch;
-        try { localStorage.setItem("loc_latest_league_patch", latestLeaguePatch); } catch(e){}
+        try {
+          localStorage.setItem("loc_latest_league_patch", latestLeaguePatch);
+        } catch (e) {}
         if (typeof updateDisplayedLeagueVersion === "function") {
           updateDisplayedLeagueVersion(latestLeaguePatch);
         }
@@ -142,7 +210,11 @@ function handlePatchNotesMessage(data) {
       const norm = normalizePatchUrl(data.url);
       _cachedPatchDetails[norm] = data;
 
-      if (!_currentPatchUrl || isSamePatchUrl(_currentPatchUrl, data.url) || isSamePatchUrl(_currentPatchUrl, data.fullUrl)) {
+      if (
+        !_currentPatchUrl ||
+        isSamePatchUrl(_currentPatchUrl, data.url) ||
+        isSamePatchUrl(_currentPatchUrl, data.fullUrl)
+      ) {
         renderPatchDetail(data);
       }
     } else {
@@ -155,7 +227,11 @@ function formatPatchDate(dateStr) {
   if (!dateStr) return "";
   try {
     const dt = new Date(dateStr);
-    return dt.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    return dt.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
   } catch (e) {
     return dateStr;
   }
@@ -179,27 +255,31 @@ function renderPatchArchiveSidebar(list) {
     return;
   }
 
-  container.innerHTML = list.map((p, idx) => {
-    const isLatest = idx === 0;
-    const cleanTitle = p.title.replace(/^League of Legends\s*/i, "");
-    const dateFormatted = formatPatchDate(p.date);
-    const optThumb = getOptimizedThumbnailUrl(p.image);
-    const thumbImg = optThumb ? `<img src="${optThumb}" alt="${p.patch}" loading="lazy" decoding="async" onerror="this.parentElement.style.display='none';" />` : "";
+  container.innerHTML = list
+    .map((p, idx) => {
+      const isLatest = idx === 0;
+      const cleanTitle = p.title.replace(/^League of Legends\s*/i, "");
+      const dateFormatted = formatPatchDate(p.date);
+      const optThumb = getOptimizedThumbnailUrl(p.image);
+      const thumbImg = optThumb
+        ? `<img src="${optThumb}" alt="${p.patch}" loading="lazy" decoding="async" onerror="this.parentElement.style.display='none';" />`
+        : "";
 
-    return `
-      <div class="patch-archive-card ${idx === 0 ? 'active' : ''}" onclick="selectPatch('${p.url}')" data-url="${p.url}">
-        ${optThumb ? `<div class="patch-card-thumb">${thumbImg}</div>` : ''}
+      return `
+      <div class="patch-archive-card ${idx === 0 ? "active" : ""}" onclick="selectPatch('${p.url}')" data-url="${p.url}">
+        ${optThumb ? `<div class="patch-card-thumb">${thumbImg}</div>` : ""}
         <div class="patch-card-info">
           <div class="patch-card-header">
-            <span class="patch-card-badge">PATCH ${p.patch || ''}</span>
-            ${isLatest ? '<span class="patch-card-latest-pill">LATEST</span>' : ''}
+            <span class="patch-card-badge">PATCH ${p.patch || ""}</span>
+            ${isLatest ? '<span class="patch-card-latest-pill">LATEST</span>' : ""}
           </div>
           <div class="patch-card-title" title="${p.title}">${cleanTitle}</div>
           <div class="patch-card-date">${dateFormatted}</div>
         </div>
       </div>
     `;
-  }).join("");
+    })
+    .join("");
 }
 
 function filterPatchArchive(query) {
@@ -208,21 +288,25 @@ function filterPatchArchive(query) {
     renderPatchArchiveSidebar(_patchesList);
     // Keep active highlighted
     if (_currentPatchUrl) {
-      const activeCard = document.querySelector(`.patch-archive-card[data-url="${_currentPatchUrl}"]`);
+      const activeCard = document.querySelector(
+        `.patch-archive-card[data-url="${_currentPatchUrl}"]`,
+      );
       if (activeCard) activeCard.classList.add("active");
     }
     return;
   }
 
-  const filtered = _patchesList.filter(p => {
-    return (p.title && p.title.toLowerCase().includes(q)) ||
-           (p.patch && p.patch.toLowerCase().includes(q)) ||
-           (p.desc && p.desc.toLowerCase().includes(q));
+  const filtered = _patchesList.filter((p) => {
+    return (
+      (p.title && p.title.toLowerCase().includes(q)) ||
+      (p.patch && p.patch.toLowerCase().includes(q)) ||
+      (p.desc && p.desc.toLowerCase().includes(q))
+    );
   });
 
   renderPatchArchiveSidebar(filtered);
   if (_currentPatchUrl) {
-    document.querySelectorAll(".patch-archive-card").forEach(c => {
+    document.querySelectorAll(".patch-archive-card").forEach((c) => {
       const cardUrl = c.getAttribute("data-url");
       c.classList.toggle("active", isSamePatchUrl(cardUrl, _currentPatchUrl));
     });
@@ -234,7 +318,7 @@ function selectPatch(url) {
   _currentPatchUrl = url;
 
   // Update active state in sidebar
-  document.querySelectorAll(".patch-archive-card").forEach(c => {
+  document.querySelectorAll(".patch-archive-card").forEach((c) => {
     const cardUrl = c.getAttribute("data-url");
     c.classList.toggle("active", isSamePatchUrl(cardUrl, url));
   });
@@ -259,34 +343,45 @@ function selectPatch(url) {
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.postMessage("get-patch-detail:" + url);
   } else {
-    const fullUrl = url.startsWith("http") ? url : "https://www.leagueoflegends.com" + url;
+    const fullUrl = url.startsWith("http")
+      ? url
+      : "https://www.leagueoflegends.com" + url;
     fetch(fullUrl)
-      .then(r => r.text())
-      .then(html => {
-        const match = html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/);
+      .then((r) => r.text())
+      .then((html) => {
+        const match = html.match(
+          /<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/,
+        );
         if (match) {
           const data = JSON.parse(match[1]);
           const blades = data.props.pageProps.page.blades;
-          const rtBlade = blades.find(b => b.type === "patchNotesRichText");
-          const mBlade = blades.find(b => b.type === "articleMasthead");
+          const rtBlade = blades.find((b) => b.type === "patchNotesRichText");
+          const mBlade = blades.find((b) => b.type === "articleMasthead");
           if (rtBlade && rtBlade.richText && rtBlade.richText.body) {
             handlePatchNotesMessage({
               patchNotesType: "patch-detail",
               success: true,
               url: url,
-              title: (data.props && data.props.pageProps && data.props.pageProps.page && data.props.pageProps.page.title) || "",
+              title:
+                (data.props &&
+                  data.props.pageProps &&
+                  data.props.pageProps.page &&
+                  data.props.pageProps.page.title) ||
+                "",
               heroImage: mBlade && mBlade.media ? mBlade.media.url : "",
-              bodyHtml: rtBlade.richText.body
+              bodyHtml: rtBlade.richText.body,
             });
             return;
           }
         }
-        throw new Error('Patch detail format mismatch');
+        throw new Error("Patch detail format mismatch");
       })
       .catch(() => {
-        const meta = _patchesList.find(p => isSamePatchUrl(p.url, url)) || {};
-        const fallbackTitle = meta.title || "League of Legends Patch 26.18 Notes";
-        const fallbackHero = "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/b8f9e6a2b8e8f8f8b8f8e8f8b8f8e8f8b8f8e8f8-1920x1080.jpg";
+        const meta = _patchesList.find((p) => isSamePatchUrl(p.url, url)) || {};
+        const fallbackTitle =
+          meta.title || "League of Legends Patch 26.18 Notes";
+        const fallbackHero =
+          "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/b8f9e6a2b8e8f8f8b8f8e8f8b8f8e8f8b8f8e8f8-1920x1080.jpg";
         const fallbackBody = `
           <h2>Season 2026 - Item System &amp; Champion Balance</h2>
           <p>Welcome to Patch 26.18! In this update, we continue refining Season 2026's gameplay systems, featuring updated lethality and durability curves, Hubris tuning, and high-clarity shop tooltips.</p>
@@ -312,7 +407,7 @@ function selectPatch(url) {
           url: url,
           title: fallbackTitle,
           heroImage: fallbackHero,
-          bodyHtml: fallbackBody
+          bodyHtml: fallbackBody,
         });
       });
   }
@@ -328,13 +423,26 @@ function renderPatchDetail(detail) {
   if (articleView) articleView.style.display = "block";
 
   // Find meta from _patchesList using normalized URL matching
-  const meta = _patchesList.find(p => isSamePatchUrl(p.url, detail.url) || isSamePatchUrl(p.url, detail.fullUrl)) || {};
-  const patchNum = meta.patch || (detail.title ? (detail.title.match(/patch\s+([0-9\.]+)/i) || ["", ""])[1] : "");
-  const isLatest = _patchesList.length > 0 && (isSamePatchUrl(_patchesList[0].url, detail.url) || isSamePatchUrl(_patchesList[0].url, detail.fullUrl));
+  const meta =
+    _patchesList.find(
+      (p) =>
+        isSamePatchUrl(p.url, detail.url) ||
+        isSamePatchUrl(p.url, detail.fullUrl),
+    ) || {};
+  const patchNum =
+    meta.patch ||
+    (detail.title
+      ? (detail.title.match(/patch\s+([0-9\.]+)/i) || ["", ""])[1]
+      : "");
+  const isLatest =
+    _patchesList.length > 0 &&
+    (isSamePatchUrl(_patchesList[0].url, detail.url) ||
+      isSamePatchUrl(_patchesList[0].url, detail.fullUrl));
 
   // Header Banner
   const badgeEl = document.getElementById("patchBadge");
-  if (badgeEl) badgeEl.textContent = patchNum ? `PATCH ${patchNum}` : "PATCH NOTES";
+  if (badgeEl)
+    badgeEl.textContent = patchNum ? `PATCH ${patchNum}` : "PATCH NOTES";
 
   const latestTag = document.getElementById("patchLatestTag");
   if (latestTag) latestTag.style.display = isLatest ? "inline-block" : "none";
@@ -343,7 +451,9 @@ function renderPatchDetail(detail) {
   if (dateTag) dateTag.textContent = formatPatchDate(meta.date);
 
   const titleEl = document.getElementById("patchHeroTitle");
-  if (titleEl) titleEl.textContent = detail.title || meta.title || `League of Legends Patch ${patchNum} Notes`;
+  if (titleEl)
+    titleEl.textContent =
+      detail.title || meta.title || `League of Legends Patch ${patchNum} Notes`;
 
   const summaryEl = document.getElementById("patchHeroSummary");
   if (summaryEl) {
@@ -385,19 +495,32 @@ function renderPatchDetail(detail) {
     cleanedHtml = cleanedHtml.replace(/<h2 id="patch-top">&nbsp;<\/h2>/g, "");
 
     // Group adjacent context-designers into a single compact patch-authors-row
-    cleanedHtml = cleanedHtml.replace(/(<div class="context-designers">[\s\S]*?<\/div>(?:\s*<div class="context-designers">[\s\S]*?<\/div>)*)/gi, function(m) {
-      return '<div class="patch-authors-row"><span class="patch-authors-label"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="display:inline-block;vertical-align:middle;margin-right:4px;"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>AUTHORS</span>' + m + '</div>';
-    });
+    cleanedHtml = cleanedHtml.replace(
+      /(<div class="context-designers">[\s\S]*?<\/div>(?:\s*<div class="context-designers">[\s\S]*?<\/div>)*)/gi,
+      function (m) {
+        return (
+          '<div class="patch-authors-row"><span class="patch-authors-label"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="display:inline-block;vertical-align:middle;margin-right:4px;"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>AUTHORS</span>' +
+          m +
+          "</div>"
+        );
+      },
+    );
 
     // Optimize Sanity CDN images to 800px width WebP format to slash decoded RAM and bandwidth
-    cleanedHtml = cleanedHtml.replace(/(https?:\/\/cmsassets\.rgpub\.io\/sanity\/images\/[^\s"'>]+)/gi, function(url) {
-      if (url.indexOf("w=") >= 0) return url;
-      const sep = url.indexOf("?") >= 0 ? "&" : "?";
-      return url + sep + "w=800&fm=webp&q=75";
-    });
+    cleanedHtml = cleanedHtml.replace(
+      /(https?:\/\/cmsassets\.rgpub\.io\/sanity\/images\/[^\s"'>]+)/gi,
+      function (url) {
+        if (url.indexOf("w=") >= 0) return url;
+        const sep = url.indexOf("?") >= 0 ? "&" : "?";
+        return url + sep + "w=800&fm=webp&q=75";
+      },
+    );
 
     // Enforce loading="lazy" and decoding="async" across all images to eliminate CPU/RAM spikes
-    cleanedHtml = cleanedHtml.replace(/<img\s+/gi, '<img loading="lazy" decoding="async" ');
+    cleanedHtml = cleanedHtml.replace(
+      /<img\s+/gi,
+      '<img loading="lazy" decoding="async" ',
+    );
 
     bodyEl.innerHTML = cleanedHtml;
 
@@ -425,7 +548,7 @@ function formatPatchContentDom(container) {
   // 1. Untrap ability headers and dividers accidentally nested inside blockquotes by Riot's CMS
   try {
     const blockquotes = container.querySelectorAll("blockquote");
-    blockquotes.forEach(bq => {
+    blockquotes.forEach((bq) => {
       const trapped = bq.querySelectorAll("h4.change-detail-title, hr.divider");
       if (trapped.length > 0) {
         const firstTrapped = trapped[0];
@@ -437,7 +560,7 @@ function formatPatchContentDom(container) {
           node = next;
         }
         let insertTarget = bq;
-        nodesToMove.forEach(n => {
+        nodesToMove.forEach((n) => {
           bq.parentNode.insertBefore(n, insertTarget.nextSibling);
           insertTarget = n;
         });
@@ -449,8 +572,10 @@ function formatPatchContentDom(container) {
 
   // 2. Unify champion / item icons with their change titles into an elegant header row
   try {
-    const blocks = container.querySelectorAll(".patch-change-block, div.content-border");
-    blocks.forEach(block => {
+    const blocks = container.querySelectorAll(
+      ".patch-change-block, div.content-border",
+    );
+    blocks.forEach((block) => {
       if (block.querySelector(".patch-change-header")) return;
 
       const refLink = block.querySelector(".reference-link");
@@ -480,7 +605,11 @@ function formatPatchContentDom(container) {
           block.insertBefore(header, block.firstChild);
         }
 
-        if (pParent && pParent.textContent.trim() === "" && pParent.children.length === 0) {
+        if (
+          pParent &&
+          pParent.textContent.trim() === "" &&
+          pParent.children.length === 0
+        ) {
           pParent.remove();
         }
       }
@@ -492,9 +621,12 @@ function formatPatchContentDom(container) {
   // 3. Highlight before/after stat arrows (⇒, &rArr;) with a styled badge
   try {
     const listItems = container.querySelectorAll("li");
-    listItems.forEach(li => {
+    listItems.forEach((li) => {
       if (li.innerHTML.includes("⇒") || li.innerHTML.includes("&rArr;")) {
-        li.innerHTML = li.innerHTML.replace(/(?:⇒|&rArr;)/g, '<span class="patch-stat-arrow">⇒</span>');
+        li.innerHTML = li.innerHTML.replace(
+          /(?:⇒|&rArr;)/g,
+          '<span class="patch-stat-arrow">⇒</span>',
+        );
       }
     });
   } catch (e) {
@@ -506,10 +638,12 @@ function handlePatchBodyClick(e) {
   // 1. Check if clicked an image or inside an image
   const img = e.target.closest("img");
   if (img) {
-    if (img.closest(".context-designer") || 
-        img.closest(".change-detail-title") || 
-        img.closest(".patch-change-icon-wrap") ||
-        img.closest(".reference-link")) {
+    if (
+      img.closest(".context-designer") ||
+      img.closest(".change-detail-title") ||
+      img.closest(".patch-change-icon-wrap") ||
+      img.closest(".reference-link")
+    ) {
       return;
     }
     e.preventDefault();
@@ -529,7 +663,9 @@ function handlePatchBodyClick(e) {
       openImageLightbox(href, a.getAttribute("title") || "");
     } else {
       e.preventDefault();
-      const fullHref = href.startsWith("http") ? href : ("https://www.leagueoflegends.com" + href);
+      const fullHref = href.startsWith("http")
+        ? href
+        : "https://www.leagueoflegends.com" + href;
       openExternalUrl(e, fullHref);
     }
   }
@@ -537,14 +673,23 @@ function handlePatchBodyClick(e) {
 
 function isPatchImageUrl(url) {
   if (!url) return false;
-  return /\.(png|jpe?g|webp|gif|svg)($|\?)/i.test(url) || url.includes("/sanity/images/") || url.includes("images.contentstack.io");
+  return (
+    /\.(png|jpe?g|webp|gif|svg)($|\?)/i.test(url) ||
+    url.includes("/sanity/images/") ||
+    url.includes("images.contentstack.io")
+  );
 }
 
 let _lightboxPreloadId = 0;
 let _lightboxGallery = null;
 let _lightboxIndex = -1;
 
-function openImageLightbox(src, caption, galleryItems = null, galleryIndex = -1) {
+function openImageLightbox(
+  src,
+  caption,
+  galleryItems = null,
+  galleryIndex = -1,
+) {
   if (!src) return;
   const modal = document.getElementById("imageLightboxModal");
   const img = document.getElementById("imageLightboxImg");
@@ -555,7 +700,10 @@ function openImageLightbox(src, caption, galleryItems = null, galleryIndex = -1)
 
   if (Array.isArray(galleryItems) && galleryItems.length > 1) {
     _lightboxGallery = galleryItems;
-    _lightboxIndex = (galleryIndex >= 0) ? galleryIndex : galleryItems.findIndex(it => it.src === src);
+    _lightboxIndex =
+      galleryIndex >= 0
+        ? galleryIndex
+        : galleryItems.findIndex((it) => it.src === src);
     if (_lightboxIndex < 0) _lightboxIndex = 0;
   } else if (galleryItems === false) {
     _lightboxGallery = null;
@@ -573,9 +721,15 @@ function openImageLightbox(src, caption, galleryItems = null, galleryIndex = -1)
   if (fullResSrc.includes("cmsassets.rgpub.io/sanity/images/")) {
     // Strip ?w=800... sizing and compression parameters to fetch original high-res image
     fullResSrc = fullResSrc.split("?")[0];
-  } else if (fullResSrc.includes("/champion/loading/") || fullResSrc.includes("/champion/tiles/")) {
+  } else if (
+    fullResSrc.includes("/champion/loading/") ||
+    fullResSrc.includes("/champion/tiles/")
+  ) {
     // Upgrade low-res champion cards to full splash
-    fullResSrc = fullResSrc.replace(/\/champion\/(loading|tiles)\//, "/champion/splash/");
+    fullResSrc = fullResSrc.replace(
+      /\/champion\/(loading|tiles)\//,
+      "/champion/splash/",
+    );
   }
 
   if (cap) {
@@ -598,13 +752,13 @@ function openImageLightbox(src, caption, galleryItems = null, galleryIndex = -1)
   modal.classList.add("active");
 
   const preloader = new Image();
-  preloader.onload = function() {
+  preloader.onload = function () {
     if (_lightboxPreloadId !== currentPreloadId) return; // Stale request
     img.src = fullResSrc;
     img.style.display = "block";
     modal.classList.remove("is-loading");
   };
-  preloader.onerror = function() {
+  preloader.onerror = function () {
     if (_lightboxPreloadId !== currentPreloadId) return;
     img.src = src; // Fallback
     img.style.display = "block";
@@ -629,10 +783,16 @@ function navigateLightboxImage(dir, event) {
   // Sync champion details thumbnail if modal is open
   const thumb = document.getElementById("wikiSkinThumb_" + nextIdx);
   if (thumb) {
-    document.querySelectorAll(".wiki-skin-thumb").forEach(t => t.classList.remove("active"));
+    document
+      .querySelectorAll(".wiki-skin-thumb")
+      .forEach((t) => t.classList.remove("active"));
     thumb.classList.add("active");
     if (typeof thumb.scrollIntoView === "function") {
-      thumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+      thumb.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "center",
+      });
     }
     const hero = document.getElementById("wikiChampSplashHero");
     if (hero) {
@@ -666,7 +826,9 @@ function handleLightboxContextMenu(e) {
 
   if (e.target.closest("#imageLightboxContextMenu")) return;
 
-  const isImageOrDialog = e.target.closest(".image-lightbox-dialog") || e.target.closest(".image-lightbox-content");
+  const isImageOrDialog =
+    e.target.closest(".image-lightbox-dialog") ||
+    e.target.closest(".image-lightbox-content");
   if (!isImageOrDialog) return;
 
   e.preventDefault();
@@ -707,14 +869,18 @@ function downloadActiveLightboxImage(e) {
   const modal = document.getElementById("imageLightboxModal");
   const img = document.getElementById("imageLightboxImg");
   if (!img || !img.src || (modal && modal.classList.contains("is-loading"))) {
-    if (typeof showToast === "function") showToast("Image is still loading...", "info");
+    if (typeof showToast === "function")
+      showToast("Image is still loading...", "info");
     return;
   }
 
   const captionEl = document.getElementById("imageLightboxCaption");
   let filename = "";
   if (captionEl && captionEl.textContent.trim()) {
-    filename = captionEl.textContent.trim().replace(/[^a-zA-Z0-9_\-\s]/g, "").replace(/\s+/g, "_");
+    filename = captionEl.textContent
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, "")
+      .replace(/\s+/g, "_");
   }
 
   if (!filename) {
@@ -725,7 +891,7 @@ function downloadActiveLightboxImage(e) {
       if (lastPart) {
         filename = lastPart.split("?")[0];
       }
-    } catch(err) {
+    } catch (err) {
       filename = "league_artwork";
     }
   }
@@ -734,13 +900,20 @@ function downloadActiveLightboxImage(e) {
     filename += ".png";
   }
 
-  if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function") {
+  if (
+    window.chrome &&
+    window.chrome.webview &&
+    typeof window.chrome.webview.postMessage === "function"
+  ) {
     try {
-      window.chrome.webview.postMessage("download-image:" + JSON.stringify({
-        url: img.src,
-        filename: filename
-      }));
-    } catch(err) {
+      window.chrome.webview.postMessage(
+        "download-image:" +
+          JSON.stringify({
+            url: img.src,
+            filename: filename,
+          }),
+      );
+    } catch (err) {
       console.warn("WebView2 postMessage failed:", err);
     }
   }
@@ -750,11 +923,11 @@ function downloadActiveLightboxImage(e) {
   }
 
   fetch(img.src)
-    .then(res => {
+    .then((res) => {
       if (!res.ok) throw new Error("HTTP error " + res.status);
       return res.blob();
     })
-    .then(blob => {
+    .then((blob) => {
       const blobUrl = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.style.display = "none";
@@ -770,8 +943,11 @@ function downloadActiveLightboxImage(e) {
         showToast("Image downloaded successfully!", "success");
       }
     })
-    .catch(err => {
-      console.warn("Blob fetch failed, falling back to direct link download:", err);
+    .catch((err) => {
+      console.warn(
+        "Blob fetch failed, falling back to direct link download:",
+        err,
+      );
       const a = document.createElement("a");
       a.style.display = "none";
       a.href = img.src;
@@ -788,31 +964,46 @@ function copyActiveLightboxImageUrl() {
   if (!img || !img.src) return;
   const url = img.src;
 
-  if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function") {
+  if (
+    window.chrome &&
+    window.chrome.webview &&
+    typeof window.chrome.webview.postMessage === "function"
+  ) {
     try {
       window.chrome.webview.postMessage("copy-clipboard:" + url);
-    } catch(e){}
+    } catch (e) {}
   }
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(() => {
-      if (typeof showToast === "function") showToast("Image URL copied to clipboard!", "success");
-    }).catch(() => {
-      fallbackCopyText(url);
-    });
+    navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        if (typeof showToast === "function")
+          showToast("Image URL copied to clipboard!", "success");
+      })
+      .catch(() => {
+        fallbackCopyText(url);
+      });
   } else {
     fallbackCopyText(url);
   }
 }
 
-document.addEventListener("click", function(e) {
+document.addEventListener("click", function (e) {
   if (!e.target.closest("#imageLightboxContextMenu")) {
     closeLightboxContextMenu();
   }
 });
 
 function closeImageLightbox(e) {
-  if (e && e.target && (e.target.closest(".image-lightbox-content") || e.target.closest(".image-lightbox-header-actions") || e.target.closest(".image-lightbox-context-menu") || e.target.closest(".image-lightbox-nav-btn"))) {
+  if (
+    e &&
+    e.target &&
+    (e.target.closest(".image-lightbox-content") ||
+      e.target.closest(".image-lightbox-header-actions") ||
+      e.target.closest(".image-lightbox-context-menu") ||
+      e.target.closest(".image-lightbox-nav-btn"))
+  ) {
     return;
   }
   const modal = document.getElementById("imageLightboxModal");
@@ -829,7 +1020,7 @@ function closeImageLightbox(e) {
   }
 }
 
-window.addEventListener("keydown", function(e) {
+window.addEventListener("keydown", function (e) {
   const modal = document.getElementById("imageLightboxModal");
   if (!modal || !modal.classList.contains("active")) return;
   if (e.key === "Escape") {
@@ -876,9 +1067,13 @@ function buildTableOfContents(bodyEl) {
   });
 
   if (chips.length > 0) {
-    tocChips.innerHTML = chips.map(c => `
+    tocChips.innerHTML = chips
+      .map(
+        (c) => `
       <button class="patch-toc-chip" onclick="scrollToPatchSection('${c.id}')">${c.label}</button>
-    `).join("");
+    `,
+      )
+      .join("");
     tocBar.style.display = "flex";
   } else {
     tocBar.style.display = "none";
@@ -896,7 +1091,9 @@ function scrollToPatchSection(secId) {
 
 function openCurrentPatchInBrowser() {
   if (!_currentPatchUrl) return;
-  const fullUrl = _currentPatchUrl.startsWith("http") ? _currentPatchUrl : ("https://www.leagueoflegends.com" + _currentPatchUrl);
+  const fullUrl = _currentPatchUrl.startsWith("http")
+    ? _currentPatchUrl
+    : "https://www.leagueoflegends.com" + _currentPatchUrl;
   openExternalUrl(null, fullUrl);
 }
 
@@ -915,5 +1112,5 @@ function showPatchError(msg) {
 }
 
 function retryLoadPatchNotes() {
-  loadPatchNotesList();
+  loadPatchNotesList(true);
 }

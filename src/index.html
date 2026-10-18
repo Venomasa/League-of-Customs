@@ -91,7 +91,7 @@
 
       <div id="splashStatusText" class="splash-status-text">Initializing Hextech Core...</div>
 
-      <div class="splash-patch-tag" id="splashPatchTag">v0.7.0 &bull; AUTONOMOUS LIVE ENGINE</div>
+      <div class="splash-patch-tag" id="splashPatchTag">v0.7.1 &bull; AUTONOMOUS LIVE ENGINE</div>
 
     </div>
 
@@ -109,7 +109,7 @@
 
         <span class="titlebar-brand">LEAGUE OF CUSTOMS</span>
 
-        <span class="titlebar-version"><span class="v-num" id="titlebarVersion">v0.7.0 <span class="v-patch">(LoL 26.18)</span></span></span>
+        <span class="titlebar-version"><span class="v-num" id="titlebarVersion">v0.7.1 <span class="v-patch">(LoL 26.18)</span></span></span>
 
       </div>
 
@@ -206,41 +206,562 @@
 
   </div>
 
-  <!-- About / Credits Modal -->
-
-<div class="modal-overlay" id="aboutModal" onclick="onOverlayClick(event)">
-
-    <div class="modal-card">
-
+  <!-- General Settings & Live Sync Modal (v0.7.0) -->
+  <div class="modal-overlay" id="settingsModal" onclick="if(event.target===this)closeSettingsModal()">
+    <div class="modal-card settings-modal-card">
       <div class="modal-header">
-
         <div class="modal-header-title">
-
-          <img class="modal-crest" src="data:image/png;base64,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" alt="League of Customs">
-
-          <span>LEAGUE OF CUSTOMS &mdash; ABOUT &amp; LEGAL</span>
-
-        </div>
-
-        <button class="modal-close-btn" onclick="closeAboutModal()" title="Close">
-
-          <svg viewBox="0 0 10 10" width="12" height="12">
-
-            <line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-
-            <line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="var(--gold-2)" style="margin-right:8px;">
+            <path fill-rule="evenodd" d="M10.52 4.75L10.05 2.4h3.9l-.47 2.35 2.6 1.08 1.33-2 2.76 2.76-2 1.33 1.08 2.6 2.35-.47v3.9l-2.35-.47-1.08 2.6 2 1.33-2.76 2.76-1.33-2-2.6 1.08.47 2.35h-3.9l.47-2.35-2.6-1.08-1.33 2-2.76-2.76 2-1.33-1.08-2.6-2.35.47v-3.9l2.35.47 1.08-2.6-2-1.33 2.76-2.76 1.33 2 2.6-1.08zM12 7.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z"/>
+            <path d="M12 9.4Q12.3 11.7 14.6 12Q12.3 12.3 12 14.6Q11.7 12.3 9.4 12Q11.7 11.7 12 9.4z"/>
           </svg>
-
+          <span>APPLICATION SETTINGS</span>
+        </div>
+        <button class="modal-close-btn" onclick="closeSettingsModal()" title="Close">
+          <svg viewBox="0 0 10 10" width="12" height="12">
+            <line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
         </button>
-
       </div>
 
-      <div class="modal-body">
+      <!-- Settings Modal Layout (Sidebar Navigation + Content Body) -->
+      <div class="settings-modal-content-wrap">
+        <!-- Settings Tabs Navigation Sidebar (Vertical) -->
+        <div class="settings-tabs-sidebar">
+          <button type="button" class="settings-tab-btn active" data-tab="gameplay" onclick="switchSettingsTab('gameplay')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+            <span>Gameplay</span>
+          </button>
+          <button type="button" class="settings-tab-btn" data-tab="lcu" onclick="switchSettingsTab('lcu')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+            <span>League Client</span>
+          </button>
+          <button type="button" class="settings-tab-btn" data-tab="proxy" onclick="switchSettingsTab('proxy')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+            <span>Riot Cloud</span>
+          </button>
+          <button type="button" class="settings-tab-btn" data-tab="data" onclick="switchSettingsTab('data')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+            <span>Data Engine</span>
+          </button>
+          <button type="button" class="settings-tab-btn" data-tab="cache" onclick="switchSettingsTab('cache')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+            <span>Cache &amp; Storage</span>
+          </button>
+          <button type="button" class="settings-tab-btn" data-tab="about" onclick="switchSettingsTab('about')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            <span>About</span>
+          </button>
+        </div>
 
-        <!-- Creator Hero Banner -->
+        <div class="modal-body settings-modal-body">
+        
+        <!-- TAB 1: GAMEPLAY & RANDOMIZER -->
+        <div class="settings-tab-pane active" id="setTab_gameplay">
+          <div class="settings-section">
+            <div class="settings-section-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+              <span>Randomizer &amp; Gameplay</span>
+            </div>
 
-        <div class="creator-hero">
+            <div class="settings-card">
+              <!-- Default Game Mode -->
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Default Game Mode</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Select which mode opens by default when launching the Solo Randomizer (Summoner's Rift or ARAM).</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <div class="settings-radio-group">
+                    <label class="settings-radio-label">
+                      <input type="radio" name="settingDefaultMode" id="settingDefaultModeRift" onchange="onSettingChange('defaultMode', 'rift')" checked />
+                      <span>Rift</span>
+                    </label>
+                    <label class="settings-radio-label">
+                      <input type="radio" name="settingDefaultMode" id="settingDefaultModeAram" onchange="onSettingChange('defaultMode', 'aram')" />
+                      <span>ARAM</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Roll Animation -->
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Roll Animation</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Toggle between smooth Hextech spin animation or instant roll generation without waiting.</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <select class="settings-select" id="settingAnimSpeed" onchange="onSettingChange('rollAnimation', this.value)">
+                    <option value="normal">Normal (Hextech Spin)</option>
+                    <option value="instant">Instant (Zero Delay)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Sound Effects SFX -->
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Sound Effects (SFX)</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Play Hextech audio cues on roll, tab switches, and interactions.</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="settingSfx" onchange="onSettingChange('soundEnabled', this.checked)" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Discord Auto-Copy -->
+              <div class="settings-row" style="border-bottom:none;">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Discord Auto-Copy</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Automatically copy the rolled challenge build formatted for Discord directly to your clipboard upon clicking Roll.</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="settingAutoDiscord" onchange="onSettingChange('autoCopyDiscord', this.checked)" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: LEAGUE CLIENT (LCU) -->
+        <div class="settings-tab-pane" id="setTab_lcu">
+          <div class="settings-section">
+            <div class="settings-section-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+              <span>League Client (LCU) Integration</span>
+            </div>
+
+            <div class="settings-card">
+              <!-- Auto-Detect -->
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Auto-Detect Client</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Automatically scan running LeagueClient processes to read active custom lobbies on app launch.</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="settingLcuAuto" onchange="onSettingChange('autoConnectLcu', this.checked)" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- LCU Check Connection -->
+              <div class="settings-row" style="flex-direction:column; align-items:flex-start; gap:8px; border-bottom:none;">
+                <div style="display:flex; width:100%; justify-content:space-between; align-items:center;">
+                  <div class="settings-row-left">
+                    <span class="settings-row-label">Connection Bridge</span>
+                    <span class="settings-tooltip-wrap">
+                      <span class="settings-help-btn" tabindex="0">?</span>
+                      <span class="settings-tooltip-box">Local WebSocket &amp; HTTPS bridge to communicate with your active League of Legends client.</span>
+                    </span>
+                  </div>
+                  <button class="btn btn-secondary" id="btnTestLcuSettings" onclick="testLcuFromSettings()" style="padding:5px 14px; font-size:.78rem;">
+                    Check Connection
+                  </button>
+                </div>
+                <div class="lcu-status" id="settingsLcuStatus" style="margin-top:2px;">Ready to query League Client</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: RIOT CLOUD PROXY -->
+        <div class="settings-tab-pane" id="setTab_proxy">
+          <div class="settings-section">
+            <div class="settings-section-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+              <span>Official Riot API &amp; Cloud Proxy</span>
+            </div>
+
+            <div class="settings-card">
+              <!-- Enable Proxy -->
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Riot Cloud Proxy</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Routes summoner searches, masteries, ranks, and match history through your secure Cloudflare Worker connected to Riot API.</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="settingUseProxy" onchange="onToggleUseProxy(this.checked)" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Cloud Engine Status -->
+              <div class="settings-row" style="flex-direction:column; align-items:flex-start; gap:8px; border-bottom:none;">
+                <div style="display:flex; width:100%; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                  <div class="settings-row-left">
+                    <span class="settings-row-label">Cloud Engine Status</span>
+                    <span class="settings-tooltip-wrap">
+                      <span class="settings-help-btn" tabindex="0">?</span>
+                      <span class="settings-tooltip-box">Connection health with your Cloudflare Worker edge endpoint and encrypted Riot API token.</span>
+                    </span>
+                  </div>
+                  <button class="btn btn-secondary" id="btnTestProxy" onclick="testProxyFromSettings()" style="padding:5px 14px; font-size:.78rem; white-space:nowrap;">
+                    Test Connection
+                  </button>
+                </div>
+                <div class="lcu-status" id="settingsProxyStatus" style="margin-top:2px;">Status: Official Riot API Proxy Active (Built-in High Speed)</div>
+
+                <!-- Collapsible Advanced Endpoint -->
+                <details style="width:100%; margin-top:6px;">
+                  <summary style="font-size:0.72rem; color:var(--gold-2); cursor:pointer; font-family:'Roboto',sans-serif; user-select:none; outline:none;">
+                    Custom Endpoint (Advanced) ▾
+                  </summary>
+                  <div style="margin-top:8px; display:flex; gap:8px;">
+                    <input type="text" id="settingProxyUrl" class="settings-input" placeholder="Leave empty for built-in high speed proxy" style="flex:1; font-size:0.78rem;" onchange="onProxyUrlChanged(this.value)" />
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: DATA ENGINE & CACHE -->
+        <div class="settings-tab-pane" id="setTab_data">
+          <div class="settings-section">
+            <div class="settings-section-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+              <span>Autonomous Data Engine &amp; Cache</span>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-engine-header">
+                <div class="settings-engine-status">
+                  <span class="settings-live-label">ACTIVE GAME PATCH</span>
+                  <span class="settings-live-patch" id="settingsLivePatch">LoL 16.18.1</span>
+                </div>
+                <div id="settingsSyncBadge" class="settings-status-badge status-online">
+                  <span class="dot-pulse"></span> Riot Data Dragon: Active
+                </div>
+              </div>
+
+              <div class="settings-engine-stats">
+                <div class="engine-stat-pill">
+                  <span class="stat-pill-label">Champions Pool</span>
+                  <span class="stat-pill-val" id="settingsChampsCount">168 Champions</span>
+                </div>
+                <div class="engine-stat-pill">
+                  <span class="stat-pill-label">Items Catalog</span>
+                  <span class="stat-pill-val" id="settingsItemsCount">200+ Items</span>
+                </div>
+                <div class="engine-stat-pill">
+                  <span class="stat-pill-label">Rune Trees</span>
+                  <span class="stat-pill-val" id="settingsRunesCount">5 Trees</span>
+                </div>
+                <div class="engine-stat-pill">
+                  <span class="stat-pill-label">Summoner Spells</span>
+                  <span class="stat-pill-val" id="settingsSpellsCount">10 Spells</span>
+                </div>
+              </div>
+
+              <div class="settings-row" style="margin-top:10px; border-bottom:none;">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Synchronize CDN</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Clears local cached game files and re-downloads the latest champion, item, and rune data directly from Riot CDN.</span>
+                  </span>
+                </div>
+                <button class="btn btn-secondary" id="btnForceResync" onclick="triggerForceResync()" style="padding:6px 14px; font-size:.74rem; display:flex; align-items:center; gap:6px;">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                  <span>FORCE RE-SYNC</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: CACHE & STORAGE (v0.7.1 Reorganized) -->
+        <div class="settings-tab-pane" id="setTab_cache">
+          <!-- Sub-navigation Tabs -->
+          <div class="cache-subtabs-bar" id="cacheSubTabsBar">
+            <button type="button" class="cache-subtab-btn active" data-sub="path" onclick="switchCacheSubTab('path')">
+              <svg class="subtab-asset-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg> <span>Storage Path</span>
+            </button>
+            <button type="button" class="cache-subtab-btn" data-sub="rules" onclick="switchCacheSubTab('rules')">
+              <svg class="subtab-asset-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg> <span>Selective Rules</span>
+            </button>
+            <button type="button" class="cache-subtab-btn" data-sub="profiles" onclick="switchCacheSubTab('profiles')">
+              <svg class="subtab-asset-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> <span>Profiles &amp; Matches</span>
+            </button>
+            <button type="button" class="cache-subtab-btn" data-sub="wiki" onclick="switchCacheSubTab('wiki')">
+              <svg class="subtab-asset-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> <span>Offline Wiki</span>
+            </button>
+            <button type="button" class="cache-subtab-btn" data-sub="stats" onclick="switchCacheSubTab('stats')">
+              <svg class="subtab-asset-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg> <span>Storage &amp; Maintenance</span>
+            </button>
+          </div>
+
+          <!-- PANE 1: STORAGE PATH -->
+          <div class="cache-pane-content" id="cachePane_path">
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                <span>Local Cache Storage Location</span>
+              </div>
+              <div class="settings-desc">
+                Downloaded game files, wiki assets, and summoner profiles are saved locally in the folder below so they remain accessible permanently offline.
+              </div>
+
+              <div class="cache-path-box">
+                <div class="cache-path-header">
+                  <span class="cache-path-title">ACTIVE STORAGE DIRECTORY</span>
+                  <span id="cachePathStatusBadge" class="cache-badge default">Default Program Directory</span>
+                </div>
+                <div class="cache-path-input-row">
+                  <input type="text" id="cacheDirPathInput" class="cache-path-input" readonly placeholder="Cache directory path..." />
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="browseCacheDirectory()" title="Select custom folder">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                    <span>CHANGE PATH</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="resetCacheDirectory()" title="Reset to program folder">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                    <span>RESET</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="openCacheFolderInExplorer()" title="Open folder in File Explorer">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                    <span>EXPLORER</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 2: SELECTIVE RULES -->
+          <div class="cache-pane-content" id="cachePane_rules" style="display:none;">
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                <span>Selective Caching Preferences</span>
+              </div>
+              <div class="settings-desc">
+                Choose which types of data to retain locally. Disabling an item prevents new entries from saving to disk.
+              </div>
+
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Cache Champion, Item &amp; Rune Wiki Data</span>
+                  <span class="settings-row-desc">Saves all static Data Dragon game assets for offline Wiki browsing.</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chkCacheWiki" onchange="saveCacheSettingsFromUI()" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Cache Summoner Profiles &amp; Match History</span>
+                  <span class="settings-row-desc">Retains searched player profiles, ranks, and match scoreboards locally.</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chkCacheProfiles" onchange="saveCacheSettingsFromUI()" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Cache Patch Notes &amp; Highlights</span>
+                  <span class="settings-row-desc">Saves downloaded patch notes articles for instant offline reading.</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chkCachePatches" onchange="saveCacheSettingsFromUI()" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Cache Images &amp; Media Assets</span>
+                  <span class="settings-row-desc">Stores champion square icons, splash arts, item icons, and runes on disk.</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chkCacheImages" onchange="saveCacheSettingsFromUI()" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="settings-row" style="border-bottom:none;">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Permanent Offline Retention</span>
+                  <span class="settings-row-desc">Keep downloaded files permanently on disk without automatic expiration.</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chkCacheRetention" onchange="saveCacheSettingsFromUI()" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 3: PROFILES & MATCH HISTORY SEPARATION -->
+          <div class="cache-pane-content" id="cachePane_profiles" style="display:none;">
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                <span>Cached Summoner Profiles &amp; Matches</span>
+              </div>
+              <div class="settings-desc">
+                Your personal accounts and favorited profiles are <b>permanently protected</b>. Temporary scouted players and lobby opponents can be purged without affecting your profile.
+              </div>
+
+              <!-- Group 1: My Profile & Favorites -->
+              <div class="cache-profile-group">
+                <div class="cache-profile-group-hdr">
+                  <div class="cache-profile-group-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--gold-1)" stroke="var(--gold-1)"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg> <span>MY ACCOUNT &amp; FAVORITES</span>
+                    <span class="cache-badge-shield"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:-1px;margin-right:3px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>ALWAYS PROTECTED</span>
+                  </div>
+                </div>
+                <div id="cacheMyProfilesList" class="cache-profiles-scroll-list"></div>
+              </div>
+
+              <!-- Group 2: Scouted / Other Players -->
+              <div class="cache-profile-group" style="margin-top:16px;">
+                <div class="cache-profile-group-hdr">
+                  <div class="cache-profile-group-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg> <span>SCOUTED OPPONENTS &amp; PLAYERS</span>
+                    <span id="cacheScoutedCountBadge" class="cache-badge custom">0 Players</span>
+                  </div>
+                  <div class="cache-profile-group-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="clearScoutedProfiles()" title="Delete other players' match histories while keeping favorites intact">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                      <span>PURGE SCOUTED ONLY</span>
+                    </button>
+                  </div>
+                </div>
+                <div id="cacheScoutedProfilesList" class="cache-profiles-scroll-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 4: OFFLINE WIKI DOWNLOADER -->
+          <div class="cache-pane-content" id="cachePane_wiki" style="display:none;">
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>Offline Wiki Ingestion Engine</span>
+              </div>
+              
+              <div class="offline-wiki-card">
+                <div class="offline-wiki-header">
+                  <div class="offline-wiki-info">
+                    <div class="offline-wiki-title">COMPLETE OFFLINE WIKI DOWNLOAD</div>
+                    <div class="offline-wiki-desc">
+                      Download complete data for all 168+ champions (including spells, scalings, passives, lore, and skins), items, runes reforged, and summoner spells. Once downloaded, the entire Wiki runs completely offline without internet!
+                    </div>
+                  </div>
+                  <div class="offline-wiki-action">
+                    <button type="button" class="btn btn-primary" id="btnStartOfflineWiki" onclick="startOfflineWikiDownload()">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                      <span>DOWNLOAD WIKI OFFLINE</span>
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" id="btnCancelOfflineWiki" onclick="cancelOfflineWikiDownload()" style="display:none; margin-left:8px;">
+                      CANCEL
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Progress bar container -->
+                <div id="wikiDownloadProgressWrap" class="wiki-progress-wrap" style="display:none;">
+                  <div class="wiki-progress-meta">
+                    <span id="wikiDownloadStatusText" class="wiki-progress-status">Preparing download...</span>
+                    <span id="wikiDownloadPercentBadge" class="wiki-progress-pct">0%</span>
+                  </div>
+                  <div class="wiki-progress-track">
+                    <div id="wikiDownloadProgressBar" class="wiki-progress-bar" style="width:0%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 5: STORAGE METRICS & MAINTENANCE -->
+          <div class="cache-pane-content" id="cachePane_stats" style="display:none;">
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+                <span>Storage Metrics &amp; Cache Maintenance</span>
+              </div>
+
+              <div class="cache-metrics-grid">
+                <div class="cache-metric-card">
+                  <span class="cache-metric-label">TOTAL CACHE SIZE</span>
+                  <span class="cache-metric-val" id="cacheMetricTotal">0 KB</span>
+                </div>
+                <div class="cache-metric-card">
+                  <span class="cache-metric-label">WIKI ASSETS</span>
+                  <span class="cache-metric-val" id="cacheMetricWiki">0 KB</span>
+                </div>
+                <div class="cache-metric-card">
+                  <span class="cache-metric-label">PROFILES &amp; MATCHES</span>
+                  <span class="cache-metric-val" id="cacheMetricProfiles">0 KB</span>
+                </div>
+                <div class="cache-metric-card">
+                  <span class="cache-metric-label">IMAGES &amp; SPLASHES</span>
+                  <span class="cache-metric-val" id="cacheMetricImages">0 KB</span>
+                </div>
+              </div>
+
+              <div class="cache-actions-row">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="requestCacheStats()">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                  <span>REFRESH STATS</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="clearCacheData('images')">
+                  <span>PURGE IMAGES</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="clearCacheData('profiles')">
+                  <span>PURGE ALL PROFILES</span>
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="clearCacheData('all')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                  <span>PURGE ALL CACHE</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: ABOUT & LEGAL -->
+        <div class="settings-tab-pane" id="setTab_about">
+          <div class="settings-section">
+            <div class="settings-section-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+              <span>About &amp; Legal Information</span>
+            </div>
+
+            <div class="creator-hero">
 
           <div class="creator-crest-frame">
 
@@ -389,215 +910,17 @@
         </div>
 
         <div class="about-update-meta" style="margin-top:12px; font-size:0.72rem; color:var(--grey-1); text-align:center;">
-          Installed Version: <span class="meta-gold" style="color:var(--gold-2);font-weight:700;">v0.7.0</span> &bull; Game Patch: <span class="meta-blue" style="color:var(--blue);font-weight:700;">LoL 26.18</span>
+          Installed Version: <span class="meta-gold" style="color:var(--gold-2);font-weight:700;">v0.7.1</span> &bull; Game Patch: <span class="meta-blue" style="color:var(--blue);font-weight:700;">LoL 26.18</span>
         </div>
-
+          </div>
+        </div>
+        <!-- End Settings Content Body -->
       </div>
-
-      <div class="modal-footer">
-
-        <span class="modal-version-footer"><span class="v-num" id="modalFooterVersion">v0.7.0 <span class="v-patch">(LoL 26.18)</span></span></span>
-
-        <button class="btn btn-primary" style="padding: 8px 26px;" onclick="closeAboutModal()">CLOSE</button>
-
-      </div>
-
-    </div>
-
-  </div>
-
-  <!-- General Settings & Live Sync Modal (v0.7.0) -->
-  <div class="modal-overlay" id="settingsModal" onclick="if(event.target===this)closeSettingsModal()">
-    <div class="modal-card settings-modal-card" style="max-width: 660px;">
-      <div class="modal-header">
-        <div class="modal-header-title">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="var(--gold-2)" style="margin-right:8px;">
-            <path fill-rule="evenodd" d="M10.52 4.75L10.05 2.4h3.9l-.47 2.35 2.6 1.08 1.33-2 2.76 2.76-2 1.33 1.08 2.6 2.35-.47v3.9l-2.35-.47-1.08 2.6 2 1.33-2.76 2.76-1.33-2-2.6 1.08.47 2.35h-3.9l.47-2.35-2.6-1.08-1.33 2-2.76-2.76 2-1.33-1.08-2.6-2.35.47v-3.9l2.35.47 1.08-2.6-2-1.33 2.76-2.76 1.33 2 2.6-1.08zM12 7.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z"/>
-            <path d="M12 9.4Q12.3 11.7 14.6 12Q12.3 12.3 12 14.6Q11.7 12.3 9.4 12Q11.7 11.7 12 9.4z"/>
-          </svg>
-          <span>GENERAL SETTINGS &amp; LIVE SYNC ENGINE</span>
-        </div>
-        <button class="modal-close-btn" onclick="closeSettingsModal()" title="Close">
-          <svg viewBox="0 0 10 10" width="12" height="12">
-            <line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            <line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="modal-body settings-modal-body" style="padding: 16px 20px; max-height: 70vh; overflow-y: auto;">
-        
-        <!-- SECTION 1: AUTONOMOUS LIVE ENGINE & CACHE -->
-        <div class="settings-section">
-          <div class="settings-section-title">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
-            <span>AUTONOMOUS DATA ENGINE &amp; CACHE</span>
-          </div>
-
-          <div class="settings-card">
-            <div class="settings-engine-header">
-              <div class="settings-engine-status">
-                <span class="settings-live-label">ACTIVE GAME PATCH</span>
-                <span class="settings-live-patch" id="settingsLivePatch">LoL 16.18.1</span>
-              </div>
-              <div id="settingsSyncBadge" class="settings-status-badge status-online">
-                <span class="dot-pulse"></span> Riot Data Dragon: Active
-              </div>
-            </div>
-
-            <div class="settings-engine-stats">
-              <div class="engine-stat-pill">
-                <span class="stat-pill-label">Champions Pool</span>
-                <span class="stat-pill-val" id="settingsChampsCount">168 Champions</span>
-              </div>
-              <div class="engine-stat-pill">
-                <span class="stat-pill-label">Items Catalog</span>
-                <span class="stat-pill-val" id="settingsItemsCount">200+ Items</span>
-              </div>
-              <div class="engine-stat-pill">
-                <span class="stat-pill-label">Rune Trees</span>
-                <span class="stat-pill-val" id="settingsRunesCount">5 Trees</span>
-              </div>
-              <div class="engine-stat-pill">
-                <span class="stat-pill-label">Summoner Spells</span>
-                <span class="stat-pill-val" id="settingsSpellsCount">10 Spells</span>
-              </div>
-            </div>
-
-            <div class="settings-engine-desc">
-              The engine automatically synchronizes with Riot Games CDN on every app startup. If Riot releases a new champion, rune, item, or patch, data updates dynamically without needing a new software release.
-            </div>
-
-            <div class="settings-engine-actions">
-              <button class="btn btn-secondary" id="btnForceResync" onclick="triggerForceResync()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
-                <span>FORCE RE-SYNC &amp; CLEAR CACHE</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- SECTION 2: RANDOMIZER & CHALLENGE PREFERENCES -->
-        <div class="settings-section">
-          <div class="settings-section-title">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
-            <span>RANDOMIZER &amp; GAMEPLAY PREFERENCES</span>
-          </div>
-
-          <div class="settings-card">
-            <!-- Row: Default Game Mode -->
-            <div class="settings-row">
-              <div class="settings-row-text">
-                <div class="settings-row-label">Default Game Mode on Startup</div>
-                <div class="settings-row-sub">Choose whether Solo Randomizer launches in Summoner's Rift or ARAM mode.</div>
-              </div>
-              <div class="settings-radio-group">
-                <label class="settings-radio-label">
-                  <input type="radio" name="settingDefaultMode" id="settingDefaultModeRift" onchange="onSettingChange('defaultMode', 'rift')" checked />
-                  <span>Rift</span>
-                </label>
-                <label class="settings-radio-label">
-                  <input type="radio" name="settingDefaultMode" id="settingDefaultModeAram" onchange="onSettingChange('defaultMode', 'aram')" />
-                  <span>ARAM</span>
-                </label>
-              </div>
-            </div>
-
-            <!-- Row: Auto-Copy to Discord -->
-            <div class="settings-row">
-              <div class="settings-row-text">
-                <div class="settings-row-label">Auto-Copy Challenge to Clipboard / Discord</div>
-                <div class="settings-row-sub">Automatically copy the challenge text to clipboard formatted for Discord upon rolling.</div>
-              </div>
-              <label class="toggle-switch">
-                <input type="checkbox" id="settingAutoDiscord" onchange="onSettingChange('autoCopyDiscord', this.checked)" />
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-
-            <!-- Row: Roll Animation Speed -->
-            <div class="settings-row">
-              <div class="settings-row-text">
-                <div class="settings-row-label">Roll Animation Speed</div>
-                <div class="settings-row-sub">Toggle between smooth Hextech spin animation or instant roll generation.</div>
-              </div>
-              <select class="settings-select" id="settingAnimSpeed" onchange="onSettingChange('rollAnimation', this.value)">
-                <option value="normal">Normal (Hextech Spin)</option>
-                <option value="instant">Instant (Zero Delay)</option>
-              </select>
-            </div>
-
-            <!-- Row: Sound Effects -->
-            <div class="settings-row" style="border-bottom:none;">
-              <div class="settings-row-text">
-                <div class="settings-row-label">Sound Effects &amp; Audio (SFX)</div>
-                <div class="settings-row-sub">Play audio cues on roll, tab switches, and interactions.</div>
-              </div>
-              <label class="toggle-switch">
-                <input type="checkbox" id="settingSfx" onchange="onSettingChange('soundEnabled', this.checked)" checked />
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- SECTION 3: LEAGUE CLIENT (LCU) INTEGRATION -->
-        <div class="settings-section">
-          <div class="settings-section-title">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-            <span>LEAGUE CLIENT (LCU) INTEGRATION</span>
-          </div>
-
-          <div class="settings-card">
-            <!-- Row: Auto Connect -->
-            <div class="settings-row">
-              <div class="settings-row-text">
-                <div class="settings-row-label">Auto-Detect League Client on Launch</div>
-                <div class="settings-row-sub">Automatically scan for running LeagueClientUx processes to read custom lobbies.</div>
-              </div>
-              <label class="toggle-switch">
-                <input type="checkbox" id="settingLcuAuto" onchange="onSettingChange('autoConnectLcu', this.checked)" checked />
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-
-            <!-- Row: LCU Check -->
-            <div class="settings-row" style="border-bottom:none;">
-              <div class="settings-row-text">
-                <div class="settings-row-label">Connection Status</div>
-                <div class="lcu-status" id="settingsLcuStatus" style="margin-top:4px;">Ready to query League Client</div>
-              </div>
-              <button class="btn btn-secondary" id="btnTestLcuSettings" onclick="testLcuFromSettings()" style="padding:5px 14px; font-size:.78rem;">
-                Check Connection
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- SECTION 4: ABOUT & LEGAL DISCLAIMER -->
-        <div class="settings-section">
-          <div class="settings-section-title">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg>
-            <span>ABOUT &amp; LEGAL DISCLAIMER</span>
-          </div>
-
-          <div class="settings-card">
-            <div class="settings-row" style="border-bottom:none;">
-              <div class="settings-row-text">
-                <div class="settings-row-label">Riot Games Legal Jibber Jabber Policy</div>
-                <div class="settings-row-sub">Read compliance statements, community integrity notes, and official Riot trademark disclaimer.</div>
-              </div>
-              <button class="btn btn-secondary" onclick="closeSettingsModal(); openAboutModal();" style="padding:5px 14px; font-size:.78rem; white-space:nowrap;">
-                View About &amp; Legal
-              </button>
-            </div>
-          </div>
-        </div>
-
+      <!-- End Settings Modal Layout Wrapper -->
       </div>
 
       <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
-        <span class="modal-version-footer"><span class="v-num">v0.7.0 <span class="v-patch">(LoL 26.18)</span></span></span>
+        <span class="modal-version-footer"><span class="v-num" id="modalFooterVersion">v0.7.1 <span class="v-patch">(LoL 26.18)</span></span></span>
         <button class="btn btn-primary" style="padding: 7px 24px;" onclick="closeSettingsModal()">DONE</button>
       </div>
     </div>
@@ -619,12 +942,20 @@
 
     </button>
 
+    <button class="client-nav-tab" id="navTabCurrentLobby" onclick="switchAppTab('currentlobby')">
+      <span>Current Lobby</span>
+    </button>
+
     <button class="client-nav-tab" id="navTabRandomizer" onclick="switchAppTab('randomizer')">
       <span>Randomizer</span>
     </button>
 
     <button class="client-nav-tab" id="navTabWiki" onclick="switchAppTab('wiki')">
       <span>Wiki</span>
+    </button>
+
+    <button class="client-nav-tab" id="navTabLore" onclick="switchAppTab('lore')">
+      <span>Lore</span>
     </button>
   </div>
 
@@ -644,18 +975,26 @@
 
             <div class="patch-sidebar-header">
 
-              <div class="patch-sidebar-title">
+              <div class="patch-sidebar-title-row">
+                <div class="patch-sidebar-title">
 
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
 
-                  <circle cx="12" cy="12" r="10"></circle>
+                    <circle cx="12" cy="12" r="10"></circle>
 
-                  <polyline points="12 6 12 12 16 14"></polyline>
+                    <polyline points="12 6 12 12 16 14"></polyline>
 
-                </svg>
+                  </svg>
 
-                <span>PATCH ARCHIVE</span>
+                  <span>PATCH ARCHIVE</span>
 
+                </div>
+
+                <button type="button" class="patch-refresh-btn" id="btnRefreshPatches" onclick="refreshPatchNotes(true)" title="Check for New Patches">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                  </svg>
+                </button>
               </div>
 
               <div class="patch-search-wrap">
@@ -900,7 +1239,10 @@
 
                     <span class="team-title">Blue Team</span>
 
-                    <span class="team-count" id="t1HeaderCount">&mdash; Players</span>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <span class="team-mmr-badge" id="t1MmrBadge" style="display:none;"></span>
+                      <span class="team-count" id="t1HeaderCount">&mdash; Players</span>
+                    </div>
 
                   </div>
 
@@ -922,7 +1264,10 @@
 
                     <span class="team-title">Red Team</span>
 
-                    <span class="team-count" id="t2HeaderCount">&mdash; Players</span>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <span class="team-mmr-badge" id="t2MmrBadge" style="display:none;"></span>
+                      <span class="team-count" id="t2HeaderCount">&mdash; Players</span>
+                    </div>
 
                   </div>
 
@@ -981,6 +1326,20 @@
                   <span class="lol-check-text">Hide Riot #Tag
 
                     <em>Strip #TAG from all player names</em>
+
+                  </span>
+
+                </label>
+
+                <label class="lol-check" for="balanceMmrCheck">
+
+                  <input type="checkbox" id="balanceMmrCheck" onchange="onToggleBalanceMmr()">
+
+                  <span class="lol-box"></span>
+
+                  <span class="lol-check-text">Rank-Balanced Teams (MMR)
+
+                    <em>Balance Blue vs Red by player ranks &amp; skill rating</em>
 
                   </span>
 
@@ -1826,6 +2185,281 @@
 
   </div> <!-- #pageProfile -->
 
+  
+      <!-- PAGE: Runeterra Universe & Lore (v0.7.2) -->
+      <div class="view-page" id="pageLore">
+        <div class="lore-page-layout">
+          <!-- Left Vertical Sidebar Navigation -->
+          <aside class="lore-sidebar">
+            <div class="lore-sidebar-header">
+              <div class="lore-sidebar-brand">
+                <div class="lore-sidebar-crest-wrap">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--gold-2)" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                    <path d="M2 12h20"></path>
+                  </svg>
+                </div>
+                <div class="lore-sidebar-brand-text">
+                  <span class="lore-sidebar-title">RUNETERRA</span>
+                  <span class="lore-sidebar-sub">Universe Archive</span>
+                </div>
+              </div>
+              <span class="lore-sidebar-badge">CANON</span>
+            </div>
+
+            <!-- Vertical Navigation List -->
+            <nav class="lore-sidebar-nav" id="loreSubTabsBar"></nav>
+
+            <!-- Bottom Archival Status -->
+            <div class="lore-sidebar-footer">
+              <div class="lore-status-pill">
+                <span class="lore-status-dot"></span>
+                <span>173 Biographies Offline</span>
+              </div>
+              <div class="lore-status-meta">14 Regions &bull; 14 Comics &bull; 15 Sagas</div>
+            </div>
+          </aside>
+
+          <!-- Right Content Area -->
+          <main class="lore-page-content">
+            <header class="lore-content-topbar">
+              <div class="lore-topbar-header-row">
+                <div class="lore-topbar-breadcrumb">
+                  <span class="lore-breadcrumb-root">ARCHIVE</span>
+                  <span class="lore-breadcrumb-sep">/</span>
+                  <span class="lore-breadcrumb-active" id="loreActiveBreadcrumb">Overview Hub</span>
+                </div>
+                <span class="lore-topbar-badge" id="loreHeaderBadge">OVERVIEW HUB</span>
+              </div>
+              <div class="lore-topbar-sub" id="loreHeaderSub">The Grand Canonical Archive of Runeterra: Overview Hub, Regions, 173 Full Champion Biographies, Sagas, Graphic Novels &amp; Map.</div>
+            </header>
+
+            <!-- View 0: Runeterra Universe Overview Hub (Main Page) -->
+            <div id="loreViewHub" class="lore-view-pane active"></div>
+
+            <!-- View 1: 14 Regions Grid -->
+            <div id="loreViewRegions" class="lore-view-pane" style="display:none;">
+              <div id="loreRegionsGrid" class="lore-regions-grid"></div>
+            </div>
+
+            <!-- View 2: Interactive World Map (2048x2048 Cartography) -->
+            <div id="loreViewMap" class="lore-view-pane" style="display:none;"></div>
+
+            <!-- View 3: Champion Biographies Archive (All 173 Champions) -->
+            <div id="loreViewChampions" class="lore-view-pane" style="display:none;"></div>
+
+            <!-- View 4: Epic Lore Sagas -->
+            <div id="loreViewSagas" class="lore-view-pane" style="display:none;">
+              <div id="loreSagasList" class="lore-sagas-grid"></div>
+            </div>
+
+            <!-- View 5: Official Comics & Graphic Novels -->
+            <div id="loreViewComics" class="lore-view-pane" style="display:none;"></div>
+
+            <!-- View 6: Timeline of the Ages -->
+            <div id="loreViewTimeline" class="lore-view-pane" style="display:none;">
+              <div id="loreTimelineContainer" class="lore-timeline-wrap"></div>
+            </div>
+
+            <!-- View 7: AI Lore Oracle & Rivalries -->
+            <div id="loreViewOracle" class="lore-view-pane" style="display:none;">
+              <div id="loreOracleContainer" class="lore-oracle-wrap"></div>
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <!-- Lore Details Modal Reader -->
+      <div class="modal-overlay" id="loreModal" onclick="if(event.target===this)closeLoreModal()">
+        <div class="modal-card lore-modal-card">
+          <div class="modal-header">
+            <div class="modal-header-title" id="loreModalTitle">CHRONICLE READER</div>
+            <button class="modal-close-btn" onclick="closeLoreModal()" title="Close">
+              <svg viewBox="0 0 10 10" width="12" height="12">
+                <line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                <line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="modal-body lore-modal-body" id="loreModalBody"></div>
+          <div class="modal-footer" style="display:flex;justify-content:flex-end;">
+            <button class="btn btn-primary" onclick="closeLoreModal()">CLOSE</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- In-Client Fullscreen Comic & Graphic Novel Reader Modal -->
+      <div class="modal-overlay comic-reader-overlay" id="comicReaderModal" onclick="if(event.target===this)closeComicReader()">
+        <div class="comic-reader-container">
+          <div class="comic-reader-topbar">
+            <div class="comic-reader-left">
+              <button class="comic-reader-btn comic-reader-back-btn" onclick="closeComicReader()" title="Back to Library (Esc)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                <span>LIBRARY</span>
+              </button>
+              <div class="comic-reader-info">
+                <span class="comic-reader-series-title" id="comicReaderSeriesTitle">ASHE: WARMOTHER</span>
+                <span class="comic-reader-issue-title" id="comicReaderIssueTitle">Issue #1</span>
+              </div>
+              <div class="comic-reader-issue-selector-wrap">
+                <select id="comicReaderIssueSelect" class="comic-reader-issue-select" onchange="onComicReaderIssueChange(this.value)"></select>
+              </div>
+            </div>
+
+            <div class="comic-reader-center">
+              <div class="comic-reader-pagination-controls" id="comicReaderPaginationControls">
+                <button class="comic-page-nav-btn" onclick="prevComicPage()" title="Previous Page (Left Arrow)">&larr;</button>
+                <span class="comic-page-indicator" id="comicPageIndicator">1 / 14</span>
+                <button class="comic-page-nav-btn" onclick="nextComicPage()" title="Next Page (Right Arrow)">&rarr;</button>
+              </div>
+            </div>
+
+            <div class="comic-reader-right">
+              <div class="comic-reader-mode-toggle">
+                <button type="button" class="comic-mode-btn active" id="comicModePaginatedBtn" onclick="setComicReadingMode('paginated')" title="Page-by-Page Reading">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+                  <span>PAGES</span>
+                </button>
+                <button type="button" class="comic-mode-btn" id="comicModeVerticalBtn" onclick="setComicReadingMode('vertical')" title="Continuous Vertical Scroll (Webtoon Mode)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="2" x2="12" y2="22"/><polyline points="19 15 12 22 5 15"/><polyline points="19 9 12 2 5 9"/></svg>
+                  <span>VERTICAL</span>
+                </button>
+              </div>
+
+              <button class="comic-reader-icon-btn" id="comicFitToggleBtn" onclick="toggleComicFitMode()" title="Toggle Width / Height Fit">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+              </button>
+
+              <button class="comic-reader-icon-btn" onclick="toggleComicFullscreen()" title="Fullscreen Mode (F)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+              </button>
+
+              <button class="comic-reader-close-btn" onclick="closeComicReader()" title="Close Reader (Esc)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="comic-reader-viewport" id="comicReaderViewport" tabindex="0">
+            <button class="comic-floating-arrow prev" id="comicFloatingPrev" onclick="prevComicPage()" title="Previous Page (Left Arrow)">&#10094;</button>
+            <div class="comic-viewport-inner" id="comicViewportInner"></div>
+            <button class="comic-floating-arrow next" id="comicFloatingNext" onclick="nextComicPage()" title="Next Page (Right Arrow)">&#10095;</button>
+          </div>
+
+          <div class="comic-reader-bottombar" id="comicReaderBottomBar">
+            <div class="comic-thumbnails-track" id="comicThumbnailsTrack"></div>
+          </div>
+        </div>
+      </div>
+
+
+  <!-- PAGE: Currently Lobby & Live Match Intel (v0.7.1) -->
+  <div class="view-page" id="pageCurrentLobby">
+    <div class="lobby-page-wrap">
+      <!-- Lobby Header / Status Bar -->
+      <div class="lobby-intel-header">
+        <div class="lobby-intel-title-group">
+          <div class="lobby-intel-main-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--gold-2)" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span>CURRENT LOBBY &amp; LIVE MATCH INTEL</span>
+          </div>
+          <div class="lobby-intel-badges-row">
+            <span id="lobbyIntelStatus"><span class="lobby-badge status-idle">Ready to scan</span></span>
+            <span id="lobbyModeBadge" class="lobby-badge mode-badge" style="display:none;">Summoner's Rift</span>
+          </div>
+        </div>
+
+        <div class="lobby-intel-controls">
+          <label class="lobby-auto-refresh-toggle" title="Automatically scan active game every 5 seconds">
+            <input type="checkbox" id="chkLobbyAutoRefresh" onchange="toggleLobbyAutoRefresh(this.checked)" />
+            <span class="auto-refresh-label">Auto-Refresh</span>
+          </label>
+
+          <button class="btn btn-secondary btn-sm" id="btnCopyLobbyDiscord" onclick="copyLobbyToDiscord()" title="Copy teams and ranks formatted for Discord">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+            <span>COPY INTEL</span>
+          </button>
+
+          <button class="btn btn-primary btn-sm" id="btnRefreshLobby" onclick="fetchCurrentLobby(true)" title="Refresh lobby and match data">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            <span>REFRESH</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty / Disconnected State -->
+      <div id="lobbyEmptyState" class="lobby-empty-state-wrap">
+        <div class="lobby-empty-card">
+          <div class="lobby-empty-icon">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gold-2)" stroke-width="1.5">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+          </div>
+          <div class="lobby-empty-title">WAITING FOR LEAGUE CLIENT</div>
+          <div class="lobby-empty-desc">
+            Open League of Legends, create or join a Custom Game, enter Champion Select, or launch an active match. League of Customs will instantly detect all allies, enemies, champions, and ranks!
+          </div>
+          <button class="btn btn-primary" onclick="fetchCurrentLobby(true)" style="margin-top:16px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            SCAN NOW
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Match Content Area -->
+      <div id="lobbyContentArea" class="lobby-content-area" style="display:none;">
+        <!-- Tactical AI Match Advisor -->
+        <div id="lobbyAiAdvisorContainer" class="lobby-ai-advisor-wrap" style="display:none;"></div>
+
+        <!-- Two-Column Arena Grid: Blue Team (Allies) vs Red Team (Enemies) -->
+        <div class="lobby-arena-grid">
+          <!-- Blue Team / Allies Column -->
+          <div class="lobby-team-column" id="alliesListContainer">
+            <div class="lobby-team-header team-blue">
+              <div class="team-title-row">
+                <span class="team-name" id="lobbyAllyTeamName">YOUR TEAM (BLUE)</span>
+                <span class="team-count-badge" id="lobbyAllyCount">0 Players</span>
+              </div>
+              <div class="team-stats-summary" id="lobbyAllySummary"></div>
+            </div>
+            <div class="lobby-players-grid" id="lobbyAllyList">
+              <!-- Populated by current_lobby.js -->
+            </div>
+          </div>
+
+          <!-- VS Divider -->
+          <div class="lobby-versus-divider" id="lobbyVersusDivider">
+            <div class="vs-glow-line"></div>
+            <div class="vs-emblem">VS</div>
+            <div class="vs-glow-line"></div>
+          </div>
+
+          <!-- Red Team / Enemies Column -->
+          <div class="lobby-team-column" id="enemiesListContainer">
+            <div class="lobby-team-header team-red">
+              <div class="team-title-row">
+                <span class="team-name" id="lobbyEnemyTeamName">ENEMY TEAM (RED)</span>
+                <span class="team-count-badge" id="lobbyEnemyCount">0 Players</span>
+              </div>
+              <div class="team-stats-summary" id="lobbyEnemySummary"></div>
+            </div>
+            <div class="lobby-players-grid" id="lobbyEnemyList">
+              <!-- Populated by current_lobby.js -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- PAGE 4: Hextech Wiki (Champions, Items, Runes) -->
   <div class="view-page" id="pageWiki">
     <!-- Wiki Sub-Nav Header -->
@@ -2256,24 +2890,6 @@
 
 </div> <!-- .main-content -->
 
-<!-- Application Footer with Mandatory Riot Games Legal Disclaimer -->
-<footer class="app-footer" id="appFooter">
-  <div class="app-footer-disclaimer" onclick="openAboutModal()" style="cursor:pointer;" title="League of Customs isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Click to open About &amp; Legal modal.">
-    <span class="app-footer-dot"></span>
-    <span class="app-footer-text">
-      League of Customs isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
-    </span>
-  </div>
-  <div class="app-footer-actions">
-    <button class="app-footer-btn" onclick="openAboutModal()" title="Open About &amp; Legal modal">
-      <svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor">
-        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/>
-      </svg>
-      ABOUT / LEGAL
-    </button>
-  </div>
-</footer>
-
 <div id="toast" class="toast">Done</div>
 
 <!-- Rune Page Replacement Modal -->
@@ -2310,7 +2926,7 @@
 
       <span style="display:block;margin-top:5px;color:rgba(200,170,110,0.9);font-size:0.75rem;">
 
-        ⚡ Note: League of Customs will dedicate and reuse this single slot for all future rolls automatically.
+        Note: League of Customs will dedicate and reuse this single slot for all future rolls automatically.
 
       </span>
 
@@ -2461,10 +3077,16 @@
   <script src="js/lol_data.js"></script>
   <script src="js/app.js"></script>
   <script src="js/lcu_bridge.js"></script>
+  <script src="js/current_lobby.js"></script>
+  <script src="js/champion_lore_data.js"></script>
+  <script src="js/comic_data.js"></script>
+  <script src="js/lore.js"></script>
+  <script src="js/cache_manager.js"></script>
   <script src="js/custom_match.js"></script>
   <script src="js/solo_randomizer.js"></script>
   <script src="js/profile.js"></script>
   <script src="js/patches.js"></script>
+  <script src="js/wiki_calc_data.js"></script>
   <script src="js/wiki.js"></script>
   <script>
     if (document.readyState === "interactive" || document.readyState === "complete") {
@@ -2474,5 +3096,17 @@
       window.addEventListener("load", initApp);
     }
   </script>
+
+  <!-- Minimal Discreet Corner Update Widget (v0.7.1 - Invisible when no update) -->
+  <div id="appUpdateWidget" class="app-update-widget" style="display:none;" title="League of Customs Auto-Updater">
+    <div class="update-widget-spinner"></div>
+    <div class="update-widget-content">
+      <span id="appUpdateWidgetText" class="update-widget-text">Downloading update...</span>
+      <div class="update-widget-track">
+        <div id="appUpdateWidgetProgress" class="update-widget-bar" style="width:0%;"></div>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>

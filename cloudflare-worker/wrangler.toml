@@ -1,0 +1,9 @@
+name = "league-of-customs-proxy"
+main = "worker.js"
+compatibility_date = "2024-09-01"
+
+# To add the secret via CLI:
+# npx wrangler secret put RIOT_API_KEY
+#
+# To deploy via CLI:
+# npx wrangler deploy

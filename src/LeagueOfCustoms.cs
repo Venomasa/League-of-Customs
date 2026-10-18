@@ -24,8 +24,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("0.7.0.0")]
-[assembly: AssemblyFileVersion("0.7.0.0")]
+[assembly: AssemblyVersion("0.7.1.0")]
+[assembly: AssemblyFileVersion("0.7.1.0")]
 
 namespace LoLRandomizer
 {
@@ -91,9 +91,16 @@ namespace LoLRandomizer
         private HttpListener _fallbackListener;
         private volatile bool _isRunning = true;
         private byte[] _embeddedHtml = null;
+        public const string DEFAULT_PROXY_URL = "https://league-of-customs-proxy.sniperasa8.workers.dev/";
+        public const string CUSTOMS_CLIENT_TOKEN = "loc_secure_tok_9b2f41d7e8";
+        private static string _proxyUrl = DEFAULT_PROXY_URL;
+        private static bool _useProxy = true;
+        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
+        private static string _latestVerifiedLeaguePatch = "16.20.1";
 
         public MainForm()
         {
+            LoadProxySettings();
             ServicePointManager.ServerCertificateValidationCallback = delegate { return true; };
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             ServicePointManager.DefaultConnectionLimit = 64;
@@ -107,7 +114,7 @@ namespace LoLRandomizer
             }
             catch { }
 
-            this.Text = "League of Customs v0.7.0";
+            this.Text = "League of Customs v0.7.1";
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Size = new Size(1260, 860);
@@ -222,6 +229,16 @@ namespace LoLRandomizer
                 _webView.CoreWebView2.Settings.AreDevToolsEnabled = true;
                 _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 _webView.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
+
+                // v0.7.1: Image asset local disk caching filter
+                try
+                {
+                    _webView.CoreWebView2.AddWebResourceRequestedFilter("https://ddragon.leagueoflegends.com/cdn/*", CoreWebView2WebResourceContext.Image);
+                    _webView.CoreWebView2.AddWebResourceRequestedFilter("https://raw.communitydragon.org/*", CoreWebView2WebResourceContext.Image);
+                    _webView.CoreWebView2.AddWebResourceRequestedFilter("https://cmsassets.rgpub.io/*", CoreWebView2WebResourceContext.Image);
+                    _webView.CoreWebView2.WebResourceRequested += OnWebResourceRequested;
+                }
+                catch { }
 
                 _webView.CoreWebView2.PermissionRequested += delegate (object s, CoreWebView2PermissionRequestedEventArgs args)
                 {
@@ -450,6 +467,7 @@ namespace LoLRandomizer
                     {
                         try
                         {
+                            UpdateProxySettingsFromJson(jsonPayload);
                             string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
                             string locFolder = Path.Combine(appData, "LeagueOfCustoms");
                             if (!Directory.Exists(locFolder)) Directory.CreateDirectory(locFolder);
@@ -490,7 +508,7 @@ namespace LoLRandomizer
                     {
                         try
                         {
-                            string currentVer = "16.18.1";
+                            string currentVer = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
                             if (msg.StartsWith("sync-live-data:"))
                             {
                                 currentVer = msg.Substring("sync-live-data:".Length).Trim();
@@ -500,29 +518,17 @@ namespace LoLRandomizer
                                 currentVer = msg.Substring("force-resync-cache:".Length).Trim();
                             }
 
-                            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                            string cacheFolder = Path.Combine(localAppData, "LeagueOfCustoms");
-                            if (!Directory.Exists(cacheFolder)) Directory.CreateDirectory(cacheFolder);
-
+                            string cacheFolder = GetWikiCacheDir();
                             if (force)
                             {
                                 try
                                 {
-                                    string wikiDir = Path.Combine(cacheFolder, "wiki_cache");
-                                    if (Directory.Exists(wikiDir)) Directory.Delete(wikiDir, true);
-                                }
-                                catch { }
-                                try
-                                {
-                                    string patchDir = Path.Combine(cacheFolder, "patches");
-                                    if (Directory.Exists(patchDir)) Directory.Delete(patchDir, true);
-                                }
-                                catch { }
-                                try
-                                {
-                                    foreach (var f in Directory.GetFiles(cacheFolder, "*.json"))
+                                    if (Directory.Exists(cacheFolder))
                                     {
-                                        try { File.Delete(f); } catch { }
+                                        foreach (var f in Directory.GetFiles(cacheFolder, "*.json"))
+                                        {
+                                            try { File.Delete(f); } catch { }
+                                        }
                                     }
                                 }
                                 catch { }
@@ -546,6 +552,7 @@ namespace LoLRandomizer
                             ser.MaxJsonLength = 20971520;
                             var versions = ser.Deserialize<object[]>(versionsText);
                             string latestPatch = (versions != null && versions.Length > 0) ? versions[0].ToString() : currentVer;
+                            _latestVerifiedLeaguePatch = latestPatch;
 
                             var result = new Dictionary<string, object>
                             {
@@ -565,7 +572,7 @@ namespace LoLRandomizer
                                     string itemsText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + latestPatch + "/data/en_US/item.json", 8000);
                                     if (!string.IsNullOrEmpty(itemsText) && itemsText.StartsWith("{"))
                                     {
-                                        try { File.WriteAllText(itemFile, itemsText, Encoding.UTF8); } catch { }
+                                        try { File.WriteAllText(itemFile, itemsText, Utf8NoBom); } catch { }
                                         var itemDict = ser.Deserialize<Dictionary<string, object>>(itemsText);
                                         if (itemDict != null && itemDict.ContainsKey("data")) result["itemsData"] = itemDict["data"];
                                     }
@@ -592,7 +599,7 @@ namespace LoLRandomizer
                                     string champText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + latestPatch + "/data/en_US/champion.json", 8000);
                                     if (!string.IsNullOrEmpty(champText) && champText.StartsWith("{"))
                                     {
-                                        try { File.WriteAllText(champFile, champText, Encoding.UTF8); } catch { }
+                                        try { File.WriteAllText(champFile, champText, Utf8NoBom); } catch { }
                                         var champDict = ser.Deserialize<Dictionary<string, object>>(champText);
                                         if (champDict != null && champDict.ContainsKey("data")) result["championsData"] = champDict["data"];
                                     }
@@ -619,7 +626,7 @@ namespace LoLRandomizer
                                     string runesText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + latestPatch + "/data/en_US/runesReforged.json", 8000);
                                     if (!string.IsNullOrEmpty(runesText) && runesText.StartsWith("["))
                                     {
-                                        try { File.WriteAllText(runesFile, runesText, Encoding.UTF8); } catch { }
+                                        try { File.WriteAllText(runesFile, runesText, Utf8NoBom); } catch { }
                                         var runesObj = ser.Deserialize<object[]>(runesText);
                                         if (runesObj != null) result["runesData"] = runesObj;
                                     }
@@ -646,7 +653,7 @@ namespace LoLRandomizer
                                     string spellsText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + latestPatch + "/data/en_US/summoner.json", 8000);
                                     if (!string.IsNullOrEmpty(spellsText) && spellsText.StartsWith("{"))
                                     {
-                                        try { File.WriteAllText(spellsFile, spellsText, Encoding.UTF8); } catch { }
+                                        try { File.WriteAllText(spellsFile, spellsText, Utf8NoBom); } catch { }
                                         var spellsDict = ser.Deserialize<Dictionary<string, object>>(spellsText);
                                         if (spellsDict != null && spellsDict.ContainsKey("data")) result["spellsData"] = spellsDict["data"];
                                     }
@@ -697,7 +704,7 @@ namespace LoLRandomizer
                             HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/Venomasa/League-of-Customs/releases/latest");
                             req.Method = "GET";
                             req.UserAgent = "LeagueOfCustoms/0.7";
-                            req.Timeout = 10000;
+                            req.Timeout = 4000;
                             req.Proxy = null;
                             string respText = "";
                             using (var resp = (HttpWebResponse)req.GetResponse())
@@ -709,7 +716,7 @@ namespace LoLRandomizer
                             var ser = new JavaScriptSerializer();
                             var dict = ser.Deserialize<Dictionary<string, object>>(respText);
                             string tagName = dict.ContainsKey("tag_name") ? dict["tag_name"].ToString() : "";
-                            string currentAppVersion = "v0.7.0";
+                            string currentAppVersion = "v0.7.1";
 
                             bool hasNewer = IsNewerVersion(tagName, currentAppVersion);
                             if (!hasNewer)
@@ -894,12 +901,44 @@ namespace LoLRandomizer
                         }
                     });
                 }
+                else if (msg.StartsWith("test-proxy-connection:"))
+                {
+                    string testUrl = msg.Substring("test-proxy-connection:".Length);
+                    Task.Run(() =>
+                    {
+                        string res = TestProxyConnection(testUrl);
+                        this.Invoke((Action)delegate
+                        {
+                            try { _webView.CoreWebView2.PostWebMessageAsString(res); } catch { }
+                        });
+                    });
+                }
+                else if (msg.StartsWith("get-lobby-ranks:"))
+                {
+                    string payload = msg.Substring("get-lobby-ranks:".Length);
+                    Task.Run(() =>
+                    {
+                        string res = FetchProxyLobbyRanks(payload);
+                        this.Invoke((Action)delegate
+                        {
+                            try { _webView.CoreWebView2.PostWebMessageAsString(res); } catch { }
+                        });
+                    });
+                }
                 else if (msg.StartsWith("get-profile:"))
                 {
                     string paramStr = msg.Substring("get-profile:".Length);
                     Task.Run(() =>
                     {
-                        string json = FetchOpggProfileJson(paramStr);
+                        string json = null;
+                        if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
+                        {
+                            try { json = FetchProxyProfileJson(paramStr); } catch { }
+                        }
+                        if (string.IsNullOrEmpty(json) || json.Contains("\"error\""))
+                        {
+                            json = FetchOpggProfileJson(paramStr);
+                        }
                         this.Invoke((Action)delegate
                         {
                             try
@@ -915,7 +954,15 @@ namespace LoLRandomizer
                     string paramStr = msg.Substring("get-mastery:".Length);
                     Task.Run(() =>
                     {
-                        string json = FetchMasteryJson(paramStr);
+                        string json = null;
+                        if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
+                        {
+                            try { json = FetchProxyMasteryJson(paramStr); } catch { }
+                        }
+                        if (string.IsNullOrEmpty(json) || json.Contains("\"error\""))
+                        {
+                            json = FetchMasteryJson(paramStr);
+                        }
                         this.Invoke((Action)delegate
                         {
                             try
@@ -931,7 +978,15 @@ namespace LoLRandomizer
                     string paramStr = msg.Substring("get-game-detail:".Length);
                     Task.Run(() =>
                     {
-                        string json = FetchGameDetailJson(paramStr);
+                        string json = null;
+                        if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
+                        {
+                            try { json = FetchProxyGameDetailJson(paramStr); } catch { }
+                        }
+                        if (string.IsNullOrEmpty(json) || json.Contains("\"error\""))
+                        {
+                            json = FetchGameDetailJson(paramStr);
+                        }
                         this.Invoke((Action)delegate
                         {
                             try
@@ -947,7 +1002,18 @@ namespace LoLRandomizer
                     string paramStr = msg.Substring("prefetch-game-detail:".Length);
                     Task.Run(() =>
                     {
-                        try { FetchGameDetailJson(paramStr); } catch { }
+                        try
+                        {
+                            if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
+                            {
+                                FetchProxyGameDetailJson(paramStr);
+                            }
+                            else
+                            {
+                                FetchGameDetailJson(paramStr);
+                            }
+                        }
+                        catch { }
                     });
                 }
                 else if (msg.StartsWith("get-more-matches:"))
@@ -955,7 +1021,15 @@ namespace LoLRandomizer
                     string paramStr = msg.Substring("get-more-matches:".Length);
                     Task.Run(() =>
                     {
-                        string json = FetchMoreMatchesJson(paramStr);
+                        string json = null;
+                        if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
+                        {
+                            try { json = FetchProxyMoreMatchesJson(paramStr); } catch { }
+                        }
+                        if (string.IsNullOrEmpty(json) || json.Contains("\"error\""))
+                        {
+                            json = FetchMoreMatchesJson(paramStr);
+                        }
                         this.Invoke((Action)delegate
                         {
                             try
@@ -997,11 +1071,273 @@ namespace LoLRandomizer
                         });
                     });
                 }
-                else if (msg == "get-patch-notes-list" || msg.StartsWith("get-patch-notes-list"))
+                else if (msg == "get-current-lobby")
                 {
                     Task.Run(() =>
                     {
-                        string json = FetchPatchNotesListJson();
+                        string json = GetCurrentLobbyJson();
+                        this.Invoke((Action)delegate
+                        {
+                            try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                        });
+                    });
+                }
+                else if (msg == "get-cache-config")
+                {
+                    Task.Run(() =>
+                    {
+                        EnsureCacheSettingsLoaded();
+                        var ser = new JavaScriptSerializer();
+                        var dict = new Dictionary<string, object>
+                        {
+                            { "cacheType", "cache-config-loaded" },
+                            { "cacheDir", GetCacheRootDir() },
+                            { "isDefault", string.IsNullOrEmpty(_cacheSettings.customCacheDir) },
+                            { "config", _cacheSettings }
+                        };
+                        string json = ser.Serialize(dict);
+                        this.Invoke((Action)delegate
+                        {
+                            try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                        });
+                    });
+                }
+                else if (msg.StartsWith("save-cache-config:"))
+                {
+                    string payload = msg.Substring("save-cache-config:".Length);
+                    Task.Run(() =>
+                    {
+                        try
+                        {
+                            var ser = new JavaScriptSerializer();
+                            var dict = ser.Deserialize<Dictionary<string, object>>(payload);
+                            if (dict != null)
+                            {
+                                if (dict.ContainsKey("cacheWiki")) _cacheSettings.cacheWiki = Convert.ToBoolean(dict["cacheWiki"]);
+                                if (dict.ContainsKey("cachePatches")) _cacheSettings.cachePatches = Convert.ToBoolean(dict["cachePatches"]);
+                                if (dict.ContainsKey("cacheProfiles")) _cacheSettings.cacheProfiles = Convert.ToBoolean(dict["cacheProfiles"]);
+                                if (dict.ContainsKey("cacheImages")) _cacheSettings.cacheImages = Convert.ToBoolean(dict["cacheImages"]);
+                                if (dict.ContainsKey("persistentOffline")) _cacheSettings.persistentOffline = Convert.ToBoolean(dict["persistentOffline"]);
+                                if (dict.ContainsKey("customCacheDir") && dict["customCacheDir"] != null) _cacheSettings.customCacheDir = dict["customCacheDir"].ToString();
+                                SaveCacheSettings();
+                            }
+                        }
+                        catch { }
+                    });
+                }
+                else if (msg == "browse-cache-dir")
+                {
+                    this.Invoke((Action)delegate
+                    {
+                        try
+                        {
+                            using (var fbd = new FolderBrowserDialog())
+                            {
+                                fbd.Description = "Select League of Customs Cache Directory";
+                                fbd.SelectedPath = GetCacheRootDir();
+                                if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(fbd.SelectedPath))
+                                {
+                                    _cacheSettings.customCacheDir = fbd.SelectedPath;
+                                    SaveCacheSettings();
+                                    var ser = new JavaScriptSerializer();
+                                    var dict = new Dictionary<string, object>
+                                    {
+                                        { "cacheType", "cache-dir-changed" },
+                                        { "path", fbd.SelectedPath },
+                                        { "isDefault", false },
+                                        { "success", true }
+                                    };
+                                    _webView.CoreWebView2.PostWebMessageAsString(ser.Serialize(dict));
+                                }
+                            }
+                        }
+                        catch { }
+                    });
+                }
+                else if (msg.StartsWith("set-cache-dir:"))
+                {
+                    string targetPath = msg.Substring("set-cache-dir:".Length).Trim();
+                    Task.Run(() =>
+                    {
+                        try
+                        {
+                            if (!string.IsNullOrEmpty(targetPath))
+                            {
+                                if (!Directory.Exists(targetPath)) Directory.CreateDirectory(targetPath);
+                                _cacheSettings.customCacheDir = targetPath;
+                                SaveCacheSettings();
+                            }
+                            var ser = new JavaScriptSerializer();
+                            var dict = new Dictionary<string, object>
+                            {
+                                { "cacheType", "cache-dir-changed" },
+                                { "path", GetCacheRootDir() },
+                                { "isDefault", string.IsNullOrEmpty(_cacheSettings.customCacheDir) },
+                                { "success", true }
+                            };
+                            string json = ser.Serialize(dict);
+                            this.Invoke((Action)delegate
+                            {
+                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                            });
+                        }
+                        catch (Exception ex)
+                        {
+                            var ser = new JavaScriptSerializer();
+                            var dict = new Dictionary<string, object>
+                            {
+                                { "cacheType", "cache-dir-changed" },
+                                { "success", false },
+                                { "error", ex.Message }
+                            };
+                            string json = ser.Serialize(dict);
+                            this.Invoke((Action)delegate
+                            {
+                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                            });
+                        }
+                    });
+                }
+                else if (msg == "reset-cache-dir")
+                {
+                    Task.Run(() =>
+                    {
+                        _cacheSettings.customCacheDir = "";
+                        SaveCacheSettings();
+                        string defPath = GetCacheRootDir();
+                        var ser = new JavaScriptSerializer();
+                        var dict = new Dictionary<string, object>
+                        {
+                            { "cacheType", "cache-dir-changed" },
+                            { "path", defPath },
+                            { "isDefault", true },
+                            { "success", true }
+                        };
+                        string json = ser.Serialize(dict);
+                        this.Invoke((Action)delegate
+                        {
+                            try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                        });
+                    });
+                }
+                else if (msg == "open-cache-dir")
+                {
+                    Task.Run(() =>
+                    {
+                        try
+                        {
+                            string root = GetCacheRootDir();
+                            if (!Directory.Exists(root)) Directory.CreateDirectory(root);
+                            Process.Start(new ProcessStartInfo("explorer.exe", root) { UseShellExecute = true });
+                        }
+                        catch { }
+                    });
+                }
+                else if (msg == "get-cache-stats")
+                {
+                    Task.Run(() =>
+                    {
+                        try
+                        {
+                            string root = GetCacheRootDir();
+                            long wikiBytes = 0; int wikiFiles = 0;
+                            long patchesBytes = 0; int patchesFiles = 0;
+                            long profilesBytes = 0; int profilesFiles = 0;
+                            long imagesBytes = 0; int imagesFiles = 0;
+
+                            GetDirStats(GetWikiCacheDir(), out wikiBytes, out wikiFiles);
+                            GetDirStats(GetPatchesCacheDir(), out patchesBytes, out patchesFiles);
+                            GetDirStats(GetProfilesCacheDir(), out profilesBytes, out profilesFiles);
+                            GetDirStats(GetImagesCacheDir(), out imagesBytes, out imagesFiles);
+
+                            long totalBytes = wikiBytes + patchesBytes + profilesBytes + imagesBytes;
+                            int totalFiles = wikiFiles + patchesFiles + profilesFiles + imagesFiles;
+
+                            var res = new Dictionary<string, object>
+                            {
+                                { "cacheType", "cache-stats-result" },
+                                { "cacheDir", root },
+                                { "isDefault", string.IsNullOrEmpty(_cacheSettings.customCacheDir) },
+                                { "totalBytes", totalBytes },
+                                { "totalFiles", totalFiles },
+                                { "wikiBytes", wikiBytes },
+                                { "wikiFiles", wikiFiles },
+                                { "patchesBytes", patchesBytes },
+                                { "patchesFiles", patchesFiles },
+                                { "profilesBytes", profilesBytes },
+                                { "profilesFiles", profilesFiles },
+                                { "imagesBytes", imagesBytes },
+                                { "imagesFiles", imagesFiles },
+                                { "config", _cacheSettings }
+                            };
+
+                            var ser = new JavaScriptSerializer();
+                            string json = ser.Serialize(res);
+                            this.Invoke((Action)delegate
+                            {
+                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                            });
+                        }
+                        catch { }
+                    });
+                }
+                else if (msg.StartsWith("clear-cache-data:"))
+                {
+                    string target = msg.Substring("clear-cache-data:".Length).Trim().ToLowerInvariant();
+                    Task.Run(() =>
+                    {
+                        try
+                        {
+                            if (target == "all" || target == "wiki") PurgeDirectory(GetWikiCacheDir());
+                            if (target == "all" || target == "patches") PurgeDirectory(GetPatchesCacheDir());
+                            if (target == "all" || target == "profiles") PurgeDirectory(GetProfilesCacheDir());
+                            if (target == "all" || target == "images") PurgeDirectory(GetImagesCacheDir());
+
+                            var ser = new JavaScriptSerializer();
+                            var dict = new Dictionary<string, object>
+                            {
+                                { "cacheType", "cache-cleared" },
+                                { "target", target },
+                                { "success", true }
+                            };
+                            string json = ser.Serialize(dict);
+                            this.Invoke((Action)delegate
+                            {
+                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                            });
+                        }
+                        catch (Exception ex)
+                        {
+                            var ser = new JavaScriptSerializer();
+                            var dict = new Dictionary<string, object>
+                            {
+                                { "cacheType", "cache-cleared" },
+                                { "target", target },
+                                { "success", false },
+                                { "error", ex.Message }
+                            };
+                            string json = ser.Serialize(dict);
+                            this.Invoke((Action)delegate
+                            {
+                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                            });
+                        }
+                    });
+                }
+                else if (msg == "download-offline-wiki")
+                {
+                    RunOfflineWikiDownloader();
+                }
+                else if (msg == "cancel-offline-wiki")
+                {
+                    _cancelOfflineWiki = true;
+                }
+                else if (msg == "get-patch-notes-list" || msg.StartsWith("get-patch-notes-list"))
+                {
+                    bool force = msg.Contains("force");
+                    Task.Run(() =>
+                    {
+                        string json = FetchPatchNotesListJson(force);
                         this.Invoke((Action)delegate
                         {
                             try
@@ -1035,11 +1371,12 @@ namespace LoLRandomizer
                     {
                         try
                         {
+                            UpdateProxySettingsFromJson(payload);
                             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                             string userDir = Path.Combine(localAppData, "LeagueOfCustoms");
                             if (!Directory.Exists(userDir)) Directory.CreateDirectory(userDir);
                             string userFile = Path.Combine(userDir, "user_data.json");
-                            File.WriteAllText(userFile, payload, Encoding.UTF8);
+                            File.WriteAllText(userFile, payload, Utf8NoBom);
                         }
                         catch { }
                     });
@@ -1072,7 +1409,9 @@ namespace LoLRandomizer
                 }
                 else if (msg.StartsWith("get-wiki-champions"))
                 {
-                    string patch = msg.Contains(":") ? msg.Substring(msg.IndexOf(':') + 1).Trim() : "16.18.1";
+                    string defaultPatch = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
+                    string patch = msg.Contains(":") ? msg.Substring(msg.IndexOf(':') + 1).Trim() : defaultPatch;
+                    if (string.IsNullOrEmpty(patch)) patch = defaultPatch;
                     Task.Run(() =>
                     {
                         string json = FetchWikiChampionsJson(patch);
@@ -1088,12 +1427,13 @@ namespace LoLRandomizer
                 {
                     string rest = msg.Substring("get-wiki-champion-detail:".Length);
                     string champId = rest;
-                    string patch = "16.18.1";
+                    string defaultPatch = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
+                    string patch = defaultPatch;
                     if (rest.Contains(":"))
                     {
                         string[] parts = rest.Split(':');
                         champId = parts[0].Trim();
-                        if (parts.Length > 1) patch = parts[1].Trim();
+                        if (parts.Length > 1 && !string.IsNullOrEmpty(parts[1].Trim())) patch = parts[1].Trim();
                     }
                     Task.Run(() =>
                     {
@@ -1108,7 +1448,9 @@ namespace LoLRandomizer
                 }
                 else if (msg.StartsWith("get-wiki-items"))
                 {
-                    string patch = msg.Contains(":") ? msg.Substring(msg.IndexOf(':') + 1).Trim() : "16.18.1";
+                    string defaultPatch = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
+                    string patch = msg.Contains(":") ? msg.Substring(msg.IndexOf(':') + 1).Trim() : defaultPatch;
+                    if (string.IsNullOrEmpty(patch)) patch = defaultPatch;
                     Task.Run(() =>
                     {
                         string json = FetchWikiItemsJson(patch);
@@ -1122,7 +1464,9 @@ namespace LoLRandomizer
                 }
                 else if (msg.StartsWith("get-wiki-runes"))
                 {
-                    string patch = msg.Contains(":") ? msg.Substring(msg.IndexOf(':') + 1).Trim() : "16.18.1";
+                    string defaultPatch = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
+                    string patch = msg.Contains(":") ? msg.Substring(msg.IndexOf(':') + 1).Trim() : defaultPatch;
+                    if (string.IsNullOrEmpty(patch)) patch = defaultPatch;
                     Task.Run(() =>
                     {
                         string json = FetchWikiRunesJson(patch);
@@ -2433,6 +2777,298 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
             }
         }
 
+        private static void LoadProxySettings()
+        {
+            try
+            {
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string userFile = Path.Combine(localAppData, "LeagueOfCustoms", "user_data.json");
+                if (!File.Exists(userFile))
+                {
+                    string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                    userFile = Path.Combine(appData, "LeagueOfCustoms", "user_data.json");
+                }
+                if (File.Exists(userFile))
+                {
+                    string json = File.ReadAllText(userFile, Encoding.UTF8);
+                    UpdateProxySettingsFromJson(json);
+                }
+                if (string.IsNullOrEmpty(_proxyUrl))
+                {
+                    _proxyUrl = DEFAULT_PROXY_URL;
+                }
+            }
+            catch { }
+        }
+
+        private static void UpdateProxySettingsFromJson(string json)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(json)) return;
+                var serializer = new JavaScriptSerializer();
+                var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                if (dict != null)
+                {
+                    if (dict.ContainsKey("proxyUrl") && dict["proxyUrl"] != null)
+                    {
+                        string pUrl = dict["proxyUrl"].ToString().Trim();
+                        if (!string.IsNullOrEmpty(pUrl)) _proxyUrl = pUrl;
+                    }
+                    if (dict.ContainsKey("useProxy") && dict["useProxy"] != null)
+                    {
+                        bool val;
+                        if (bool.TryParse(dict["useProxy"].ToString(), out val))
+                        {
+                            _useProxy = val;
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static string TestProxyConnection(string workerUrl)
+        {
+            var serializer = new JavaScriptSerializer();
+            try
+            {
+                if (string.IsNullOrEmpty(workerUrl))
+                {
+                    return serializer.Serialize(new Dictionary<string, object> {
+                        { "testProxyResult", false },
+                        { "error", "Worker URL cannot be empty." }
+                    });
+                }
+                string cleanUrl = workerUrl.Trim().TrimEnd('/');
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(cleanUrl + "/api/health");
+                req.Method = "GET";
+                req.UserAgent = "LeagueOfCustoms/1.0";
+                req.Timeout = 8000;
+                req.Proxy = null;
+                req.Headers["X-Customs-Token"] = CUSTOMS_CLIENT_TOKEN;
+                req.Headers["X-Customs-Client"] = "LeagueOfCustoms";
+
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (Stream stream = resp.GetResponseStream())
+                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    string respText = reader.ReadToEnd();
+                    var dict = serializer.Deserialize<Dictionary<string, object>>(respText);
+                    if (dict == null) dict = new Dictionary<string, object>();
+                    dict["testProxyResult"] = true;
+                    return serializer.Serialize(dict);
+                }
+            }
+            catch (Exception ex)
+            {
+                return serializer.Serialize(new Dictionary<string, object> {
+                    { "testProxyResult", false },
+                    { "error", ex.Message }
+                });
+            }
+        }
+
+        public static string FetchProxyProfileJson(string paramStr)
+        {
+            if (string.IsNullOrEmpty(_proxyUrl)) return null;
+            string[] parts = paramStr.Split('|');
+            if (parts.Length < 3) return null;
+            string gameName = parts[0].Trim();
+            string tagLine = parts[1].Trim().TrimStart('#');
+            string region = parts[2].Trim().ToLowerInvariant();
+
+            string url = _proxyUrl.TrimEnd('/') + "/api/profile?region=" + Uri.EscapeDataString(region) +
+                         "&name=" + Uri.EscapeDataString(gameName) +
+                         "&tag=" + Uri.EscapeDataString(tagLine);
+
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.UserAgent = "LeagueOfCustoms/1.0";
+            req.Timeout = 15000;
+            req.Proxy = null;
+            req.Headers["X-Customs-Token"] = CUSTOMS_CLIENT_TOKEN;
+            req.Headers["X-Customs-Client"] = "LeagueOfCustoms";
+
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (Stream stream = resp.GetResponseStream())
+            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                string json = reader.ReadToEnd();
+                if (!string.IsNullOrEmpty(json) && (json.Contains("\"gameName\"") || json.Contains("\"puuid\"")))
+                {
+                    return json;
+                }
+            }
+            return null;
+        }
+
+        public static string FetchProxyMasteryJson(string paramStr)
+        {
+            if (string.IsNullOrEmpty(_proxyUrl)) return null;
+            string[] parts = paramStr.Split('|');
+            if (parts.Length < 3) return null;
+            string gameName = parts[0].Trim();
+            string tagLine = parts[1].Trim().TrimStart('#');
+            string region = parts[2].Trim().ToLowerInvariant();
+
+            string url = _proxyUrl.TrimEnd('/') + "/api/profile?region=" + Uri.EscapeDataString(region) +
+                         "&name=" + Uri.EscapeDataString(gameName) +
+                         "&tag=" + Uri.EscapeDataString(tagLine);
+
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.UserAgent = "LeagueOfCustoms/1.0";
+            req.Timeout = 15000;
+            req.Proxy = null;
+            req.Headers["X-Customs-Token"] = CUSTOMS_CLIENT_TOKEN;
+            req.Headers["X-Customs-Client"] = "LeagueOfCustoms";
+
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (Stream stream = resp.GetResponseStream())
+            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                string json = reader.ReadToEnd();
+                var serializer = new JavaScriptSerializer();
+                var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                if (dict != null && dict.ContainsKey("masteries"))
+                {
+                    var resDict = new Dictionary<string, object>
+                    {
+                        { "masteryType", "championmastery" },
+                        { "gameName", gameName },
+                        { "tagLine", tagLine },
+                        { "region", region },
+                        { "mastery", dict["masteries"] }
+                    };
+                    return serializer.Serialize(resDict);
+                }
+            }
+            return null;
+        }
+
+        public static string FetchProxyGameDetailJson(string paramStr)
+        {
+            if (string.IsNullOrEmpty(_proxyUrl)) return null;
+            string[] parts = paramStr.Split('|');
+            if (parts.Length < 5) return null;
+            string gameId = parts[0].Trim();
+            string region = parts[4].Trim().ToLowerInvariant();
+
+            string url = _proxyUrl.TrimEnd('/') + "/api/match-detail?region=" + Uri.EscapeDataString(region) +
+                         "&matchId=" + Uri.EscapeDataString(gameId);
+
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.UserAgent = "LeagueOfCustoms/1.0";
+            req.Timeout = 15000;
+            req.Proxy = null;
+            req.Headers["X-Customs-Token"] = CUSTOMS_CLIENT_TOKEN;
+            req.Headers["X-Customs-Client"] = "LeagueOfCustoms";
+
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (Stream stream = resp.GetResponseStream())
+            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                string json = reader.ReadToEnd();
+                if (!string.IsNullOrEmpty(json) && (json.Contains("\"match\"") || json.Contains("\"teams\"") || json.Contains("\"gameDetailType\"")))
+                {
+                    return json;
+                }
+            }
+            return null;
+        }
+
+        public static string FetchProxyMoreMatchesJson(string paramStr)
+        {
+            if (string.IsNullOrEmpty(_proxyUrl)) return null;
+            string[] parts = paramStr.Split('|');
+            if (parts.Length < 3) return null;
+            string region = parts[2].Trim().ToLowerInvariant();
+            string puuid = parts.Length > 4 ? parts[4].Trim() : "";
+            int offset = 0;
+            if (parts.Length > 5) int.TryParse(parts[5].Trim(), out offset);
+
+            if (string.IsNullOrEmpty(puuid)) return null;
+
+            string url = _proxyUrl.TrimEnd('/') + "/api/matches?puuid=" + Uri.EscapeDataString(puuid) +
+                         "&region=" + Uri.EscapeDataString(region) +
+                         "&start=" + offset +
+                         "&count=20";
+
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.UserAgent = "LeagueOfCustoms/1.0";
+            req.Timeout = 15000;
+            req.Proxy = null;
+            req.Headers["X-Customs-Token"] = CUSTOMS_CLIENT_TOKEN;
+            req.Headers["X-Customs-Client"] = "LeagueOfCustoms";
+
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (Stream stream = resp.GetResponseStream())
+            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                string json = reader.ReadToEnd();
+                if (!string.IsNullOrEmpty(json) && json.Contains("\"matches\""))
+                {
+                    return json;
+                }
+            }
+            return null;
+        }
+
+        public static string FetchProxyLobbyRanks(string jsonPayload)
+        {
+            var serializer = new JavaScriptSerializer();
+            if (string.IsNullOrEmpty(_proxyUrl))
+            {
+                return serializer.Serialize(new Dictionary<string, object> {
+                    { "lobbyRanksType", "lobby-ranks-result" },
+                    { "players", new List<object>() }
+                });
+            }
+
+            try
+            {
+                string url = _proxyUrl.TrimEnd('/') + "/api/lobby-ranks";
+                byte[] bodyBytes = Encoding.UTF8.GetBytes(jsonPayload);
+
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+                req.Method = "POST";
+                req.ContentType = "application/json; charset=utf-8";
+                req.UserAgent = "LeagueOfCustoms/1.0";
+                req.Timeout = 15000;
+                req.Proxy = null;
+                req.ContentLength = bodyBytes.Length;
+                req.Headers["X-Customs-Token"] = CUSTOMS_CLIENT_TOKEN;
+                req.Headers["X-Customs-Client"] = "LeagueOfCustoms";
+
+                using (Stream s = req.GetRequestStream())
+                {
+                    s.Write(bodyBytes, 0, bodyBytes.Length);
+                }
+
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (Stream stream = resp.GetResponseStream())
+                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    string respJson = reader.ReadToEnd();
+                    var dict = serializer.Deserialize<Dictionary<string, object>>(respJson);
+                    if (dict != null)
+                    {
+                        dict["lobbyRanksType"] = "lobby-ranks-result";
+                        return serializer.Serialize(dict);
+                    }
+                }
+            }
+            catch { }
+
+            return serializer.Serialize(new Dictionary<string, object> {
+                { "lobbyRanksType", "lobby-ranks-result" },
+                { "players", new List<object>() }
+            });
+        }
+
         public static string FetchOpggProfileJson(string paramStr)
         {
             var serializer = new JavaScriptSerializer();
@@ -3431,17 +4067,15 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
             return false;
         }
 
-        public static string FetchPatchNotesListJson()
+        public static string FetchPatchNotesListJson(bool force = false)
         {
             var serializer = new JavaScriptSerializer();
             serializer.MaxJsonLength = 20971520;
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string cacheDir = Path.Combine(localAppData, "LeagueOfCustoms", "patches");
-            if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
+            string cacheDir = GetPatchesCacheDir();
             string cacheFile = Path.Combine(cacheDir, "patch_list.json");
 
-            // Instant cache return if file is younger than 4 hours (eliminates startup network/CPU overhead)
-            if (File.Exists(cacheFile))
+            // Instant cache return if file is younger than 4 hours and not forced
+            if (!force && File.Exists(cacheFile))
             {
                 try
                 {
@@ -3571,7 +4205,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                                         { "patches", patchList }
                                     };
                                     string jsonOut = serializer.Serialize(res);
-                                    try { File.WriteAllText(cacheFile, jsonOut, Encoding.UTF8); } catch { }
+                                    try { File.WriteAllText(cacheFile, jsonOut, Utf8NoBom); } catch { }
                                     return jsonOut;
                                 }
                             }
@@ -3610,9 +4244,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
         {
             var serializer = new JavaScriptSerializer();
             serializer.MaxJsonLength = 20971520;
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string cacheDir = Path.Combine(localAppData, "LeagueOfCustoms", "patches");
-            if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
+            string cacheDir = GetPatchesCacheDir();
 
             string safeId = Regex.Replace(articleUrl, @"[^a-zA-Z0-9_\-]", "_");
             string cacheFile = Path.Combine(cacheDir, safeId + ".json");
@@ -3724,15 +4356,1403 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
             });
         }
 
-        #region Hextech Wiki Backend Helpers
+                #region Cache & Storage Architecture (v0.7.1)
 
-        private static string GetWikiCacheDir()
+        public class CacheSettings
         {
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string dir = Path.Combine(localAppData, "LeagueOfCustoms", "wiki_cache");
+            public bool cacheWiki = true;
+            public bool cachePatches = true;
+            public bool cacheProfiles = true;
+            public bool cacheImages = true;
+            public bool persistentOffline = true;
+            public string customCacheDir = "";
+        }
+
+        private static CacheSettings _cacheSettings = new CacheSettings();
+        private static bool _cacheSettingsLoaded = false;
+        private static volatile bool _isDownloadingOfflineWiki = false;
+        private static volatile bool _cancelOfflineWiki = false;
+        private static Dictionary<int, string> _champIdToName = null;
+
+        public static void EnsureCacheSettingsLoaded()
+        {
+            if (_cacheSettingsLoaded) return;
+            _cacheSettingsLoaded = true;
+            try
+            {
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string confFile = Path.Combine(localAppData, "LeagueOfCustoms", "cache_config.json");
+                if (File.Exists(confFile))
+                {
+                    string json = File.ReadAllText(confFile, Encoding.UTF8);
+                    var ser = new JavaScriptSerializer();
+                    var d = ser.Deserialize<Dictionary<string, object>>(json);
+                    if (d != null)
+                    {
+                        if (d.ContainsKey("cacheWiki")) _cacheSettings.cacheWiki = Convert.ToBoolean(d["cacheWiki"]);
+                        if (d.ContainsKey("cachePatches")) _cacheSettings.cachePatches = Convert.ToBoolean(d["cachePatches"]);
+                        if (d.ContainsKey("cacheProfiles")) _cacheSettings.cacheProfiles = Convert.ToBoolean(d["cacheProfiles"]);
+                        if (d.ContainsKey("cacheImages")) _cacheSettings.cacheImages = Convert.ToBoolean(d["cacheImages"]);
+                        if (d.ContainsKey("persistentOffline")) _cacheSettings.persistentOffline = Convert.ToBoolean(d["persistentOffline"]);
+                        if (d.ContainsKey("customCacheDir") && d["customCacheDir"] != null) _cacheSettings.customCacheDir = d["customCacheDir"].ToString();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static void SaveCacheSettings()
+        {
+            try
+            {
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string dir = Path.Combine(localAppData, "LeagueOfCustoms");
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                string confFile = Path.Combine(dir, "cache_config.json");
+                var ser = new JavaScriptSerializer();
+                File.WriteAllText(confFile, ser.Serialize(_cacheSettings), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        public static string GetCacheRootDir()
+        {
+            EnsureCacheSettingsLoaded();
+            if (!string.IsNullOrEmpty(_cacheSettings.customCacheDir))
+            {
+                try
+                {
+                    if (!Directory.Exists(_cacheSettings.customCacheDir))
+                        Directory.CreateDirectory(_cacheSettings.customCacheDir);
+                    return _cacheSettings.customCacheDir;
+                }
+                catch { }
+            }
+
+            string appDir = AppDomain.CurrentDomain.BaseDirectory;
+            string defaultPath = Path.Combine(appDir, "cache");
+            try
+            {
+                if (!Directory.Exists(defaultPath)) Directory.CreateDirectory(defaultPath);
+                string testFile = Path.Combine(defaultPath, ".write_test");
+                File.WriteAllText(testFile, "ok");
+                File.Delete(testFile);
+                return defaultPath;
+            }
+            catch
+            {
+                string fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LeagueOfCustoms", "cache");
+                if (!Directory.Exists(fallback)) Directory.CreateDirectory(fallback);
+                return fallback;
+            }
+        }
+
+        public static string GetWikiCacheDir()
+        {
+            string dir = Path.Combine(GetCacheRootDir(), "wiki");
             if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
             return dir;
         }
+
+        public static string GetPatchesCacheDir()
+        {
+            string dir = Path.Combine(GetCacheRootDir(), "patches");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        public static string GetProfilesCacheDir()
+        {
+            string dir = Path.Combine(GetCacheRootDir(), "profiles");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        public static string GetImagesCacheDir()
+        {
+            string dir = Path.Combine(GetCacheRootDir(), "images");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        private static string GetLocalImageCachePath(string uri)
+        {
+            string imgDir = GetImagesCacheDir();
+            Uri u = new Uri(uri);
+            string cleanHost = u.Host.Replace('.', '_');
+            string path = u.AbsolutePath.TrimStart('/');
+            string combined = Path.Combine(imgDir, cleanHost, path.Replace('/', Path.DirectorySeparatorChar));
+            return combined;
+        }
+
+        private static void CacheImageLocally(string uri, string localFile)
+        {
+            if (File.Exists(localFile) && new FileInfo(localFile).Length > 0) return;
+            try
+            {
+                string dir = Path.GetDirectoryName(localFile);
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                using (var wc = new WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "LeagueOfCustoms/0.7.1");
+                    wc.Proxy = null;
+                    string tempFile = localFile + ".tmp";
+                    wc.DownloadFile(new Uri(uri), tempFile);
+                    if (File.Exists(tempFile))
+                    {
+                        if (File.Exists(localFile)) File.Delete(localFile);
+                        File.Move(tempFile, localFile);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void OnWebResourceRequested(object sender, CoreWebView2WebResourceRequestedEventArgs e)
+        {
+            try
+            {
+                EnsureCacheSettingsLoaded();
+                if (!_cacheSettings.cacheImages) return;
+                string uri = e.Request.Uri;
+                if (string.IsNullOrEmpty(uri)) return;
+
+                string localFile = GetLocalImageCachePath(uri);
+                if (File.Exists(localFile))
+                {
+                    var fi = new FileInfo(localFile);
+                    if (fi.Length > 0)
+                    {
+                        var deferral = e.GetDeferral();
+                        try
+                        {
+                            byte[] data = File.ReadAllBytes(localFile);
+                            var ms = new MemoryStream(data);
+                            string ext = Path.GetExtension(localFile).ToLowerInvariant();
+                            string mime = "image/png";
+                            if (ext == ".jpg" || ext == ".jpeg") mime = "image/jpeg";
+                            else if (ext == ".webp") mime = "image/webp";
+                            else if (ext == ".svg") mime = "image/svg+xml";
+                            else if (ext == ".gif") mime = "image/gif";
+
+                            e.Response = _webView.CoreWebView2.Environment.CreateWebResourceResponse(ms, 200, "OK", "Content-Type: " + mime + "\\r\\nAccess-Control-Allow-Origin: *\\r\\nCache-Control: public, max-age=31536000");
+                        }
+                        catch { }
+                        finally
+                        {
+                            deferral.Complete();
+                        }
+                        return;
+                    }
+                }
+
+                // If not cached, queue background download so next time it's instant & offline
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    try { CacheImageLocally(uri, localFile); } catch { }
+                });
+            }
+            catch { }
+        }
+
+        private static void GetDirStats(string path, out long totalBytes, out int fileCount)
+        {
+            totalBytes = 0;
+            fileCount = 0;
+            if (!Directory.Exists(path)) return;
+            try
+            {
+                DirectoryInfo di = new DirectoryInfo(path);
+                foreach (var fi in di.GetFiles("*", SearchOption.AllDirectories))
+                {
+                    totalBytes += fi.Length;
+                    fileCount++;
+                }
+            }
+            catch { }
+        }
+
+        private static void PurgeDirectory(string path)
+        {
+            if (!Directory.Exists(path)) return;
+            try
+            {
+                foreach (var f in Directory.GetFiles(path))
+                {
+                    try { File.Delete(f); } catch { }
+                }
+                foreach (var d in Directory.GetDirectories(path))
+                {
+                    try { Directory.Delete(d, true); } catch { }
+                }
+            }
+            catch { }
+        }
+
+        private void SendWikiDownloadProgress(string statusText, int current, int total, int percent, string patch)
+        {
+            try
+            {
+                var d = new Dictionary<string, object>
+                {
+                    { "cacheType", "wiki-download-progress" },
+                    { "status", statusText },
+                    { "current", current },
+                    { "total", total },
+                    { "percent", percent },
+                    { "patch", patch }
+                };
+                var ser = new JavaScriptSerializer();
+                string json = ser.Serialize(d);
+                this.Invoke((Action)delegate
+                {
+                    try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
+                });
+            }
+            catch { }
+        }
+
+        private void RunOfflineWikiDownloader()
+        {
+            if (_isDownloadingOfflineWiki) return;
+            _isDownloadingOfflineWiki = true;
+            _cancelOfflineWiki = false;
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                var ser = new JavaScriptSerializer();
+                ser.MaxJsonLength = 20971520;
+                try
+                {
+                    string patchVer = "16.18.1";
+                    try
+                    {
+                        string versionsText = DownloadHttpString("https://ddragon.leagueoflegends.com/api/versions.json", 7000);
+                        if (!string.IsNullOrEmpty(versionsText) && versionsText.StartsWith("["))
+                        {
+                            var vArr = ser.Deserialize<object[]>(versionsText);
+                            if (vArr != null && vArr.Length > 0) patchVer = vArr[0].ToString();
+                        }
+                    }
+                    catch { }
+
+                    SendWikiDownloadProgress("Connecting to Riot Data Dragon (Patch " + patchVer + ")...", 0, 100, 2, patchVer);
+                    string wikiDir = GetWikiCacheDir();
+
+                    // 1. Items
+                    SendWikiDownloadProgress("Downloading complete items armory...", 1, 100, 5, patchVer);
+                    try
+                    {
+                        string itemsText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + patchVer + "/data/en_US/item.json", 9000);
+                        if (!string.IsNullOrEmpty(itemsText) && itemsText.StartsWith("{"))
+                        {
+                            File.WriteAllText(Path.Combine(wikiDir, "items_" + patchVer + ".json"), itemsText, Encoding.UTF8);
+                        }
+                    }
+                    catch { }
+
+                    if (_cancelOfflineWiki) { _isDownloadingOfflineWiki = false; return; }
+
+                    // 2. Runes
+                    SendWikiDownloadProgress("Downloading runes reforged specifications...", 2, 100, 8, patchVer);
+                    try
+                    {
+                        string runesText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + patchVer + "/data/en_US/runesReforged.json", 9000);
+                        if (!string.IsNullOrEmpty(runesText) && runesText.StartsWith("["))
+                        {
+                            File.WriteAllText(Path.Combine(wikiDir, "runes_" + patchVer + ".json"), runesText, Encoding.UTF8);
+                        }
+                    }
+                    catch { }
+
+                    if (_cancelOfflineWiki) { _isDownloadingOfflineWiki = false; return; }
+
+                    // 3. Spells
+                    SendWikiDownloadProgress("Downloading summoner spells...", 3, 100, 10, patchVer);
+                    try
+                    {
+                        string spellsText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + patchVer + "/data/en_US/summoner.json", 9000);
+                        if (!string.IsNullOrEmpty(spellsText) && spellsText.StartsWith("{"))
+                        {
+                            File.WriteAllText(Path.Combine(wikiDir, "spells_" + patchVer + ".json"), spellsText, Encoding.UTF8);
+                        }
+                    }
+                    catch { }
+
+                    if (_cancelOfflineWiki) { _isDownloadingOfflineWiki = false; return; }
+
+                    // 4. Champions
+                    SendWikiDownloadProgress("Fetching champion catalog...", 4, 100, 12, patchVer);
+                    List<string> champIds = new List<string>();
+                    try
+                    {
+                        string champListText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + patchVer + "/data/en_US/champion.json", 9000);
+                        if (!string.IsNullOrEmpty(champListText) && champListText.StartsWith("{"))
+                        {
+                            File.WriteAllText(Path.Combine(wikiDir, "champions_" + patchVer + ".json"), champListText, Encoding.UTF8);
+                            var cDict = ser.Deserialize<Dictionary<string, object>>(champListText);
+                            if (cDict != null && cDict.ContainsKey("data") && cDict["data"] is Dictionary<string, object>)
+                            {
+                                var d = (Dictionary<string, object>)cDict["data"];
+                                foreach (var k in d.Keys) champIds.Add(k);
+                            }
+                        }
+                    }
+                    catch { }
+
+                    int totalChamps = champIds.Count > 0 ? champIds.Count : 168;
+
+                    for (int i = 0; i < champIds.Count; i++)
+                    {
+                        if (_cancelOfflineWiki) break;
+                        string cid = champIds[i];
+                        string targetFile = Path.Combine(wikiDir, "champ_" + cid + "_" + patchVer + ".json");
+                        if (!File.Exists(targetFile) || new FileInfo(targetFile).Length < 20)
+                        {
+                            try
+                            {
+                                string detailText = DownloadHttpString("https://ddragon.leagueoflegends.com/cdn/" + patchVer + "/data/en_US/champion/" + cid + ".json", 8000);
+                                if (!string.IsNullOrEmpty(detailText) && detailText.StartsWith("{"))
+                                {
+                                    File.WriteAllText(targetFile, detailText, Encoding.UTF8);
+                                }
+                            }
+                            catch { }
+                        }
+
+                        if (_cacheSettings.cacheImages)
+                        {
+                            try
+                            {
+                                string imgUrl = "https://ddragon.leagueoflegends.com/cdn/" + patchVer + "/img/champion/" + cid + ".png";
+                                string imgPath = GetLocalImageCachePath(imgUrl);
+                                if (!File.Exists(imgPath))
+                                {
+                                    CacheImageLocally(imgUrl, imgPath);
+                                }
+                            }
+                            catch { }
+                        }
+
+                        int percent = 12 + (int)((double)(i + 1) / totalChamps * 88.0);
+                        SendWikiDownloadProgress("Ingested " + cid + " (" + (i + 1) + "/" + totalChamps + ")", i + 1, totalChamps, percent, patchVer);
+                        Thread.Sleep(12);
+                    }
+
+                    var completeDict = new Dictionary<string, object>
+                    {
+                        { "cacheType", "wiki-download-complete" },
+                        { "success", !_cancelOfflineWiki },
+                        { "totalChampions", totalChamps },
+                        { "patch", patchVer }
+                    };
+                    string compJson = ser.Serialize(completeDict);
+                    this.Invoke((Action)delegate
+                    {
+                        try { _webView.CoreWebView2.PostWebMessageAsString(compJson); } catch { }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    var errDict = new Dictionary<string, object>
+                    {
+                        { "cacheType", "wiki-download-complete" },
+                        { "success", false },
+                        { "error", ex.Message }
+                    };
+                    string errJson = ser.Serialize(errDict);
+                    this.Invoke((Action)delegate
+                    {
+                        try { _webView.CoreWebView2.PostWebMessageAsString(errJson); } catch { }
+                    });
+                }
+                finally
+                {
+                    _isDownloadingOfflineWiki = false;
+                }
+            });
+        }
+
+        #endregion
+
+        #region Currently Lobby & Live Match Architecture (v0.7.1)
+
+        private static string LcuGet(string url, string authHeader, int timeoutMs = 3000)
+        {
+            try
+            {
+                HttpWebRequest r = (HttpWebRequest)WebRequest.Create(url);
+                r.Method = "GET";
+                r.Headers["Authorization"] = "Basic " + authHeader;
+                r.ServerCertificateValidationCallback = delegate { return true; };
+                r.Timeout = timeoutMs;
+                using (var resp = (HttpWebResponse)r.GetResponse())
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    return sr.ReadToEnd();
+                }
+            }
+            catch { return null; }
+        }
+
+        private static void EnsureChampionIdMap()
+        {
+            if (_champIdToName != null && _champIdToName.Count > 0) return;
+            _champIdToName = new Dictionary<int, string>();
+            try
+            {
+                string wikiDir = GetWikiCacheDir();
+                string[] files = Directory.Exists(wikiDir) ? Directory.GetFiles(wikiDir, "champions_*.json") : new string[0];
+                string champFile = files.Length > 0 ? files[0] : null;
+                if (champFile != null && File.Exists(champFile))
+                {
+                    string json = File.ReadAllText(champFile, Encoding.UTF8);
+                    var ser = new JavaScriptSerializer();
+                    var dict = ser.Deserialize<Dictionary<string, object>>(json);
+                    if (dict != null && dict.ContainsKey("data") && dict["data"] is Dictionary<string, object>)
+                    {
+                        var data = (Dictionary<string, object>)dict["data"];
+                        foreach (var kvp in data)
+                        {
+                            var cInfo = kvp.Value as Dictionary<string, object>;
+                            if (cInfo != null && cInfo.ContainsKey("key") && cInfo.ContainsKey("name"))
+                            {
+                                int cid = 0;
+                                if (int.TryParse(cInfo["key"].ToString(), out cid))
+                                {
+                                    _champIdToName[cid] = cInfo["name"].ToString();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // Fallback: parse champion data from local frontend JS files
+            if (_champIdToName.Count == 0)
+            {
+                try
+                {
+                    string[] jsCandidates = new[]
+                    {
+                        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "src", "js", "lol_data.js"),
+                        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "js", "lol_data.js"),
+                        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "src", "index.html"),
+                        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "index.html")
+                    };
+                    foreach (var path in jsCandidates)
+                    {
+                        if (File.Exists(path))
+                        {
+                            string content = File.ReadAllText(path, Encoding.UTF8);
+                            var matches = Regex.Matches(content, @"""id""\s*:\s*""([^""]+)""\s*,\s*""name""\s*:\s*""([^""]+)""(?:(?!\}).)*?""key""\s*:\s*(\d+)");
+                            foreach (Match m in matches)
+                            {
+                                int cid = int.Parse(m.Groups[3].Value);
+                                if (!_champIdToName.ContainsKey(cid))
+                                {
+                                    _champIdToName[cid] = m.Groups[2].Value;
+                                }
+                            }
+                            if (_champIdToName.Count > 0) break;
+                        }
+                    }
+                }
+                catch { }
+            }
+        }
+
+        private static string ResolveChampionNameFromId(int id)
+        {
+            if (id <= 0) return "";
+            EnsureChampionIdMap();
+            if (_champIdToName != null && _champIdToName.ContainsKey(id)) return _champIdToName[id];
+            return "";
+        }
+
+        private static string GetCurrentSummonerPuuid(int lcuPort, string auth, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string resp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/current-summoner", auth, 2000);
+                if (!string.IsNullOrEmpty(resp) && resp.StartsWith("{"))
+                {
+                    var dict = serializer.Deserialize<Dictionary<string, object>>(resp);
+                    if (dict != null && dict.ContainsKey("puuid") && dict["puuid"] != null)
+                    {
+                        return dict["puuid"].ToString();
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        public static string GetCurrentLobbyJson()
+        {
+            var serializer = new JavaScriptSerializer();
+            serializer.MaxJsonLength = 20971520;
+            try
+            {
+                string lockfile = FindLockfile();
+                if (string.IsNullOrEmpty(lockfile))
+                {
+                    return serializer.Serialize(new Dictionary<string, object>
+                    {
+                        { "lobbyType", "current-lobby-data" },
+                        { "status", "not_running" },
+                        { "phase", "None" },
+                        { "message", "League of Legends client is not running." }
+                    });
+                }
+
+                string lockContent;
+                using (var fs = new FileStream(lockfile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var sr = new StreamReader(fs, Encoding.UTF8))
+                {
+                    lockContent = sr.ReadToEnd();
+                }
+
+                string[] parts = lockContent.Split(new char[] { ':' }, 5);
+                if (parts.Length < 5)
+                {
+                    return serializer.Serialize(new Dictionary<string, object>
+                    {
+                        { "lobbyType", "current-lobby-data" },
+                        { "status", "error" },
+                        { "phase", "None" },
+                        { "message", "Invalid LoL client lockfile format." }
+                    });
+                }
+
+                int lcuPort = int.Parse(parts[2].Trim());
+                string lcuPass = parts[3].Trim();
+                string auth = Convert.ToBase64String(Encoding.ASCII.GetBytes("riot:" + lcuPass));
+
+                string currentPuuid = GetCurrentSummonerPuuid(lcuPort, auth, serializer);
+
+                string phase = "None";
+                try
+                {
+                    string phaseResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-gameflow/v1/gameflow-phase", auth);
+                    if (!string.IsNullOrEmpty(phaseResp))
+                    {
+                        phase = phaseResp.Trim().Trim('"');
+                    }
+                }
+                catch { }
+
+                if (phase == "InProgress" || phase == "GameStart" || phase == "Reconnect")
+                {
+                    var liveData = TryGetLiveClientData(lcuPort, auth, currentPuuid, serializer);
+                    if (liveData != null)
+                    {
+                        liveData["lobbyType"] = "current-lobby-data";
+                        liveData["status"] = "active";
+                        liveData["phase"] = "InProgress";
+                        return serializer.Serialize(liveData);
+                    }
+                }
+
+                if (phase == "ChampSelect")
+                {
+                    var csData = TryGetChampSelectData(lcuPort, auth, currentPuuid, serializer);
+                    if (csData != null)
+                    {
+                        csData["lobbyType"] = "current-lobby-data";
+                        csData["status"] = "active";
+                        csData["phase"] = "ChampSelect";
+                        return serializer.Serialize(csData);
+                    }
+                }
+
+                if (phase == "Lobby" || phase == "Matchmaking" || phase == "ReadyCheck")
+                {
+                    var lobbyData = TryGetLobbyData(lcuPort, auth, phase, currentPuuid, serializer);
+                    if (lobbyData != null)
+                    {
+                        lobbyData["lobbyType"] = "current-lobby-data";
+                        lobbyData["status"] = "active";
+                        lobbyData["phase"] = phase;
+                        return serializer.Serialize(lobbyData);
+                    }
+                }
+
+                // If phase is "None" or unhandled, perform liveness probe on active match, champ select, or lobby
+                var probeLive = TryGetLiveClientData(lcuPort, auth, currentPuuid, serializer);
+                if (probeLive != null && HasPlayers(probeLive))
+                {
+                    probeLive["lobbyType"] = "current-lobby-data";
+                    probeLive["status"] = "active";
+                    probeLive["phase"] = "InProgress";
+                    return serializer.Serialize(probeLive);
+                }
+
+                var probeCs = TryGetChampSelectData(lcuPort, auth, currentPuuid, serializer);
+                if (probeCs != null && HasPlayers(probeCs))
+                {
+                    probeCs["lobbyType"] = "current-lobby-data";
+                    probeCs["status"] = "active";
+                    probeCs["phase"] = "ChampSelect";
+                    return serializer.Serialize(probeCs);
+                }
+
+                var probeLobby = TryGetLobbyData(lcuPort, auth, "Lobby", currentPuuid, serializer);
+                if (probeLobby != null && HasPlayers(probeLobby))
+                {
+                    probeLobby["lobbyType"] = "current-lobby-data";
+                    probeLobby["status"] = "active";
+                    probeLobby["phase"] = "Lobby";
+                    return serializer.Serialize(probeLobby);
+                }
+
+                return serializer.Serialize(new Dictionary<string, object>
+                {
+                    { "lobbyType", "current-lobby-data" },
+                    { "status", "idle" },
+                    { "phase", phase },
+                    { "message", "League Client is connected in menu (" + phase + "). Join a lobby or match to see live intel." }
+                });
+            }
+            catch (Exception ex)
+            {
+                return serializer.Serialize(new Dictionary<string, object>
+                {
+                    { "lobbyType", "current-lobby-data" },
+                    { "status", "error" },
+                    { "phase", "Error" },
+                    { "message", "Error connecting to League Client: " + ex.Message }
+                });
+            }
+        }
+
+        private static bool HasPlayers(Dictionary<string, object> data)
+        {
+            if (data == null) return false;
+            if (data.ContainsKey("allies") && data["allies"] is System.Collections.IEnumerable)
+            {
+                var allies = (System.Collections.IEnumerable)data["allies"];
+                foreach (var a in allies) return true;
+            }
+            if (data.ContainsKey("enemies") && data["enemies"] is System.Collections.IEnumerable)
+            {
+                var enemies = (System.Collections.IEnumerable)data["enemies"];
+                foreach (var e in enemies) return true;
+            }
+            return false;
+        }
+
+        private static Dictionary<string, object> ResolvePlayerIntel(string lcuPort, string auth, string puuid, string summonerId, string knownName, string championName, int championId, string teamId, string currentPuuid, string role, JavaScriptSerializer serializer)
+        {
+            var player = new Dictionary<string, object>();
+            string gameName = "";
+            string tagLine = "";
+
+            if (!string.IsNullOrEmpty(puuid))
+            {
+                try
+                {
+                    string sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v2/summoners/puuid/" + puuid, auth);
+                    if (string.IsNullOrEmpty(sResp) || !sResp.StartsWith("{"))
+                    {
+                        sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/summoners/by-puuid/" + puuid, auth);
+                    }
+                    if (!string.IsNullOrEmpty(sResp) && sResp.StartsWith("{"))
+                    {
+                        var sDict = serializer.Deserialize<Dictionary<string, object>>(sResp);
+                        if (sDict != null)
+                        {
+                            if (sDict.ContainsKey("gameName") && sDict["gameName"] != null) gameName = sDict["gameName"].ToString();
+                            if (sDict.ContainsKey("tagLine") && sDict["tagLine"] != null) tagLine = sDict["tagLine"].ToString();
+                            if (string.IsNullOrEmpty(gameName) && sDict.ContainsKey("displayName") && sDict["displayName"] != null) gameName = sDict["displayName"].ToString();
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrEmpty(gameName) && !string.IsNullOrEmpty(summonerId) && summonerId != "0")
+            {
+                try
+                {
+                    string sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/summoners/" + summonerId, auth);
+                    if (!string.IsNullOrEmpty(sResp) && sResp.StartsWith("{"))
+                    {
+                        var sDict = serializer.Deserialize<Dictionary<string, object>>(sResp);
+                        if (sDict != null)
+                        {
+                            if (string.IsNullOrEmpty(puuid) && sDict.ContainsKey("puuid") && sDict["puuid"] != null)
+                            {
+                                puuid = sDict["puuid"].ToString();
+                            }
+                            if (sDict.ContainsKey("gameName") && sDict["gameName"] != null) gameName = sDict["gameName"].ToString();
+                            if (sDict.ContainsKey("tagLine") && sDict["tagLine"] != null) tagLine = sDict["tagLine"].ToString();
+                            if (string.IsNullOrEmpty(gameName) && sDict.ContainsKey("displayName") && sDict["displayName"] != null) gameName = sDict["displayName"].ToString();
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrEmpty(gameName) && !string.IsNullOrEmpty(knownName))
+            {
+                if (knownName.Contains("#"))
+                {
+                    string[] nParts = knownName.Split(new char[] { '#' }, 2);
+                    gameName = nParts[0].Trim();
+                    tagLine = nParts[1].Trim();
+                }
+                else
+                {
+                    gameName = knownName.Trim();
+                }
+
+                // If puuid still missing, try looking up by known summoner name
+                if (string.IsNullOrEmpty(puuid) && !string.IsNullOrEmpty(gameName))
+                {
+                    try
+                    {
+                        string sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/summoners?name=" + Uri.EscapeDataString(gameName), auth);
+                        if (!string.IsNullOrEmpty(sResp) && sResp.StartsWith("{"))
+                        {
+                            var sDict = serializer.Deserialize<Dictionary<string, object>>(sResp);
+                            if (sDict != null)
+                            {
+                                if (sDict.ContainsKey("puuid") && sDict["puuid"] != null) puuid = sDict["puuid"].ToString();
+                                if (sDict.ContainsKey("tagLine") && sDict["tagLine"] != null && string.IsNullOrEmpty(tagLine)) tagLine = sDict["tagLine"].ToString();
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            if (string.IsNullOrEmpty(gameName)) gameName = "Summoner";
+
+            player["summonerName"] = gameName;
+            player["gameName"] = gameName;
+            player["tagLine"] = tagLine;
+            player["puuid"] = puuid ?? "";
+            player["summonerId"] = summonerId ?? "";
+            player["team"] = teamId;
+            player["championId"] = championId;
+            player["champion"] = championName ?? "";
+            player["championName"] = championName ?? "";
+            player["role"] = role ?? "";
+            player["assignedPosition"] = role ?? "";
+            player["isBot"] = false;
+            player["isMe"] = (!string.IsNullOrEmpty(currentPuuid) && !string.IsNullOrEmpty(puuid) && puuid == currentPuuid);
+
+            string soloTier = "UNRANKED";
+            string soloDivision = "";
+            int soloLp = 0;
+            int soloWins = 0;
+            int soloLosses = 0;
+            int soloWinRate = 0;
+
+            string flexTier = "UNRANKED";
+            string flexDivision = "";
+            int flexLp = 0;
+            int flexWins = 0;
+            int flexLosses = 0;
+            int flexWinRate = 0;
+
+            if (!string.IsNullOrEmpty(puuid))
+            {
+                try
+                {
+                    string rResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-ranked/v1/ranked-stats/" + puuid, auth);
+                    if (!string.IsNullOrEmpty(rResp) && rResp.StartsWith("{"))
+                    {
+                        var rDict = serializer.Deserialize<Dictionary<string, object>>(rResp);
+                        if (rDict != null)
+                        {
+                            // 1. Array format: rDict["queues"]
+                            if (rDict.ContainsKey("queues") && rDict["queues"] is System.Collections.ArrayList)
+                            {
+                                var queues = (System.Collections.ArrayList)rDict["queues"];
+                                foreach (var qObj in queues)
+                                {
+                                    var q = qObj as Dictionary<string, object>;
+                                    if (q == null || !q.ContainsKey("queueType") || q["queueType"] == null) continue;
+                                    string qType = q["queueType"].ToString();
+
+                                    if (qType == "RANKED_SOLO_5x5")
+                                    {
+                                        if (q.ContainsKey("tier") && q["tier"] != null) soloTier = q["tier"].ToString().ToUpperInvariant();
+                                        if (q.ContainsKey("division") && q["division"] != null) soloDivision = q["division"].ToString().ToUpperInvariant();
+                                        if (q.ContainsKey("leaguePoints") && q["leaguePoints"] != null) int.TryParse(q["leaguePoints"].ToString(), out soloLp);
+                                        if (q.ContainsKey("wins") && q["wins"] != null) int.TryParse(q["wins"].ToString(), out soloWins);
+                                        if (q.ContainsKey("losses") && q["losses"] != null) int.TryParse(q["losses"].ToString(), out soloLosses);
+                                        int totalGames = soloWins + soloLosses;
+                                        if (totalGames > 0) soloWinRate = (int)Math.Round((double)soloWins / totalGames * 100.0);
+                                    }
+                                    else if (qType == "RANKED_FLEX_SR")
+                                    {
+                                        if (q.ContainsKey("tier") && q["tier"] != null) flexTier = q["tier"].ToString().ToUpperInvariant();
+                                        if (q.ContainsKey("division") && q["division"] != null) flexDivision = q["division"].ToString().ToUpperInvariant();
+                                        if (q.ContainsKey("leaguePoints") && q["leaguePoints"] != null) int.TryParse(q["leaguePoints"].ToString(), out flexLp);
+                                        if (q.ContainsKey("wins") && q["wins"] != null) int.TryParse(q["wins"].ToString(), out flexWins);
+                                        if (q.ContainsKey("losses") && q["losses"] != null) int.TryParse(q["losses"].ToString(), out flexLosses);
+                                        int totalFlex = flexWins + flexLosses;
+                                        if (totalFlex > 0) flexWinRate = (int)Math.Round((double)flexWins / totalFlex * 100.0);
+                                    }
+                                }
+                            }
+
+                            // 2. Dictionary format: rDict["queueMap"]
+                            if (soloTier == "UNRANKED" && rDict.ContainsKey("queueMap") && rDict["queueMap"] is Dictionary<string, object>)
+                            {
+                                var qMap = (Dictionary<string, object>)rDict["queueMap"];
+                                if (qMap.ContainsKey("RANKED_SOLO_5x5") && qMap["RANKED_SOLO_5x5"] is Dictionary<string, object>)
+                                {
+                                    var q = (Dictionary<string, object>)qMap["RANKED_SOLO_5x5"];
+                                    if (q.ContainsKey("tier") && q["tier"] != null) soloTier = q["tier"].ToString().ToUpperInvariant();
+                                    if (q.ContainsKey("division") && q["division"] != null) soloDivision = q["division"].ToString().ToUpperInvariant();
+                                    if (q.ContainsKey("leaguePoints") && q["leaguePoints"] != null) int.TryParse(q["leaguePoints"].ToString(), out soloLp);
+                                    if (q.ContainsKey("wins") && q["wins"] != null) int.TryParse(q["wins"].ToString(), out soloWins);
+                                    if (q.ContainsKey("losses") && q["losses"] != null) int.TryParse(q["losses"].ToString(), out soloLosses);
+                                    int totalGames = soloWins + soloLosses;
+                                    if (totalGames > 0) soloWinRate = (int)Math.Round((double)soloWins / totalGames * 100.0);
+                                }
+                                if (flexTier == "UNRANKED" && qMap.ContainsKey("RANKED_FLEX_SR") && qMap["RANKED_FLEX_SR"] is Dictionary<string, object>)
+                                {
+                                    var q = (Dictionary<string, object>)qMap["RANKED_FLEX_SR"];
+                                    if (q.ContainsKey("tier") && q["tier"] != null) flexTier = q["tier"].ToString().ToUpperInvariant();
+                                    if (q.ContainsKey("division") && q["division"] != null) flexDivision = q["division"].ToString().ToUpperInvariant();
+                                    if (q.ContainsKey("leaguePoints") && q["leaguePoints"] != null) int.TryParse(q["leaguePoints"].ToString(), out flexLp);
+                                    if (q.ContainsKey("wins") && q["wins"] != null) int.TryParse(q["wins"].ToString(), out flexWins);
+                                    if (q.ContainsKey("losses") && q["losses"] != null) int.TryParse(q["losses"].ToString(), out flexLosses);
+                                    int totalFlex = flexWins + flexLosses;
+                                    if (totalFlex > 0) flexWinRate = (int)Math.Round((double)flexWins / totalFlex * 100.0);
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            player["soloTier"] = soloTier;
+            player["soloDivision"] = (soloTier != "UNRANKED" && soloTier != "MASTER" && soloTier != "GRANDMASTER" && soloTier != "CHALLENGER") ? soloDivision : "";
+            player["soloLp"] = soloLp;
+            player["soloWins"] = soloWins;
+            player["soloLosses"] = soloLosses;
+            player["soloWinRate"] = soloWinRate;
+
+            player["flexTier"] = flexTier;
+            player["flexDivision"] = (flexTier != "UNRANKED" && flexTier != "MASTER" && flexTier != "GRANDMASTER" && flexTier != "CHALLENGER") ? flexDivision : "";
+            player["flexLp"] = flexLp;
+            player["flexWins"] = flexWins;
+            player["flexLosses"] = flexLosses;
+            player["flexWinRate"] = flexWinRate;
+
+            return player;
+        }
+
+        private static Dictionary<string, object> TryGetLiveClientData(int lcuPort, string auth, string currentPuuid, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string json = null;
+                try
+                {
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://127.0.0.1:2999/liveclientdata/allgamedata");
+                    req.Method = "GET";
+                    req.ServerCertificateValidationCallback = delegate { return true; };
+                    req.Timeout = 2000;
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        json = sr.ReadToEnd();
+                    }
+                }
+                catch { }
+
+                if (string.IsNullOrEmpty(json))
+                {
+                    string gfJson = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-gameflow/v1/session", auth, 3000);
+                    if (!string.IsNullOrEmpty(gfJson) && gfJson.StartsWith("{"))
+                    {
+                        return ParseGameflowSession(gfJson, lcuPort, auth, currentPuuid, serializer);
+                    }
+                    return null;
+                }
+
+                var liveDict = serializer.Deserialize<Dictionary<string, object>>(json);
+                if (liveDict == null || !liveDict.ContainsKey("allPlayers")) return null;
+
+                var allPlayersList = liveDict["allPlayers"] as System.Collections.ArrayList;
+                if (allPlayersList == null || allPlayersList.Count == 0) return null;
+
+                string activePlayerName = "";
+                if (liveDict.ContainsKey("activePlayer") && liveDict["activePlayer"] is Dictionary<string, object>)
+                {
+                    var ap = (Dictionary<string, object>)liveDict["activePlayer"];
+                    if (ap.ContainsKey("summonerName") && ap["summonerName"] != null)
+                        activePlayerName = ap["summonerName"].ToString();
+                }
+
+                // Query LCU gameflow session to build name -> puuid map for accurate ranked stats
+                var nameToPuuid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var nameToSid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    string gfJson = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-gameflow/v1/session", auth, 2500);
+                    if (!string.IsNullOrEmpty(gfJson) && gfJson.StartsWith("{"))
+                    {
+                        var gf = serializer.Deserialize<Dictionary<string, object>>(gfJson);
+                        if (gf != null && gf.ContainsKey("gameData") && gf["gameData"] is Dictionary<string, object>)
+                        {
+                            var gd = (Dictionary<string, object>)gf["gameData"];
+                            foreach (string tKey in new[] { "teamOne", "teamTwo" })
+                            {
+                                if (gd.ContainsKey(tKey) && gd[tKey] is System.Collections.ArrayList)
+                                {
+                                    foreach (var pObj in (System.Collections.ArrayList)gd[tKey])
+                                    {
+                                        var pm = pObj as Dictionary<string, object>;
+                                        if (pm == null) continue;
+                                        string pPuuid = pm.ContainsKey("puuid") && pm["puuid"] != null ? pm["puuid"].ToString() : "";
+                                        string pSid = pm.ContainsKey("summonerId") && pm["summonerId"] != null ? pm["summonerId"].ToString() : "";
+                                        string pName = pm.ContainsKey("summonerName") && pm["summonerName"] != null ? pm["summonerName"].ToString() : "";
+                                        string pGameName = pm.ContainsKey("gameName") && pm["gameName"] != null ? pm["gameName"].ToString() : "";
+
+                                        if (!string.IsNullOrEmpty(pName)) { nameToPuuid[pName] = pPuuid; nameToSid[pName] = pSid; }
+                                        if (!string.IsNullOrEmpty(pGameName)) { nameToPuuid[pGameName] = pPuuid; nameToSid[pGameName] = pSid; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
+
+                string myTeam = "ORDER";
+                foreach (var pObj in allPlayersList)
+                {
+                    var p = pObj as Dictionary<string, object>;
+                    if (p != null && p.ContainsKey("summonerName") && p["summonerName"] != null)
+                    {
+                        if (p["summonerName"].ToString() == activePlayerName && p.ContainsKey("team"))
+                        {
+                            myTeam = p["team"].ToString();
+                            break;
+                        }
+                    }
+                }
+
+                var allies = new List<object>();
+                var enemies = new List<object>();
+
+                foreach (var pObj in allPlayersList)
+                {
+                    var p = pObj as Dictionary<string, object>;
+                    if (p == null) continue;
+
+                    string sName = p.ContainsKey("summonerName") && p["summonerName"] != null ? p["summonerName"].ToString() : "Player";
+                    string champName = p.ContainsKey("championName") && p["championName"] != null ? p["championName"].ToString() : "";
+                    string team = p.ContainsKey("team") && p["team"] != null ? p["team"].ToString() : "ORDER";
+                    int level = 1;
+                    if (p.ContainsKey("level") && p["level"] != null) int.TryParse(p["level"].ToString(), out level);
+
+                    int kills = 0, deaths = 0, assists = 0, cs = 0;
+                    if (p.ContainsKey("scores") && p["scores"] is Dictionary<string, object>)
+                    {
+                        var sc = (Dictionary<string, object>)p["scores"];
+                        if (sc.ContainsKey("kills") && sc["kills"] != null) int.TryParse(sc["kills"].ToString(), out kills);
+                        if (sc.ContainsKey("deaths") && sc["deaths"] != null) int.TryParse(sc["deaths"].ToString(), out deaths);
+                        if (sc.ContainsKey("assists") && sc["assists"] != null) int.TryParse(sc["assists"].ToString(), out assists);
+                        if (sc.ContainsKey("creepScore") && sc["creepScore"] != null) int.TryParse(sc["creepScore"].ToString(), out cs);
+                    }
+
+                    string resolvedPuuid = "";
+                    string resolvedSid = "";
+                    string cleanName = sName.Contains("#") ? sName.Split('#')[0] : sName;
+                    if (nameToPuuid.ContainsKey(sName)) resolvedPuuid = nameToPuuid[sName];
+                    else if (nameToPuuid.ContainsKey(cleanName)) resolvedPuuid = nameToPuuid[cleanName];
+
+                    if (nameToSid.ContainsKey(sName)) resolvedSid = nameToSid[sName];
+                    else if (nameToSid.ContainsKey(cleanName)) resolvedSid = nameToSid[cleanName];
+
+                    var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, resolvedPuuid, resolvedSid, sName, champName, 0, team, currentPuuid, "", serializer);
+                    intel["level"] = level;
+                    intel["kills"] = kills;
+                    intel["deaths"] = deaths;
+                    intel["assists"] = assists;
+                    intel["cs"] = cs;
+                    if (sName == activePlayerName) intel["isMe"] = true;
+
+                    if (team == myTeam)
+                    {
+                        intel["teamLabel"] = "Allies";
+                        allies.Add(intel);
+                    }
+                    else
+                    {
+                        intel["teamLabel"] = "Enemies";
+                        enemies.Add(intel);
+                    }
+                }
+
+                string gameMode = "Live Game";
+                int gameTime = 0;
+                if (liveDict.ContainsKey("gameData") && liveDict["gameData"] is Dictionary<string, object>)
+                {
+                    var gd = (Dictionary<string, object>)liveDict["gameData"];
+                    if (gd.ContainsKey("gameMode") && gd["gameMode"] != null) gameMode = gd["gameMode"].ToString();
+                    if (gd.ContainsKey("gameTime") && gd["gameTime"] != null)
+                    {
+                        double gt = 0;
+                        if (double.TryParse(gd["gameTime"].ToString(), out gt)) gameTime = (int)gt;
+                    }
+                }
+
+                var result = new Dictionary<string, object>
+                {
+                    { "gameMode", gameMode },
+                    { "gameTime", gameTime },
+                    { "mapName", (gameMode == "ARAM" ? "Howling Abyss" : "Summoner's Rift") },
+                    { "allies", allies },
+                    { "enemies", enemies },
+                    { "allyTeamName", myTeam == "ORDER" ? "Blue Team (Order)" : "Red Team (Chaos)" },
+                    { "enemyTeamName", myTeam == "ORDER" ? "Red Team (Chaos)" : "Blue Team (Order)" }
+                };
+                return result;
+            }
+            catch { return null; }
+        }
+
+        private static Dictionary<string, object> ParseGameflowSession(string gfJson, int lcuPort, string auth, string currentPuuid, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                var gf = serializer.Deserialize<Dictionary<string, object>>(gfJson);
+                if (gf == null || !gf.ContainsKey("gameData")) return null;
+                var gd = gf["gameData"] as Dictionary<string, object>;
+                if (gd == null) return null;
+
+                var allies = new List<object>();
+                var enemies = new List<object>();
+
+                if (gd.ContainsKey("teamOne") && gd["teamOne"] is System.Collections.ArrayList)
+                {
+                    var t1 = (System.Collections.ArrayList)gd["teamOne"];
+                    foreach (var item in t1)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+                        string sName = m.ContainsKey("summonerName") && m["summonerName"] != null ? m["summonerName"].ToString() : "";
+                        string puuid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        int champId = 0;
+                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
+                        string champName = ResolveChampionNameFromId(champId);
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puuid, "", sName, champName, champId, "100", currentPuuid, "", serializer);
+                        intel["teamLabel"] = "Blue Team";
+                        allies.Add(intel);
+                    }
+                }
+
+                if (gd.ContainsKey("teamTwo") && gd["teamTwo"] is System.Collections.ArrayList)
+                {
+                    var t2 = (System.Collections.ArrayList)gd["teamTwo"];
+                    foreach (var item in t2)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+                        string sName = m.ContainsKey("summonerName") && m["summonerName"] != null ? m["summonerName"].ToString() : "";
+                        string puuid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        int champId = 0;
+                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
+                        string champName = ResolveChampionNameFromId(champId);
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puuid, "", sName, champName, champId, "200", currentPuuid, "", serializer);
+                        intel["teamLabel"] = "Red Team";
+                        enemies.Add(intel);
+                    }
+                }
+
+                return new Dictionary<string, object>
+                {
+                    { "gameMode", "Summoner's Rift" },
+                    { "mapName", "Summoner's Rift" },
+                    { "allies", allies },
+                    { "enemies", enemies },
+                    { "allyTeamName", "Blue Team" },
+                    { "enemyTeamName", "Red Team" }
+                };
+            }
+            catch { return null; }
+        }
+
+        private static Dictionary<string, object> TryGetChampSelectData(int lcuPort, string auth, string currentPuuid, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string csJson = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-champ-select/v1/session", auth, 3000);
+                if (string.IsNullOrEmpty(csJson) || !csJson.StartsWith("{")) return null;
+
+                var csDict = serializer.Deserialize<Dictionary<string, object>>(csJson);
+                if (csDict == null) return null;
+
+                var allies = new List<object>();
+                var enemies = new List<object>();
+
+                if (csDict.ContainsKey("myTeam") && csDict["myTeam"] is System.Collections.ArrayList)
+                {
+                    var myTeamList = (System.Collections.ArrayList)csDict["myTeam"];
+                    foreach (var item in myTeamList)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+
+                        string sid = m.ContainsKey("summonerId") && m["summonerId"] != null ? m["summonerId"].ToString() : "";
+                        string puid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        int champId = 0;
+                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
+                        if (champId == 0 && m.ContainsKey("championPickIntent") && m["championPickIntent"] != null)
+                        {
+                            int.TryParse(m["championPickIntent"].ToString(), out champId);
+                        }
+
+                        string champName = ResolveChampionNameFromId(champId);
+                        string role = m.ContainsKey("assignedPosition") && m["assignedPosition"] != null ? m["assignedPosition"].ToString() : "";
+
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puid, sid, "", champName, champId, "100", currentPuuid, role, serializer);
+                        intel["teamLabel"] = "Allies";
+                        allies.Add(intel);
+                    }
+                }
+
+                if (csDict.ContainsKey("theirTeam") && csDict["theirTeam"] is System.Collections.ArrayList)
+                {
+                    var theirTeamList = (System.Collections.ArrayList)csDict["theirTeam"];
+                    foreach (var item in theirTeamList)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+
+                        string sid = m.ContainsKey("summonerId") && m["summonerId"] != null ? m["summonerId"].ToString() : "";
+                        string puid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        int champId = 0;
+                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
+                        if (champId == 0 && m.ContainsKey("championPickIntent") && m["championPickIntent"] != null)
+                        {
+                            int.TryParse(m["championPickIntent"].ToString(), out champId);
+                        }
+
+                        string champName = ResolveChampionNameFromId(champId);
+                        string role = m.ContainsKey("assignedPosition") && m["assignedPosition"] != null ? m["assignedPosition"].ToString() : "";
+
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puid, sid, "", champName, champId, "200", currentPuuid, role, serializer);
+                        intel["teamLabel"] = "Enemies";
+                        enemies.Add(intel);
+                    }
+                }
+
+                var result = new Dictionary<string, object>
+                {
+                    { "gameMode", "Champion Select" },
+                    { "mapName", "Summoner's Rift" },
+                    { "allies", allies },
+                    { "enemies", enemies },
+                    { "allyTeamName", "Blue Team (Allies)" },
+                    { "enemyTeamName", "Red Team (Enemies)" }
+                };
+                return result;
+            }
+            catch { return null; }
+        }
+
+        private static Dictionary<string, object> TryGetLobbyData(int lcuPort, string auth, string phase, string currentPuuid, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string lobbyJson = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-lobby/v2/lobby", auth, 3000);
+                if (string.IsNullOrEmpty(lobbyJson) || !lobbyJson.StartsWith("{")) return null;
+
+                var lDict = serializer.Deserialize<Dictionary<string, object>>(lobbyJson);
+                if (lDict == null) return null;
+
+                var allies = new List<object>();
+                var enemies = new List<object>();
+                var processedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                bool isCustom = false;
+                string gameMode = "Lobby";
+                if (lDict.ContainsKey("gameConfig") && lDict["gameConfig"] is Dictionary<string, object>)
+                {
+                    var gc = (Dictionary<string, object>)lDict["gameConfig"];
+                    if (gc.ContainsKey("isCustom") && gc["isCustom"] != null) isCustom = Convert.ToBoolean(gc["isCustom"]);
+                    if (gc.ContainsKey("gameMode") && gc["gameMode"] != null) gameMode = gc["gameMode"].ToString();
+                }
+
+                // 1. Process customGame teams (teamOne / teamTwo) if present in custom match
+                if (isCustom && lDict.ContainsKey("customGame") && lDict["customGame"] is Dictionary<string, object>)
+                {
+                    var cg = (Dictionary<string, object>)lDict["customGame"];
+                    foreach (var teamPair in new[] { new { Key = "teamOne", TeamId = 100 }, new { Key = "teamTwo", TeamId = 200 } })
+                    {
+                        if (cg.ContainsKey(teamPair.Key) && cg[teamPair.Key] is System.Collections.ArrayList)
+                        {
+                            var tList = (System.Collections.ArrayList)cg[teamPair.Key];
+                            foreach (var item in tList)
+                            {
+                                var m = item as Dictionary<string, object>;
+                                if (m == null) continue;
+
+                                bool isBot = false;
+                                if (m.ContainsKey("isBot") && m["isBot"] != null) isBot = Convert.ToBoolean(m["isBot"]);
+
+                                int botChampId = 0;
+                                if (m.ContainsKey("botChampionId") && m["botChampionId"] != null) int.TryParse(m["botChampionId"].ToString(), out botChampId);
+                                if (botChampId == 0 && m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out botChampId);
+
+                                string champName = ResolveChampionNameFromId(botChampId);
+
+                                if (isBot || botChampId > 0)
+                                {
+                                    string botDiff = (m.ContainsKey("botDifficulty") && m["botDifficulty"] != null) ? m["botDifficulty"].ToString() : "BOT";
+                                    string botName = (m.ContainsKey("name") && m["name"] != null) ? m["name"].ToString() : (champName + " Bot");
+
+                                    var botIntel = new Dictionary<string, object>
+                                    {
+                                        { "summonerName", botName },
+                                        { "gameName", botName },
+                                        { "tagLine", "BOT" },
+                                        { "puuid", "bot_" + botChampId + "_" + teamPair.TeamId },
+                                        { "summonerId", "" },
+                                        { "team", teamPair.TeamId.ToString() },
+                                        { "teamLabel", teamPair.TeamId == 100 ? "Team 1 (Blue)" : "Team 2 (Red)" },
+                                        { "championId", botChampId },
+                                        { "champion", champName },
+                                        { "championName", champName },
+                                        { "role", botDiff },
+                                        { "assignedPosition", botDiff },
+                                        { "isBot", true },
+                                        { "isMe", false },
+                                        { "soloTier", "BOT" },
+                                        { "soloDivision", botDiff },
+                                        { "soloLp", 0 },
+                                        { "soloWins", 0 },
+                                        { "soloLosses", 0 },
+                                        { "soloWinRate", 0 },
+                                        { "flexTier", "UNRANKED" },
+                                        { "flexDivision", "" },
+                                        { "flexLp", 0 }
+                                    };
+
+                                    processedKeys.Add("bot_" + botName + "_" + teamPair.TeamId);
+                                    if (teamPair.TeamId == 200) enemies.Add(botIntel);
+                                    else allies.Add(botIntel);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Process lobby members
+                if (lDict.ContainsKey("members") && lDict["members"] is System.Collections.ArrayList)
+                {
+                    var members = (System.Collections.ArrayList)lDict["members"];
+                    foreach (var item in members)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+
+                        string sid = m.ContainsKey("summonerId") && m["summonerId"] != null ? m["summonerId"].ToString() : "";
+                        string puid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        int teamId = 100;
+                        if (m.ContainsKey("teamId") && m["teamId"] != null) int.TryParse(m["teamId"].ToString(), out teamId);
+
+                        bool isBot = false;
+                        if (m.ContainsKey("isBot") && m["isBot"] != null) isBot = Convert.ToBoolean(m["isBot"]);
+
+                        int botChampId = 0;
+                        if (m.ContainsKey("botChampionId") && m["botChampionId"] != null) int.TryParse(m["botChampionId"].ToString(), out botChampId);
+                        string champName = ResolveChampionNameFromId(botChampId);
+
+                        string rolePreference = "";
+                        string pos1 = (m.ContainsKey("firstPositionPreference") && m["firstPositionPreference"] != null) ? m["firstPositionPreference"].ToString() : "";
+                        string pos2 = (m.ContainsKey("secondPositionPreference") && m["secondPositionPreference"] != null) ? m["secondPositionPreference"].ToString() : "";
+                        if (!string.IsNullOrEmpty(pos1) && pos1 != "UNSELECTED")
+                        {
+                            rolePreference = (!string.IsNullOrEmpty(pos2) && pos2 != "UNSELECTED") ? (pos1 + "/" + pos2) : pos1;
+                        }
+
+                        string memberKey = (!string.IsNullOrEmpty(puid) ? puid : (!string.IsNullOrEmpty(sid) ? sid : champName)) + "_" + teamId;
+                        if (processedKeys.Contains(memberKey)) continue;
+                        processedKeys.Add(memberKey);
+
+                        if (isBot || (isCustom && botChampId > 0 && string.IsNullOrEmpty(puid)))
+                        {
+                            string botDiff = (m.ContainsKey("botDifficulty") && m["botDifficulty"] != null) ? m["botDifficulty"].ToString() : "BOT";
+                            string botName = champName + " Bot";
+                            var botIntel = new Dictionary<string, object>
+                            {
+                                { "summonerName", botName },
+                                { "gameName", botName },
+                                { "tagLine", "BOT" },
+                                { "puuid", memberKey },
+                                { "summonerId", sid },
+                                { "team", teamId.ToString() },
+                                { "teamLabel", teamId == 200 ? "Team 2 (Red)" : "Team 1 (Blue)" },
+                                { "championId", botChampId },
+                                { "champion", champName },
+                                { "championName", champName },
+                                { "role", botDiff },
+                                { "assignedPosition", botDiff },
+                                { "isBot", true },
+                                { "isMe", false },
+                                { "soloTier", "BOT" },
+                                { "soloDivision", botDiff },
+                                { "soloLp", 0 },
+                                { "soloWins", 0 },
+                                { "soloLosses", 0 },
+                                { "soloWinRate", 0 },
+                                { "flexTier", "UNRANKED" },
+                                { "flexDivision", "" },
+                                { "flexLp", 0 }
+                            };
+                            if (isCustom && teamId == 200) enemies.Add(botIntel);
+                            else allies.Add(botIntel);
+                        }
+                        else
+                        {
+                            var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puid, sid, ResolveMemberName(m), champName, botChampId, teamId.ToString(), currentPuuid, rolePreference, serializer);
+
+                            if (isCustom && teamId == 200)
+                            {
+                                intel["teamLabel"] = "Team 2 (Red)";
+                                enemies.Add(intel);
+                            }
+                            else
+                            {
+                                intel["teamLabel"] = isCustom ? "Team 1 (Blue)" : "Party Members";
+                                allies.Add(intel);
+                            }
+                        }
+                    }
+                }
+
+                var result = new Dictionary<string, object>
+                {
+                    { "gameMode", isCustom ? "Custom Game Lobby" : (gameMode + " Lobby") },
+                    { "mapName", isCustom ? "Custom Match" : gameMode },
+                    { "allies", allies },
+                    { "enemies", enemies },
+                    { "allyTeamName", isCustom ? "Team 1 (Blue)" : "Party Members" },
+                    { "enemyTeamName", isCustom ? "Team 2 (Red)" : "Opponents (Searching...)" }
+                };
+                return result;
+            }
+            catch { return null; }
+        }
+
+        #endregion
+
+
+        #region Hextech Wiki Backend Helpers
 
         private static string DownloadHttpString(string url, int timeoutMs)
         {
@@ -3753,7 +5773,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
         {
             try
             {
-                if (string.IsNullOrEmpty(patchVer)) patchVer = "16.18.1";
+                if (string.IsNullOrEmpty(patchVer)) patchVer = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
                 string cacheFile = Path.Combine(GetWikiCacheDir(), "champions_" + patchVer + ".json");
                 if (File.Exists(cacheFile))
                 {
@@ -3765,7 +5785,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 string content = DownloadHttpString(url, 7000);
                 if (!string.IsNullOrEmpty(content) && content.StartsWith("{"))
                 {
-                    try { File.WriteAllText(cacheFile, content, Encoding.UTF8); } catch { }
+                    try { File.WriteAllText(cacheFile, content, Utf8NoBom); } catch { }
                     return content;
                 }
             }
@@ -3777,7 +5797,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
         {
             try
             {
-                if (string.IsNullOrEmpty(patchVer)) patchVer = "16.18.1";
+                if (string.IsNullOrEmpty(patchVer)) patchVer = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
                 string cacheFile = Path.Combine(GetWikiCacheDir(), "champ_" + champId + "_" + patchVer + ".json");
                 if (File.Exists(cacheFile))
                 {
@@ -3789,7 +5809,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 string content = DownloadHttpString(url, 7000);
                 if (!string.IsNullOrEmpty(content) && content.StartsWith("{"))
                 {
-                    try { File.WriteAllText(cacheFile, content, Encoding.UTF8); } catch { }
+                    try { File.WriteAllText(cacheFile, content, Utf8NoBom); } catch { }
                     return content;
                 }
             }
@@ -3801,7 +5821,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
         {
             try
             {
-                if (string.IsNullOrEmpty(patchVer)) patchVer = "16.18.1";
+                if (string.IsNullOrEmpty(patchVer)) patchVer = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
                 string cacheFile = Path.Combine(GetWikiCacheDir(), "items_" + patchVer + ".json");
                 if (File.Exists(cacheFile))
                 {
@@ -3813,7 +5833,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 string content = DownloadHttpString(url, 7000);
                 if (!string.IsNullOrEmpty(content) && content.StartsWith("{"))
                 {
-                    try { File.WriteAllText(cacheFile, content, Encoding.UTF8); } catch { }
+                    try { File.WriteAllText(cacheFile, content, Utf8NoBom); } catch { }
                     return content;
                 }
             }
@@ -3825,7 +5845,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
         {
             try
             {
-                if (string.IsNullOrEmpty(patchVer)) patchVer = "16.18.1";
+                if (string.IsNullOrEmpty(patchVer)) patchVer = string.IsNullOrEmpty(_latestVerifiedLeaguePatch) ? "16.20.1" : _latestVerifiedLeaguePatch;
                 string cacheFile = Path.Combine(GetWikiCacheDir(), "runes_" + patchVer + ".json");
                 if (File.Exists(cacheFile))
                 {
@@ -3837,7 +5857,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 string content = DownloadHttpString(url, 7000);
                 if (!string.IsNullOrEmpty(content) && (content.StartsWith("[") || content.StartsWith("{")))
                 {
-                    try { File.WriteAllText(cacheFile, content, Encoding.UTF8); } catch { }
+                    try { File.WriteAllText(cacheFile, content, Utf8NoBom); } catch { }
                     return content;
                 }
             }

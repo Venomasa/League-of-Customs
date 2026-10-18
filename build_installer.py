@@ -5,8 +5,16 @@ import bundle
 
 print("=== Building League of Customs Packages ===")
 
-# 0. Bundle Frontend Assets & Compile LeagueOfCustoms.exe
-print("0. Bundling frontend assets & compiling LeagueOfCustoms.exe...")
+# 0. Kill running instances to avoid file lock
+print("0. Checking for running instances...")
+try:
+    subprocess.run(['taskkill', '/F', '/IM', 'LeagueOfCustoms.exe'], capture_output=True)
+    subprocess.run(['taskkill', '/F', '/IM', 'Uninstall.exe'], capture_output=True)
+except Exception:
+    pass
+
+# 1. Bundle Frontend Assets & Compile LeagueOfCustoms.exe
+print("1. Bundling frontend assets & compiling LeagueOfCustoms.exe...")
 bundle.bundle()
 
 dist_dir = 'dist'
@@ -17,7 +25,7 @@ res = subprocess.run([
     csc, '/nologo', '/optimize+', '/target:winexe',
     r'/win32icon:assets\app.ico',
     r'/res:src\index.bundle.html,index.html',
-    r'/r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.Management.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll',
+    r'/r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.Management.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll',
     '/out:LeagueOfCustoms.exe',
     r'src\LeagueOfCustoms.cs'
 ])
@@ -25,8 +33,8 @@ if res.returncode != 0:
     raise RuntimeError("Failed to compile LeagueOfCustoms.exe")
 print("  -> LeagueOfCustoms.exe compiled successfully.")
 
-# 1. Compile Uninstall.exe
-print("1. Compiling Uninstall.exe...")
+# 2. Compile Uninstall.exe
+print("2. Compiling Uninstall.exe...")
 res = subprocess.run([
     csc, '/nologo', '/optimize+', '/target:winexe',
     r'/win32icon:assets\app.ico',
@@ -38,8 +46,8 @@ if res.returncode != 0:
     raise RuntimeError("Failed to compile Uninstall.exe")
 print("  -> Uninstall.exe compiled successfully.")
 
-# 2. Build payload.zip for installer
-print("2. Packing payload.zip for Setup...")
+# 3. Build payload.zip for installer
+print("3. Packing payload.zip for Setup...")
 payload_zip = r'src\Installer\payload.zip'
 files_to_pack = [
     ('LeagueOfCustoms.exe', 'LeagueOfCustoms.exe'),
@@ -51,6 +59,7 @@ files_to_pack = [
     (r'assets\app.ico', 'app.ico'),
     (r'assets\app.png', r'assets\app.png'),
     (r'README.md', 'README.md'),
+    (r'CHANGELOG.md', 'CHANGELOG.md'),
     (r'index.html', 'index.html'),
     (r'src\index.html', r'src\index.html'),
     (r'src\index.bundle.html', r'src\index.bundle.html'),
@@ -78,9 +87,9 @@ with zipfile.ZipFile(payload_zip, 'w', zipfile.ZIP_DEFLATED) as z:
 
 print(f"  -> payload.zip size: {os.path.getsize(payload_zip):,} bytes")
 
-# 3. Compile Setup.exe
-print("3. Compiling LeagueOfCustoms-Setup-v0.7.0.exe...")
-setup_exe = os.path.join(dist_dir, 'LeagueOfCustoms-Setup-v0.7.0.exe')
+# 4. Compile Setup.exe
+print("4. Compiling LeagueOfCustoms-Setup-v0.7.1.exe...")
+setup_exe = os.path.join(dist_dir, 'LeagueOfCustoms-Setup-v0.7.1.exe')
 res = subprocess.run([
     csc, '/nologo', '/optimize+', '/target:winexe',
     r'/win32icon:assets\app.ico',
@@ -95,9 +104,9 @@ if res.returncode != 0:
     raise RuntimeError("Failed to compile Setup.exe")
 print(f"  -> {setup_exe} built successfully! Size: {os.path.getsize(setup_exe):,} bytes")
 
-# 4. Create Portable zip
-print("4. Packaging Portable ZIP...")
-portable_zip = os.path.join(dist_dir, 'LeagueOfCustoms-v0.7.0-Portable.zip')
+# 5. Create Portable zip
+print("5. Packaging Portable ZIP...")
+portable_zip = os.path.join(dist_dir, 'LeagueOfCustoms-v0.7.1-Portable.zip')
 portable_files = [
     ('LeagueOfCustoms.exe', 'LeagueOfCustoms/LeagueOfCustoms.exe'),
     ('Microsoft.Web.WebView2.Core.dll', 'LeagueOfCustoms/Microsoft.Web.WebView2.Core.dll'),
@@ -106,6 +115,7 @@ portable_files = [
     ('build_exe.bat', 'LeagueOfCustoms/build_exe.bat'),
     ('bundle.py', 'LeagueOfCustoms/bundle.py'),
     ('README.md', 'LeagueOfCustoms/README.md'),
+    ('CHANGELOG.md', 'LeagueOfCustoms/CHANGELOG.md'),
     ('index.html', 'LeagueOfCustoms/index.html'),
     (r'assets\app.ico', r'LeagueOfCustoms/assets/app.ico'),
     (r'assets\app.png', r'LeagueOfCustoms/assets/app.png'),

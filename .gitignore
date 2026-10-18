@@ -7,6 +7,9 @@ dist/
 src/Installer/*.exe
 src/Installer/*.zip
 
+# Runtime Cache
+cache/
+
 # Temporary / Scratch files
 *.tmp
 *.log
@@ -23,3 +26,8 @@ test_*.js
 __pycache__/
 *.py[cod]
 *$py.class
+
+# Local developer tooling & config
+.agents/
+.gemini/
+GEMINI.md

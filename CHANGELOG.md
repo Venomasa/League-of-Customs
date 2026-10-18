@@ -2,6 +2,171 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.7.1] — 2026-10-18
+
+### Local Persistent Cache & Offline Architecture
+- **Application-Folder Cache Engine (`cache/`)**:
+  - All downloaded data—champion rosters, item armory, runes, summoner spells, patch notes, profile match history, and web images—are permanently cached locally on disk.
+  - **Program-Folder Default**: Cached files are saved directly inside `cache/` within the program's root directory (next to `LeagueOfCustoms.exe`), keeping portable installs self-contained.
+  - **Smart Permission Fallback**: If the program is installed in a write-protected directory (e.g., `C:\Program Files`), the cache seamlessly redirects to `%LOCALAPPDATA%\LeagueOfCustoms\cache` without crashing or throwing I/O exceptions.
+  - **Offline-First Image Interception**: WebView2 intercepts network requests to `ddragon.leagueoflegends.com`, `raw.communitydragon.org`, and `cmsassets.rgpub.io`, automatically streaming cached images from `cache/images/` with zero latency and queuing new images for disk caching in the background.
+  - **Persistent Profiles & Match History**: Summoner profiles and recent match histories viewed in the app are automatically cached in `cache/profiles/` and browser `localStorage` (`loc_prof_*`) so inspected players remain accessible offline.
+
+### UI Polish & League of Legends Asset Overhaul
+- **Complete Emoji Purge**:
+  - Removed all casual Unicode emojis across the entire client (`📁`, `⚙️`, `👥`, `⚡`, `📊`, `🌟`, `🔒`, `🕵️`, `🛡️`, `🎯`, `🧠`, `⏱️`, `⚔️`, `⭐`, etc.).
+  - **Highest Priority to Official LoL Assets**:
+    - Sub-tabs and navigation now use official regional crests (`assets/icons/crests/runeterra.png`) and rune styles (`assets/icons/runes/8200_sorcery.png`).
+    - Ability scaling chips in Wiki now display official stat icons (`assets/icons/stats/ap.png`, `ad.png`, `health.png`, `armor.png`, `mr.png`).
+    - Tactical Lobby advisor item recommendations use official defensive and offensive stat badges (`assets/icons/stats/mr.png`, `armor.png`, `ad.png`, `haste.png`, `tenacity.png`).
+  - **Precision Hextech Vector Icons**:
+    - Replaced remaining UI symbols (storage folders, gears, clocks, protected badges, locks, stars) with crisp, theme-matched Hextech SVG vectors.
+
+### Reorganized Cache Settings & Profile Separation (`CACHE`)
+- **Modern Sub-Tab Navigation**:
+  - Completely reorganized the Cache & Storage settings modal into sleek Hextech sub-tabs:
+    - **Storage Path**: Active cache location, browse dialog, reset to application folder, and open folder in Windows File Explorer.
+    - **Selective Rules**: Granular switches for images, wiki data, patch notes, and guest lookups.
+    - **Profiles & Match History**: Complete architectural separation of personal and guest data.
+    - **Offline Wiki**: One-click bulk downloader for all 168+ champions, abilities, lore, items, and runes with progress bar.
+    - **Storage & Maintenance**: Category metrics and targeted purge controls.
+- **My Profile vs Other Players Separation**:
+  - **My Account & Favorites (Permanently Protected)**: User's default account and favorited summoners are guarded with a permanent protection badge (`🔒 PROTECTED`) and are never cleared accidentally.
+  - **Scouted Players & Other Match Histories**: Tracks temporary lookups and lobby opponents separately.
+  - **Purge Scouted Players Only**: Added a one-click button to clear other players' match histories from cache and disk while keeping personal accounts and friends 100% intact.
+
+### Brand New Main Tab: Runeterra Universe & Lore (`Lore`)
+- **Complete Runeterra Lore Archive**:
+  - Expanded the **Lore** tab (`#pageLore`) into an exhaustive, 100% offline-ready canon library covering every corner of the League of Legends universe.
+- **Interactive World Map of Runeterra (New Sub-Tab)**:
+  - Downloaded and embedded official high-resolution 2048x2048 terrain map (`assets/covers/runeterra-map.jpg`) directly in the client for 100% offline access.
+  - **Dynamic Pan & Zoom Canvas**:
+    - Mouse drag-to-pan across the vast continent of Runeterra and Valoran.
+    - Smooth mouse-wheel zooming with scale clamping (0.8x to 3.5x).
+    - Floating on-screen zoom controls (`+`, `-`, `Reset View`) and one-click Fullscreen toggle.
+  - **Interactive Faction Pins & Regional Inspector**:
+    - Glowing animated crest pins with tooltip tags for all 14 canonical regions (Demacia, Noxus, Ionia, Freljord, Piltover, Zaun, Shurima, Mount Targon, Bilgewater, Shadow Isles, The Void, Ixtal, Bandle City, Runeterra/Wanderers).
+    - Dynamic percentage-based positioning that stays locked in place regardless of canvas scale or viewport dimensions.
+    - Floating **Region Intel Inspector**: Displays regional crest, champion count, theme, capital, form of government, full faction description, and direct action shortcuts ("Explore Region Lore" & "View Champions").
+    - **Bottom Quick-Navigation Strip**: Instant camera glide and zoom centering on any selected region with active state indicator.
+- **Official Comics & Graphic Novels Library (New Sub-Tab)**:
+  - Canonical library of 10 major Riot Games & Marvel graphic novel series:
+    - *Ashe: Warmother* (Issues 1-4)
+    - *Lux* (Issues 1-5)
+    - *Zed* (Issues 1-6)
+    - *Darius: Blood of Noxus* (Single Issue)
+    - *Ryze: The Burning Lands* (Single Issue)
+    - *Miss Fortune: Fortune Smiles* (Single Issue)
+    - *Varus: Heartlight* (Single Issue)
+    - *K/DA: Harmonies* (Issues 1-5)
+    - *Nami: Into the Abyss* (Single Issue)
+    - *Ziggs & Jinx: Paint the Town* (Single Issue)
+  - Interactive status filtering (`All Comics`, `Completed Miniseries`, `Single Issue Specials`).
+  - **Immersive Comic Reader Dossier Modal**:
+    - Full storyline synopsis, canonical era placement, creative team roster (writers, pencilers, colorists), issue count, and publisher info.
+    - Issue-by-issue narrative breakdown with detailed plot chapters.
+    - Direct "Open Official Reader" action button.
+- **Champion Biographies & Lore Library (New Sub-Tab)**:
+  - Added dedicated **"Champion Biographies (173)"** sub-tab.
+  - Complete canonical biographies, titles, factions, roles, and allied/rival networks for all 173 champions bundled offline into `src/js/champion_lore_data.js`.
+  - Real-time search by champion name, title, or keyword with live counter (`Showing X / 173 Champions`).
+  - Granular filtering by Region (14 regions) and Role (Fighter, Mage, Assassin, Marksman, Tank, Support).
+  - Immersive **Champion Biography Dossier Modal**:
+    - High-resolution splash hero with regional crest watermark.
+    - Full canonical multi-paragraph lore narrative.
+    - Interactive canonical allies and rivals chips (click any ally/rival to immediately open their lore dossier).
+    - Direct "Open in Hextech Wiki" shortcut button.
+- **14 Regions with 100% Champion Coverage**:
+  - All 173 champions correctly categorized and accessible inside their canonical home regions.
+  - In-depth regional intel: Sanctuary of Petricite, Trifarix Doctrine, Kinkou Order, True Ice, Hextech Revolution, Zaun Gray, Shuriman Sun Disc, Targon Aspects, Buhru Serpents, Blessed Isles, The Void, Axiomata of Ixtal, Bandleways, and Cosmic Wanderers.
+- **15 Epic Historical Canon Sagas**:
+  - Expanded from 4 to 15 major historical chronicles with complete text:
+    - *The Darkin War & The Fallen Sunborn* (~1500 BN)
+    - *The Cataclysm of the Rune Wars* (~1000 BN)
+    - *The Ruination & The Blessed Isles* (~1000 AN)
+    - *Where Icathia Once Stood (The Void Incursion)* (~2500 BN)
+    - *The Fall of Ancient Shurima & Xerath's Betrayal* (~2000 BN)
+    - *The Three Sisters & The Watchers of the Howling Abyss* (~9000 BN)
+    - *The Stand at the Placidium & The First Noxian Invasion of Ionia* (~984 AN)
+    - *The Petricite Uprising: Sylas of Dregbourn* (~996 AN)
+    - *The Iron Revenant & The Construction of the Immortal Bastion* (~1050 BN)
+    - *Burning Tides: The Fall and Rise of Bilgewater* (~996 AN)
+    - *The Hextech Dawn & The Division of the Twin Cities* (~980 AN)
+    - *The Celestial Binding of the Star Forger (Aurelion Sol)* (Primordial Era)
+    - *The Lavender Sea: The Emergence of Empress Bel'Veth* (~999 AN)
+    - *The Shadow Schism & The Fall of the Kinkou* (~985 AN)
+    - *The Sentinels of Light & The Reckoning of Camavor* (~998 AN)
+- **15-Epoch Chronological Timeline of Runeterra**:
+  - Full chronological progression from the Cosmic Dawn and Watchers Awakening through ancient Shurima, Darkin War, Rune Wars, Noxian Expansion, and modern conflicts.
+- **Lore Oracle: 28 Canonical Rivalries & Alliances**:
+  - Expanded interpersonal database with interactive category filter pills (*All*, *Blood Feuds & Nemeses*, *Alliances & Bonds*).
+
+### Cache & Offline Abandoned-App Resilience
+- **100% Offline-First Architecture**:
+  - Pre-compiled `src/js/champion_lore_data.js` and `cache/wiki/all_champions_lore.json` ensure all lore is immediately accessible without internet or CDN dependencies.
+  - Automatic fallback: If the app is abandoned or disconnected, it starts instantly using local cached assets and embedded data without hanging.
+  - Faster 4000ms timeout on GitHub release checks ensures swift startup even when offline or rate-limited.
+  - Synchronized installed version `v0.7.1` in native C# executable and window title.
+- **Epic Lore Sagas & Chronicles**: Built-in reader for epochal lore events including The Darkin War, The Cataclysm of the Rune Wars, The Ruination & The Blessed Isles, and Where Icathia Once Stood.
+- **Timeline of the Ages**: Interactive chronological flow from the Celestial Genesis through the Sunborn, Icathian Void War, Darkin Slaughter, and the Modern Era.
+- **Lore Oracle & Character Bonds**: Interactive exploration of canonical champion bonds and rivalries (Aatrox vs Pantheon, Azir vs Xerath, Jinx vs Vi, Zed vs Shen, Lucian vs Thresh).
+
+### Current Lobby & Tactical Match Advisor (`Current Lobby`)
+- **Renamed to "Current Lobby"**: Updated main tab span, headers, and Discord export formatting.
+- **Tactical Match Advisor**: Integrated live composition intelligence inside the active match view:
+  - Dynamic calculation of Enemy Damage Profile (% Physical vs % Magic damage).
+  - Tactical itemization counter-recommendations (Magic Resist / Armor stacking / Anti-heal).
+  - Identification of enemy team's primary elo carry / key threat.
+  - One-click profile inspection for all 10 players to view complete match histories.
+
+### Discreet Corner Update Widget
+- **Minimal Subtle Widget (`#appUpdateWidget`)**:
+  - Positioned discreetly in the bottom-right corner of the application window.
+  - **Zero Clutter**: Completely invisible (`display: none !important;`) when the app is up to date or when no update is found.
+  - **Active State**: Displays only when an update is actively downloading or installing, showing an animated Hextech spinner and real-time progress percentage (`Updating v0.7.2 (45%)`).
+
+### Hextech Wiki High-Precision Ability & Item Calculation Engine
+- **Canonical Skill Progression & Scalings Database (`src/js/wiki_calc_data.js`)**:
+  - Integrated full Meraki Analytics calculation dataset covering all 171 champions and 243 items (353 KB offline database).
+  - Solved Riot DataDragon template placeholder erasure: Champions like Aatrox, Akali, Sylas, Ambessa, and Briar no longer have stripped damage values or empty placeholders (`{{ totaldamage }}`, `{{ basedamage }}`).
+  - Added rich **Rank Progression & Scaling** tables (`.spell-level-progression-box`) displaying base damages across all levels (e.g., `40/65/90/115/140 (+50% AP)`), scaling percentages, and rank progression rows.
+  - Dynamically rendered scaling chips (`.spell-ratio-chip`) for AP, AD, Bonus AD, Health, Armor, and MR with official LoL stat icons.
+- **High-Precision Item Effects & Passives (`WIKI_ITEM_EFFECTS`)**:
+  - Added dedicated Hextech effect blocks (`.hex-effect-block`) for 242 items in the Shop Right Pane.
+  - Replaced vague Riot DataDragon descriptions (e.g., Trinity Force "deals bonus physical damage", BotRK "deals a percentage of enemy's current health") with authentic canonical formulas (`200% base AD`, `9% melee / 6% ranged of target's current health`, `1.5s / 15s cooldowns`).
+  - Added styled badges for `PASSIVE`, `ACTIVE`, and cooldowns (`.hex-badge-passive`, `.hex-badge-active`, `.hex-badge-cd`).
+
+### Lore Tab Consistency & UI Bug Fixes
+- **Interactive Map State Preservation**:
+  - Guarded `renderInteractiveMap()` to prevent destroying and recreating the 2048x2048 canvas DOM when navigating between Lore sub-tabs.
+  - User pan/drag offsets and zoom levels are preserved when returning to the Map sub-tab.
+  - Attached window mouse listeners once via `_mapEventsAttached` to eliminate event listener leakage.
+  - Guarded `resetMapView()` with viewport fallback dimensions.
+- **Official Comics Library Filtering**:
+  - Added dynamic filter pills (`ALL COMICS`, `COMPLETED MINISERIES`, `SINGLE ISSUE SPECIALS`) with active count badges and instant filtering.
+- **Uninterrupted Champion Search**:
+  - Optimized champion search typing in `#loreChampSearchInput` to re-render only the archive grid (`#loreChampArchiveGrid`) without blowing away or stealing input focus.
+- **Strict Zero-Emoji Guarantee**:
+  - Full audit confirming 0 Unicode emojis across all HTML, CSS, JS, and C# files, replaced with official LoL crests, stat icons, runes, and Hextech SVGs.
+- **Lore Sidebar Header & Badge Overflow Fix**:
+  - Moved the dynamic archive badge (`#loreHeaderBadge`) out of the narrow 250px sidebar header into the spacious content topbar header row next to the breadcrumbs, permanently eliminating multi-line text breaking and layout clipping.
+  - Placed a compact, permanent `CANON` badge in the sidebar header for consistent Hextech branding.
+- **Champion Archive Cards & Excerpt Line Clamping**:
+  - Added flex-wrap and nowrap protection to regional and role badge rows to eliminate boundary collision.
+  - Implemented 3-line text clamping (`-webkit-line-clamp: 3`) on lore excerpts for balanced card heights across the archive grid.
+- **Champion Biography Reader Hero & Modal Enhancements**:
+  - Corrected background layer hierarchy in the biography modal so champion splash art is never obscured behind generic regional covers.
+  - Expanded modal max-width to 900px for enhanced reading comfort.
+
+### Autonomous Live Sync & Patch Notes Fallback Engine
+- **Multi-Tier CDN & Scraper Fallback**:
+  - Enhanced `src/js/patches.js` and `src/js/lol_data.js` with multi-tier fallback architecture. If official patch note scrapers or Cloudflare Worker endpoints encounter connectivity issues, the client automatically falls back to direct DataDragon and CommunityDragon feeds, preventing the database and patch notes from stalling on previous versions.
+- **Codebase Modernization & Cleanup**:
+  - Streamlined JavaScript modules, pruned dead code and deprecated variables, unified MaxJsonLength settings in C# LCU interop handlers, and removed deprecated workspace artifacts.
+
+### Versioning
+- Bumped application version to `v0.7.1` across `AssemblyVersion`, `AssemblyFileVersion`, native titlebar, installer, and UI footers.
+
 ## [v0.7.0] — 2026-09-16
 
 ### Autonomous Live Sync Engine (100% Zero-Maintenance)
