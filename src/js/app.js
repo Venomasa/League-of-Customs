@@ -19,6 +19,9 @@ window.APP_VERSION = APP_VERSION;
   };
 })();
 
+let _activeAppTab = "";
+const _appTabScroll = {};
+
 function switchAppTab(tab) {
   const normalized = (tab || "").toLowerCase();
   const tabs = [
@@ -30,6 +33,13 @@ function switchAppTab(tab) {
     { id: "lore", btn: "navTabLore", page: "pageLore" },
   ];
   const mainContent = document.querySelector(".main-content");
+  // Every tab shares one scroll container, so remember where each tab was
+  // left and restore it; otherwise a tab opens at the previous tab's scroll
+  // offset (e.g. Current Lobby with its header cut off).
+  const previous = _activeAppTab;
+  if (mainContent && previous && previous !== normalized) {
+    _appTabScroll[previous] = mainContent.scrollTop;
+  }
   if (mainContent) {
     mainContent.style.overflowY = normalized === "patches" ? "hidden" : "auto";
   }
@@ -40,6 +50,11 @@ function switchAppTab(tab) {
     if (btn) btn.classList.toggle("active", isActive);
     if (page) page.classList.toggle("active", isActive);
   });
+  if (mainContent && previous !== normalized) {
+    mainContent.scrollTop =
+      normalized === "patches" ? 0 : _appTabScroll[normalized] || 0;
+  }
+  _activeAppTab = normalized;
   if (normalized === "wiki" && typeof initWiki === "function") {
     initWiki();
   }
@@ -59,6 +74,38 @@ function switchAppTab(tab) {
     initLoreTab();
   }
 }
+
+function positionSettingsTooltip(wrap) {
+  const box = wrap && wrap.querySelector(".settings-tooltip-box");
+  if (!box) return;
+  const anchor = wrap.querySelector(".settings-help-btn") || wrap;
+  const r = anchor.getBoundingClientRect();
+  box.classList.add("is-fixed");
+  const bw = box.offsetWidth;
+  const bh = box.offsetHeight;
+  const margin = 8;
+  let left = r.left + r.width / 2 - bw / 2;
+  left = Math.max(margin, Math.min(left, window.innerWidth - bw - margin));
+  let top = r.top - bh - 8;
+  const below = top < margin;
+  if (below) top = r.bottom + 8;
+  box.classList.toggle("is-below", below);
+  box.style.left = Math.round(left) + "px";
+  box.style.top = Math.round(top) + "px";
+  box.style.setProperty(
+    "--tip-arrow-x",
+    Math.round(r.left + r.width / 2 - left) + "px",
+  );
+}
+
+document.addEventListener("mouseover", function (e) {
+  const wrap = e.target.closest && e.target.closest(".settings-tooltip-wrap");
+  if (wrap) positionSettingsTooltip(wrap);
+});
+document.addEventListener("focusin", function (e) {
+  const wrap = e.target.closest && e.target.closest(".settings-tooltip-wrap");
+  if (wrap) positionSettingsTooltip(wrap);
+});
 
 function openExternalUrl(e, url) {
   if (e) e.preventDefault();

@@ -1124,7 +1124,7 @@
 
     .solo-item-img{width:36px;height:36px;border:1px solid var(--gold-3);border-radius:2px;object-fit:cover;background:#010a13;margin-bottom:3px}
 
-    .solo-item-name{font-size:.6rem;color:var(--grey-1);line-height:1.15;max-width:68px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:break-word;min-height:2.3em}
+    .solo-item-name{font-size:.6rem;color:var(--grey-1);line-height:1.15;max-width:68px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:normal;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;min-height:2.3em}
 
     .solo-item-type-tag{font-size:.54rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--gold-2);margin-bottom:3px}
 
@@ -7221,6 +7221,30 @@
       visibility: visible;
       opacity: 1;
       transform: translateX(-50%) translateY(0);
+    }
+
+    /* Placed by positionSettingsTooltip(): fixed so the settings panel's
+       scroll box can't clip it, flipped below the button near the top. */
+    .settings-tooltip-box.is-fixed {
+      position: fixed;
+      bottom: auto;
+      transform: translateY(4px);
+      z-index: 10050;
+    }
+
+    .settings-tooltip-wrap:hover .settings-tooltip-box.is-fixed,
+    .settings-help-btn:focus + .settings-tooltip-box.is-fixed {
+      transform: translateY(0);
+    }
+
+    .settings-tooltip-box.is-fixed::after {
+      left: var(--tip-arrow-x, 50%);
+    }
+
+    .settings-tooltip-box.is-below::after {
+      top: auto;
+      bottom: 100%;
+      border-color: transparent transparent var(--gold-3) transparent;
     }
 
     .settings-row-left {

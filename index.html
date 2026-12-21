@@ -1140,7 +1140,7 @@
 
     .solo-item-img{width:36px;height:36px;border:1px solid var(--gold-3);border-radius:2px;object-fit:cover;background:#010a13;margin-bottom:3px}
 
-    .solo-item-name{font-size:.6rem;color:var(--grey-1);line-height:1.15;max-width:68px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:break-word;min-height:2.3em}
+    .solo-item-name{font-size:.6rem;color:var(--grey-1);line-height:1.15;max-width:68px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:normal;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;min-height:2.3em}
 
     .solo-item-type-tag{font-size:.54rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--gold-2);margin-bottom:3px}
 
@@ -7237,6 +7237,30 @@
       visibility: visible;
       opacity: 1;
       transform: translateX(-50%) translateY(0);
+    }
+
+    /* Placed by positionSettingsTooltip(): fixed so the settings panel's
+       scroll box can't clip it, flipped below the button near the top. */
+    .settings-tooltip-box.is-fixed {
+      position: fixed;
+      bottom: auto;
+      transform: translateY(4px);
+      z-index: 10050;
+    }
+
+    .settings-tooltip-wrap:hover .settings-tooltip-box.is-fixed,
+    .settings-help-btn:focus + .settings-tooltip-box.is-fixed {
+      transform: translateY(0);
+    }
+
+    .settings-tooltip-box.is-fixed::after {
+      left: var(--tip-arrow-x, 50%);
+    }
+
+    .settings-tooltip-box.is-below::after {
+      top: auto;
+      bottom: 100%;
+      border-color: transparent transparent var(--gold-3) transparent;
     }
 
     .settings-row-left {
@@ -13712,7 +13736,7 @@ button.lore-saga-btn:hover {
 
                     <div style="display:flex;align-items:center;gap:8px;">
                       <span class="team-mmr-badge" id="t1MmrBadge" style="display:none;"></span>
-                      <span class="team-count" id="t1HeaderCount">&mdash; Players</span>
+                      <span class="team-count" id="t1HeaderCount">0 Players</span>
                     </div>
 
                   </div>
@@ -13737,7 +13761,7 @@ button.lore-saga-btn:hover {
 
                     <div style="display:flex;align-items:center;gap:8px;">
                       <span class="team-mmr-badge" id="t2MmrBadge" style="display:none;"></span>
-                      <span class="team-count" id="t2HeaderCount">&mdash; Players</span>
+                      <span class="team-count" id="t2HeaderCount">0 Players</span>
                     </div>
 
                   </div>
@@ -14018,7 +14042,7 @@ button.lore-saga-btn:hover {
 
                   <span class="team-title" style="color: var(--gold-1); font-size: .78rem;">Squad Team Roster</span>
 
-                  <span class="team-count" id="teamSquadHeaderCount" style="color: var(--gold-2);">— Players</span>
+                  <span class="team-count" id="teamSquadHeaderCount" style="color: var(--gold-2);">0 Players</span>
 
                 </div>
 
@@ -16641,6 +16665,9 @@ window.APP_VERSION = APP_VERSION;
   };
 })();
 
+let _activeAppTab = "";
+const _appTabScroll = {};
+
 function switchAppTab(tab) {
   const normalized = (tab || "").toLowerCase();
   const tabs = [
@@ -16652,6 +16679,13 @@ function switchAppTab(tab) {
     { id: "lore", btn: "navTabLore", page: "pageLore" },
   ];
   const mainContent = document.querySelector(".main-content");
+  // Every tab shares one scroll container, so remember where each tab was
+  // left and restore it; otherwise a tab opens at the previous tab's scroll
+  // offset (e.g. Current Lobby with its header cut off).
+  const previous = _activeAppTab;
+  if (mainContent && previous && previous !== normalized) {
+    _appTabScroll[previous] = mainContent.scrollTop;
+  }
   if (mainContent) {
     mainContent.style.overflowY = normalized === "patches" ? "hidden" : "auto";
   }
@@ -16662,6 +16696,11 @@ function switchAppTab(tab) {
     if (btn) btn.classList.toggle("active", isActive);
     if (page) page.classList.toggle("active", isActive);
   });
+  if (mainContent && previous !== normalized) {
+    mainContent.scrollTop =
+      normalized === "patches" ? 0 : _appTabScroll[normalized] || 0;
+  }
+  _activeAppTab = normalized;
   if (normalized === "wiki" && typeof initWiki === "function") {
     initWiki();
   }
@@ -16681,6 +16720,38 @@ function switchAppTab(tab) {
     initLoreTab();
   }
 }
+
+function positionSettingsTooltip(wrap) {
+  const box = wrap && wrap.querySelector(".settings-tooltip-box");
+  if (!box) return;
+  const anchor = wrap.querySelector(".settings-help-btn") || wrap;
+  const r = anchor.getBoundingClientRect();
+  box.classList.add("is-fixed");
+  const bw = box.offsetWidth;
+  const bh = box.offsetHeight;
+  const margin = 8;
+  let left = r.left + r.width / 2 - bw / 2;
+  left = Math.max(margin, Math.min(left, window.innerWidth - bw - margin));
+  let top = r.top - bh - 8;
+  const below = top < margin;
+  if (below) top = r.bottom + 8;
+  box.classList.toggle("is-below", below);
+  box.style.left = Math.round(left) + "px";
+  box.style.top = Math.round(top) + "px";
+  box.style.setProperty(
+    "--tip-arrow-x",
+    Math.round(r.left + r.width / 2 - left) + "px",
+  );
+}
+
+document.addEventListener("mouseover", function (e) {
+  const wrap = e.target.closest && e.target.closest(".settings-tooltip-wrap");
+  if (wrap) positionSettingsTooltip(wrap);
+});
+document.addEventListener("focusin", function (e) {
+  const wrap = e.target.closest && e.target.closest(".settings-tooltip-wrap");
+  if (wrap) positionSettingsTooltip(wrap);
+});
 
 function openExternalUrl(e, url) {
   if (e) e.preventDefault();
@@ -33482,9 +33553,9 @@ function resetDisplay() {
 
   document.getElementById("specHeader").innerText = "Spectators / Bench";
 
-  document.getElementById("t1HeaderCount").innerText = "— Players";
+  document.getElementById("t1HeaderCount").innerText = "0 Players";
 
-  document.getElementById("t2HeaderCount").innerText = "— Players";
+  document.getElementById("t2HeaderCount").innerText = "0 Players";
 }
 
 function clearChat() {

@@ -742,9 +742,9 @@ function resetDisplay() {
 
   document.getElementById("specHeader").innerText = "Spectators / Bench";
 
-  document.getElementById("t1HeaderCount").innerText = "— Players";
+  document.getElementById("t1HeaderCount").innerText = "0 Players";
 
-  document.getElementById("t2HeaderCount").innerText = "— Players";
+  document.getElementById("t2HeaderCount").innerText = "0 Players";
 }
 
 function clearChat() {
