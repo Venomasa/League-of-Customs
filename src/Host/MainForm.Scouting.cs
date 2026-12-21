@@ -126,7 +126,7 @@ namespace LoLRandomizer
                     result["mastery"] = mastery;
                 }
             }
-            catch { }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
             lock (_scoutCache)
             {
@@ -183,7 +183,7 @@ namespace LoLRandomizer
                     var q = gd != null && gd.ContainsKey("queue") ? gd["queue"] as Dictionary<string, object> : null;
                     if (q != null && q.ContainsKey("id") && q["id"] != null) res["queueId"] = Convert.ToInt32(q["id"]);
                 }
-                catch { }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             }
             catch (Exception ex)
             {

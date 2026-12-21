@@ -97,7 +97,7 @@ namespace LoLRandomizer
                         }
                     }
                 }
-                catch { }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
                 result["championId"] = championId > 0 ? championId : intentId;
                 result["locked"] = championId > 0 && locked;

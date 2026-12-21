@@ -182,6 +182,14 @@ function openCacheFolderInExplorer() {
   }
 }
 
+function openLogFolderInExplorer() {
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage("open-log-dir");
+  } else {
+    if (typeof showToast === "function") showToast("Available in standalone desktop executable.");
+  }
+}
+
 function handleCacheDirChanged(data) {
   if (!data) return;
   if (data.path) {

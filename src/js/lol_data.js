@@ -246,6 +246,27 @@ function getRoleIcon(role){
 // Removes anything that can run code from outside HTML (patch articles, cached pages):
 // script-like elements, on* handlers and javascript:/vbscript:/data: links.
 // Returns a DocumentFragment ready to append. <template> keeps the markup inert while cleaning.
+// Script errors go to the host's log file (%LOCALAPPDATA%\\LeagueOfCustoms\\logs\\app.log),
+// so a bug report can include what actually failed. Capped per page load.
+(function installErrorReporter() {
+  if (typeof window === "undefined" || !window.chrome || !window.chrome.webview) return;
+  let sent = 0;
+  const report = (text) => {
+    if (sent >= 50) return;
+    sent++;
+    try { window.chrome.webview.postMessage("log-js-error:" + String(text).slice(0, 2000)); } catch (e) {}
+  };
+  window.addEventListener("error", (e) => {
+    if (!e || !e.message) return;
+    const file = String(e.filename || "").split("/").pop();
+    report(e.message + " @ " + file + ":" + e.lineno + ":" + e.colno + (e.error && e.error.stack ? "\n" + e.error.stack : ""));
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e && e.reason;
+    report("Unhandled promise rejection: " + (r && r.stack ? r.stack : r));
+  });
+})();
+
 function sanitizeHtmlFragment(html){
   const tpl = document.createElement("template");
   tpl.innerHTML = String(html || "");

@@ -1,0 +1,1029 @@
+// Current lobby, champ select and live match data.
+// Part of MainForm; see src/LeagueOfCustoms.cs for fields shared by all parts.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Net;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace LoLRandomizer
+{
+    public partial class MainForm
+    {
+        #region Currently Lobby & Live Match Architecture (v0.7.1)
+
+        internal static string LcuGet(string url, string authHeader, int timeoutMs = 3000)
+        {
+            try
+            {
+                HttpWebRequest r = (HttpWebRequest)WebRequest.Create(url);
+                r.Method = "GET";
+                r.Headers["Authorization"] = "Basic " + authHeader;
+                r.ServerCertificateValidationCallback = delegate { return true; };
+                r.Timeout = timeoutMs;
+                using (var resp = (HttpWebResponse)r.GetResponse())
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    return sr.ReadToEnd();
+                }
+            }
+            catch { return null; }
+        }
+
+        private static void EnsureChampionIdMap()
+        {
+            if (_champIdToName != null && _champIdToName.Count > 0) return;
+            _champIdToName = new Dictionary<int, string>();
+            try
+            {
+                string wikiDir = GetWikiCacheDir();
+                string[] files = Directory.Exists(wikiDir) ? Directory.GetFiles(wikiDir, "champions_*.json") : new string[0];
+                string champFile = files.Length > 0 ? files[0] : null;
+                if (champFile != null && File.Exists(champFile))
+                {
+                    string json = File.ReadAllText(champFile, Encoding.UTF8);
+                    var ser = new JavaScriptSerializer();
+                    var dict = ser.Deserialize<Dictionary<string, object>>(json);
+                    if (dict != null && dict.ContainsKey("data") && dict["data"] is Dictionary<string, object>)
+                    {
+                        var data = (Dictionary<string, object>)dict["data"];
+                        foreach (var kvp in data)
+                        {
+                            var cInfo = kvp.Value as Dictionary<string, object>;
+                            if (cInfo != null && cInfo.ContainsKey("key") && cInfo.ContainsKey("name"))
+                            {
+                                int cid = 0;
+                                if (int.TryParse(cInfo["key"].ToString(), out cid))
+                                {
+                                    _champIdToName[cid] = cInfo["name"].ToString();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+
+            // Fallback: parse champion data from local frontend JS files
+            if (_champIdToName.Count == 0)
+            {
+                try
+                {
+                    string[] jsCandidates = new[]
+                    {
+                        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "src", "js", "lol_data.js"),
+                        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "js", "lol_data.js"),
+                        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "src", "index.html"),
+                        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "index.html")
+                    };
+                    foreach (var path in jsCandidates)
+                    {
+                        if (File.Exists(path))
+                        {
+                            string content = File.ReadAllText(path, Encoding.UTF8);
+                            var matches = Regex.Matches(content, @"""id""\s*:\s*""([^""]+)""\s*,\s*""name""\s*:\s*""([^""]+)""(?:(?!\}).)*?""key""\s*:\s*(\d+)");
+                            foreach (Match m in matches)
+                            {
+                                int cid = int.Parse(m.Groups[3].Value);
+                                if (!_champIdToName.ContainsKey(cid))
+                                {
+                                    _champIdToName[cid] = m.Groups[2].Value;
+                                }
+                            }
+                            if (_champIdToName.Count > 0) break;
+                        }
+                    }
+                }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+            }
+        }
+
+        private static string ResolveChampionNameFromId(int id)
+        {
+            if (id <= 0) return "";
+            EnsureChampionIdMap();
+            if (_champIdToName != null && _champIdToName.ContainsKey(id)) return _champIdToName[id];
+            return "";
+        }
+
+        private static string GetCurrentSummonerPuuid(int lcuPort, string auth, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string resp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/current-summoner", auth, 2000);
+                if (!string.IsNullOrEmpty(resp) && resp.StartsWith("{"))
+                {
+                    var dict = serializer.Deserialize<Dictionary<string, object>>(resp);
+                    if (dict != null && dict.ContainsKey("puuid") && dict["puuid"] != null)
+                    {
+                        return dict["puuid"].ToString();
+                    }
+                }
+            }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+            return "";
+        }
+
+        public static string GetCurrentLobbyJson()
+        {
+            var serializer = new JavaScriptSerializer();
+            serializer.MaxJsonLength = 20971520;
+            try
+            {
+                string lockfile = FindLockfile();
+                if (string.IsNullOrEmpty(lockfile))
+                {
+                    return serializer.Serialize(new Dictionary<string, object>
+                    {
+                        { "lobbyType", "current-lobby-data" },
+                        { "status", "not_running" },
+                        { "phase", "None" },
+                        { "message", "League of Legends client is not running." }
+                    });
+                }
+
+                string lockContent;
+                using (var fs = new FileStream(lockfile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var sr = new StreamReader(fs, Encoding.UTF8))
+                {
+                    lockContent = sr.ReadToEnd();
+                }
+
+                string[] parts = lockContent.Split(new char[] { ':' }, 5);
+                if (parts.Length < 5)
+                {
+                    return serializer.Serialize(new Dictionary<string, object>
+                    {
+                        { "lobbyType", "current-lobby-data" },
+                        { "status", "error" },
+                        { "phase", "None" },
+                        { "message", "Invalid LoL client lockfile format." }
+                    });
+                }
+
+                int lcuPort = int.Parse(parts[2].Trim());
+                string lcuPass = parts[3].Trim();
+                string auth = Convert.ToBase64String(Encoding.ASCII.GetBytes("riot:" + lcuPass));
+
+                string currentPuuid = GetCurrentSummonerPuuid(lcuPort, auth, serializer);
+
+                string phase = "None";
+                try
+                {
+                    string phaseResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-gameflow/v1/gameflow-phase", auth);
+                    if (!string.IsNullOrEmpty(phaseResp))
+                    {
+                        phase = phaseResp.Trim().Trim('"');
+                    }
+                }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+
+                if (phase == "InProgress" || phase == "GameStart" || phase == "Reconnect")
+                {
+                    var liveData = TryGetLiveClientData(lcuPort, auth, currentPuuid, serializer);
+                    if (liveData != null)
+                    {
+                        liveData["lobbyType"] = "current-lobby-data";
+                        liveData["status"] = "active";
+                        liveData["phase"] = "InProgress";
+                        return serializer.Serialize(liveData);
+                    }
+                }
+
+                if (phase == "ChampSelect")
+                {
+                    var csData = TryGetChampSelectData(lcuPort, auth, currentPuuid, serializer);
+                    if (csData != null)
+                    {
+                        csData["lobbyType"] = "current-lobby-data";
+                        csData["status"] = "active";
+                        csData["phase"] = "ChampSelect";
+                        return serializer.Serialize(csData);
+                    }
+                }
+
+                if (phase == "Lobby" || phase == "Matchmaking" || phase == "ReadyCheck")
+                {
+                    var lobbyData = TryGetLobbyData(lcuPort, auth, phase, currentPuuid, serializer);
+                    if (lobbyData != null)
+                    {
+                        lobbyData["lobbyType"] = "current-lobby-data";
+                        lobbyData["status"] = "active";
+                        lobbyData["phase"] = phase;
+                        return serializer.Serialize(lobbyData);
+                    }
+                }
+
+                // If phase is "None" or unhandled, perform liveness probe on active match, champ select, or lobby
+                var probeLive = TryGetLiveClientData(lcuPort, auth, currentPuuid, serializer);
+                if (probeLive != null && HasPlayers(probeLive))
+                {
+                    probeLive["lobbyType"] = "current-lobby-data";
+                    probeLive["status"] = "active";
+                    probeLive["phase"] = "InProgress";
+                    return serializer.Serialize(probeLive);
+                }
+
+                var probeCs = TryGetChampSelectData(lcuPort, auth, currentPuuid, serializer);
+                if (probeCs != null && HasPlayers(probeCs))
+                {
+                    probeCs["lobbyType"] = "current-lobby-data";
+                    probeCs["status"] = "active";
+                    probeCs["phase"] = "ChampSelect";
+                    return serializer.Serialize(probeCs);
+                }
+
+                var probeLobby = TryGetLobbyData(lcuPort, auth, "Lobby", currentPuuid, serializer);
+                if (probeLobby != null && HasPlayers(probeLobby))
+                {
+                    probeLobby["lobbyType"] = "current-lobby-data";
+                    probeLobby["status"] = "active";
+                    probeLobby["phase"] = "Lobby";
+                    return serializer.Serialize(probeLobby);
+                }
+
+                return serializer.Serialize(new Dictionary<string, object>
+                {
+                    { "lobbyType", "current-lobby-data" },
+                    { "status", "idle" },
+                    { "phase", phase },
+                    { "message", "League Client is connected in menu (" + phase + "). Join a lobby or match to see live intel." }
+                });
+            }
+            catch (Exception ex)
+            {
+                return serializer.Serialize(new Dictionary<string, object>
+                {
+                    { "lobbyType", "current-lobby-data" },
+                    { "status", "error" },
+                    { "phase", "Error" },
+                    { "message", "Error connecting to League Client: " + ex.Message }
+                });
+            }
+        }
+
+        private static bool HasPlayers(Dictionary<string, object> data)
+        {
+            if (data == null) return false;
+            if (data.ContainsKey("allies") && data["allies"] is System.Collections.IEnumerable)
+            {
+                var allies = (System.Collections.IEnumerable)data["allies"];
+                foreach (var a in allies) return true;
+            }
+            if (data.ContainsKey("enemies") && data["enemies"] is System.Collections.IEnumerable)
+            {
+                var enemies = (System.Collections.IEnumerable)data["enemies"];
+                foreach (var e in enemies) return true;
+            }
+            return false;
+        }
+
+        private static Dictionary<string, object> ResolvePlayerIntel(string lcuPort, string auth, string puuid, string summonerId, string knownName, string championName, int championId, string teamId, string currentPuuid, string role, JavaScriptSerializer serializer)
+        {
+            var player = new Dictionary<string, object>();
+            string gameName = "";
+            string tagLine = "";
+
+            if (!string.IsNullOrEmpty(puuid))
+            {
+                try
+                {
+                    string sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v2/summoners/puuid/" + puuid, auth);
+                    if (string.IsNullOrEmpty(sResp) || !sResp.StartsWith("{"))
+                    {
+                        sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/summoners/by-puuid/" + puuid, auth);
+                    }
+                    if (!string.IsNullOrEmpty(sResp) && sResp.StartsWith("{"))
+                    {
+                        var sDict = serializer.Deserialize<Dictionary<string, object>>(sResp);
+                        if (sDict != null)
+                        {
+                            if (sDict.ContainsKey("gameName") && sDict["gameName"] != null) gameName = sDict["gameName"].ToString();
+                            if (sDict.ContainsKey("tagLine") && sDict["tagLine"] != null) tagLine = sDict["tagLine"].ToString();
+                            if (string.IsNullOrEmpty(gameName) && sDict.ContainsKey("displayName") && sDict["displayName"] != null) gameName = sDict["displayName"].ToString();
+                        }
+                    }
+                }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+            }
+
+            if (string.IsNullOrEmpty(gameName) && !string.IsNullOrEmpty(summonerId) && summonerId != "0")
+            {
+                try
+                {
+                    string sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/summoners/" + summonerId, auth);
+                    if (!string.IsNullOrEmpty(sResp) && sResp.StartsWith("{"))
+                    {
+                        var sDict = serializer.Deserialize<Dictionary<string, object>>(sResp);
+                        if (sDict != null)
+                        {
+                            if (string.IsNullOrEmpty(puuid) && sDict.ContainsKey("puuid") && sDict["puuid"] != null)
+                            {
+                                puuid = sDict["puuid"].ToString();
+                            }
+                            if (sDict.ContainsKey("gameName") && sDict["gameName"] != null) gameName = sDict["gameName"].ToString();
+                            if (sDict.ContainsKey("tagLine") && sDict["tagLine"] != null) tagLine = sDict["tagLine"].ToString();
+                            if (string.IsNullOrEmpty(gameName) && sDict.ContainsKey("displayName") && sDict["displayName"] != null) gameName = sDict["displayName"].ToString();
+                        }
+                    }
+                }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+            }
+
+            if (string.IsNullOrEmpty(gameName) && !string.IsNullOrEmpty(knownName))
+            {
+                if (knownName.Contains("#"))
+                {
+                    string[] nParts = knownName.Split(new char[] { '#' }, 2);
+                    gameName = nParts[0].Trim();
+                    tagLine = nParts[1].Trim();
+                }
+                else
+                {
+                    gameName = knownName.Trim();
+                }
+
+                // If puuid still missing, try looking up by known summoner name
+                if (string.IsNullOrEmpty(puuid) && !string.IsNullOrEmpty(gameName))
+                {
+                    try
+                    {
+                        string sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/summoners?name=" + Uri.EscapeDataString(gameName), auth);
+                        if (!string.IsNullOrEmpty(sResp) && sResp.StartsWith("{"))
+                        {
+                            var sDict = serializer.Deserialize<Dictionary<string, object>>(sResp);
+                            if (sDict != null)
+                            {
+                                if (sDict.ContainsKey("puuid") && sDict["puuid"] != null) puuid = sDict["puuid"].ToString();
+                                if (sDict.ContainsKey("tagLine") && sDict["tagLine"] != null && string.IsNullOrEmpty(tagLine)) tagLine = sDict["tagLine"].ToString();
+                            }
+                        }
+                    }
+                    catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                }
+            }
+
+            if (string.IsNullOrEmpty(gameName)) gameName = "Summoner";
+
+            player["summonerName"] = gameName;
+            player["gameName"] = gameName;
+            player["tagLine"] = tagLine;
+            player["puuid"] = puuid ?? "";
+            player["summonerId"] = summonerId ?? "";
+            player["team"] = teamId;
+            player["championId"] = championId;
+            player["champion"] = championName ?? "";
+            player["championName"] = championName ?? "";
+            player["role"] = role ?? "";
+            player["assignedPosition"] = role ?? "";
+            player["isBot"] = false;
+            player["isMe"] = (!string.IsNullOrEmpty(currentPuuid) && !string.IsNullOrEmpty(puuid) && puuid == currentPuuid);
+
+            string soloTier = "UNRANKED";
+            string soloDivision = "";
+            int soloLp = 0;
+            int soloWins = 0;
+            int soloLosses = 0;
+            int soloWinRate = 0;
+
+            string flexTier = "UNRANKED";
+            string flexDivision = "";
+            int flexLp = 0;
+            int flexWins = 0;
+            int flexLosses = 0;
+            int flexWinRate = 0;
+
+            if (!string.IsNullOrEmpty(puuid))
+            {
+                try
+                {
+                    string rResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-ranked/v1/ranked-stats/" + puuid, auth);
+                    if (!string.IsNullOrEmpty(rResp) && rResp.StartsWith("{"))
+                    {
+                        var rDict = serializer.Deserialize<Dictionary<string, object>>(rResp);
+                        if (rDict != null)
+                        {
+                            // 1. Array format: rDict["queues"]
+                            if (rDict.ContainsKey("queues") && rDict["queues"] is System.Collections.ArrayList)
+                            {
+                                var queues = (System.Collections.ArrayList)rDict["queues"];
+                                foreach (var qObj in queues)
+                                {
+                                    var q = qObj as Dictionary<string, object>;
+                                    if (q == null || !q.ContainsKey("queueType") || q["queueType"] == null) continue;
+                                    string qType = q["queueType"].ToString();
+
+                                    if (qType == "RANKED_SOLO_5x5")
+                                    {
+                                        if (q.ContainsKey("tier") && q["tier"] != null) soloTier = q["tier"].ToString().ToUpperInvariant();
+                                        if (q.ContainsKey("division") && q["division"] != null) soloDivision = q["division"].ToString().ToUpperInvariant();
+                                        if (q.ContainsKey("leaguePoints") && q["leaguePoints"] != null) int.TryParse(q["leaguePoints"].ToString(), out soloLp);
+                                        if (q.ContainsKey("wins") && q["wins"] != null) int.TryParse(q["wins"].ToString(), out soloWins);
+                                        if (q.ContainsKey("losses") && q["losses"] != null) int.TryParse(q["losses"].ToString(), out soloLosses);
+                                        int totalGames = soloWins + soloLosses;
+                                        if (totalGames > 0) soloWinRate = (int)Math.Round((double)soloWins / totalGames * 100.0);
+                                    }
+                                    else if (qType == "RANKED_FLEX_SR")
+                                    {
+                                        if (q.ContainsKey("tier") && q["tier"] != null) flexTier = q["tier"].ToString().ToUpperInvariant();
+                                        if (q.ContainsKey("division") && q["division"] != null) flexDivision = q["division"].ToString().ToUpperInvariant();
+                                        if (q.ContainsKey("leaguePoints") && q["leaguePoints"] != null) int.TryParse(q["leaguePoints"].ToString(), out flexLp);
+                                        if (q.ContainsKey("wins") && q["wins"] != null) int.TryParse(q["wins"].ToString(), out flexWins);
+                                        if (q.ContainsKey("losses") && q["losses"] != null) int.TryParse(q["losses"].ToString(), out flexLosses);
+                                        int totalFlex = flexWins + flexLosses;
+                                        if (totalFlex > 0) flexWinRate = (int)Math.Round((double)flexWins / totalFlex * 100.0);
+                                    }
+                                }
+                            }
+
+                            // 2. Dictionary format: rDict["queueMap"]
+                            if (soloTier == "UNRANKED" && rDict.ContainsKey("queueMap") && rDict["queueMap"] is Dictionary<string, object>)
+                            {
+                                var qMap = (Dictionary<string, object>)rDict["queueMap"];
+                                if (qMap.ContainsKey("RANKED_SOLO_5x5") && qMap["RANKED_SOLO_5x5"] is Dictionary<string, object>)
+                                {
+                                    var q = (Dictionary<string, object>)qMap["RANKED_SOLO_5x5"];
+                                    if (q.ContainsKey("tier") && q["tier"] != null) soloTier = q["tier"].ToString().ToUpperInvariant();
+                                    if (q.ContainsKey("division") && q["division"] != null) soloDivision = q["division"].ToString().ToUpperInvariant();
+                                    if (q.ContainsKey("leaguePoints") && q["leaguePoints"] != null) int.TryParse(q["leaguePoints"].ToString(), out soloLp);
+                                    if (q.ContainsKey("wins") && q["wins"] != null) int.TryParse(q["wins"].ToString(), out soloWins);
+                                    if (q.ContainsKey("losses") && q["losses"] != null) int.TryParse(q["losses"].ToString(), out soloLosses);
+                                    int totalGames = soloWins + soloLosses;
+                                    if (totalGames > 0) soloWinRate = (int)Math.Round((double)soloWins / totalGames * 100.0);
+                                }
+                                if (flexTier == "UNRANKED" && qMap.ContainsKey("RANKED_FLEX_SR") && qMap["RANKED_FLEX_SR"] is Dictionary<string, object>)
+                                {
+                                    var q = (Dictionary<string, object>)qMap["RANKED_FLEX_SR"];
+                                    if (q.ContainsKey("tier") && q["tier"] != null) flexTier = q["tier"].ToString().ToUpperInvariant();
+                                    if (q.ContainsKey("division") && q["division"] != null) flexDivision = q["division"].ToString().ToUpperInvariant();
+                                    if (q.ContainsKey("leaguePoints") && q["leaguePoints"] != null) int.TryParse(q["leaguePoints"].ToString(), out flexLp);
+                                    if (q.ContainsKey("wins") && q["wins"] != null) int.TryParse(q["wins"].ToString(), out flexWins);
+                                    if (q.ContainsKey("losses") && q["losses"] != null) int.TryParse(q["losses"].ToString(), out flexLosses);
+                                    int totalFlex = flexWins + flexLosses;
+                                    if (totalFlex > 0) flexWinRate = (int)Math.Round((double)flexWins / totalFlex * 100.0);
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+            }
+
+            player["soloTier"] = soloTier;
+            player["soloDivision"] = (soloTier != "UNRANKED" && soloTier != "MASTER" && soloTier != "GRANDMASTER" && soloTier != "CHALLENGER") ? soloDivision : "";
+            player["soloLp"] = soloLp;
+            player["soloWins"] = soloWins;
+            player["soloLosses"] = soloLosses;
+            player["soloWinRate"] = soloWinRate;
+
+            player["flexTier"] = flexTier;
+            player["flexDivision"] = (flexTier != "UNRANKED" && flexTier != "MASTER" && flexTier != "GRANDMASTER" && flexTier != "CHALLENGER") ? flexDivision : "";
+            player["flexLp"] = flexLp;
+            player["flexWins"] = flexWins;
+            player["flexLosses"] = flexLosses;
+            player["flexWinRate"] = flexWinRate;
+
+            return player;
+        }
+
+        private static Dictionary<string, object> TryGetLiveClientData(int lcuPort, string auth, string currentPuuid, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string json = null;
+                try
+                {
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://127.0.0.1:2999/liveclientdata/allgamedata");
+                    req.Method = "GET";
+                    req.ServerCertificateValidationCallback = delegate { return true; };
+                    req.Timeout = 2000;
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        json = sr.ReadToEnd();
+                    }
+                }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+
+                if (string.IsNullOrEmpty(json))
+                {
+                    string gfJson = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-gameflow/v1/session", auth, 3000);
+                    if (!string.IsNullOrEmpty(gfJson) && gfJson.StartsWith("{"))
+                    {
+                        return ParseGameflowSession(gfJson, lcuPort, auth, currentPuuid, serializer);
+                    }
+                    return null;
+                }
+
+                var liveDict = serializer.Deserialize<Dictionary<string, object>>(json);
+                if (liveDict == null || !liveDict.ContainsKey("allPlayers")) return null;
+
+                var allPlayersList = liveDict["allPlayers"] as System.Collections.ArrayList;
+                if (allPlayersList == null || allPlayersList.Count == 0) return null;
+
+                string activePlayerName = "";
+                if (liveDict.ContainsKey("activePlayer") && liveDict["activePlayer"] is Dictionary<string, object>)
+                {
+                    var ap = (Dictionary<string, object>)liveDict["activePlayer"];
+                    if (ap.ContainsKey("summonerName") && ap["summonerName"] != null)
+                        activePlayerName = ap["summonerName"].ToString();
+                }
+
+                // Query LCU gameflow session to build name -> puuid map for accurate ranked stats
+                var nameToPuuid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var nameToSid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    string gfJson = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-gameflow/v1/session", auth, 2500);
+                    if (!string.IsNullOrEmpty(gfJson) && gfJson.StartsWith("{"))
+                    {
+                        var gf = serializer.Deserialize<Dictionary<string, object>>(gfJson);
+                        if (gf != null && gf.ContainsKey("gameData") && gf["gameData"] is Dictionary<string, object>)
+                        {
+                            var gd = (Dictionary<string, object>)gf["gameData"];
+                            foreach (string tKey in new[] { "teamOne", "teamTwo" })
+                            {
+                                if (gd.ContainsKey(tKey) && gd[tKey] is System.Collections.ArrayList)
+                                {
+                                    foreach (var pObj in (System.Collections.ArrayList)gd[tKey])
+                                    {
+                                        var pm = pObj as Dictionary<string, object>;
+                                        if (pm == null) continue;
+                                        string pPuuid = pm.ContainsKey("puuid") && pm["puuid"] != null ? pm["puuid"].ToString() : "";
+                                        string pSid = pm.ContainsKey("summonerId") && pm["summonerId"] != null ? pm["summonerId"].ToString() : "";
+                                        string pName = pm.ContainsKey("summonerName") && pm["summonerName"] != null ? pm["summonerName"].ToString() : "";
+                                        string pGameName = pm.ContainsKey("gameName") && pm["gameName"] != null ? pm["gameName"].ToString() : "";
+
+                                        if (!string.IsNullOrEmpty(pName)) { nameToPuuid[pName] = pPuuid; nameToSid[pName] = pSid; }
+                                        if (!string.IsNullOrEmpty(pGameName)) { nameToPuuid[pGameName] = pPuuid; nameToSid[pGameName] = pSid; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+
+                string myTeam = "ORDER";
+                foreach (var pObj in allPlayersList)
+                {
+                    var p = pObj as Dictionary<string, object>;
+                    if (p != null && p.ContainsKey("summonerName") && p["summonerName"] != null)
+                    {
+                        if (p["summonerName"].ToString() == activePlayerName && p.ContainsKey("team"))
+                        {
+                            myTeam = p["team"].ToString();
+                            break;
+                        }
+                    }
+                }
+
+                var allies = new List<object>();
+                var enemies = new List<object>();
+
+                foreach (var pObj in allPlayersList)
+                {
+                    var p = pObj as Dictionary<string, object>;
+                    if (p == null) continue;
+
+                    string sName = p.ContainsKey("summonerName") && p["summonerName"] != null ? p["summonerName"].ToString() : "Player";
+                    string champName = p.ContainsKey("championName") && p["championName"] != null ? p["championName"].ToString() : "";
+                    string team = p.ContainsKey("team") && p["team"] != null ? p["team"].ToString() : "ORDER";
+                    int level = 1;
+                    if (p.ContainsKey("level") && p["level"] != null) int.TryParse(p["level"].ToString(), out level);
+
+                    int kills = 0, deaths = 0, assists = 0, cs = 0;
+                    if (p.ContainsKey("scores") && p["scores"] is Dictionary<string, object>)
+                    {
+                        var sc = (Dictionary<string, object>)p["scores"];
+                        if (sc.ContainsKey("kills") && sc["kills"] != null) int.TryParse(sc["kills"].ToString(), out kills);
+                        if (sc.ContainsKey("deaths") && sc["deaths"] != null) int.TryParse(sc["deaths"].ToString(), out deaths);
+                        if (sc.ContainsKey("assists") && sc["assists"] != null) int.TryParse(sc["assists"].ToString(), out assists);
+                        if (sc.ContainsKey("creepScore") && sc["creepScore"] != null) int.TryParse(sc["creepScore"].ToString(), out cs);
+                    }
+
+                    string resolvedPuuid = "";
+                    string resolvedSid = "";
+                    string cleanName = sName.Contains("#") ? sName.Split('#')[0] : sName;
+                    if (nameToPuuid.ContainsKey(sName)) resolvedPuuid = nameToPuuid[sName];
+                    else if (nameToPuuid.ContainsKey(cleanName)) resolvedPuuid = nameToPuuid[cleanName];
+
+                    if (nameToSid.ContainsKey(sName)) resolvedSid = nameToSid[sName];
+                    else if (nameToSid.ContainsKey(cleanName)) resolvedSid = nameToSid[cleanName];
+
+                    var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, resolvedPuuid, resolvedSid, sName, champName, 0, team, currentPuuid, "", serializer);
+                    intel["level"] = level;
+                    intel["kills"] = kills;
+                    intel["deaths"] = deaths;
+                    intel["assists"] = assists;
+                    intel["cs"] = cs;
+                    if (sName == activePlayerName) intel["isMe"] = true;
+
+                    if (team == myTeam)
+                    {
+                        intel["teamLabel"] = "Allies";
+                        allies.Add(intel);
+                    }
+                    else
+                    {
+                        intel["teamLabel"] = "Enemies";
+                        enemies.Add(intel);
+                    }
+                }
+
+                string gameMode = "Live Game";
+                int gameTime = 0;
+                if (liveDict.ContainsKey("gameData") && liveDict["gameData"] is Dictionary<string, object>)
+                {
+                    var gd = (Dictionary<string, object>)liveDict["gameData"];
+                    if (gd.ContainsKey("gameMode") && gd["gameMode"] != null) gameMode = gd["gameMode"].ToString();
+                    if (gd.ContainsKey("gameTime") && gd["gameTime"] != null)
+                    {
+                        double gt = 0;
+                        if (double.TryParse(gd["gameTime"].ToString(), out gt)) gameTime = (int)gt;
+                    }
+                }
+
+                var result = new Dictionary<string, object>
+                {
+                    { "gameMode", gameMode },
+                    { "gameTime", gameTime },
+                    { "mapName", (gameMode == "ARAM" ? "Howling Abyss" : "Summoner's Rift") },
+                    { "allies", allies },
+                    { "enemies", enemies },
+                    { "allyTeamName", myTeam == "ORDER" ? "Blue Team (Order)" : "Red Team (Chaos)" },
+                    { "enemyTeamName", myTeam == "ORDER" ? "Red Team (Chaos)" : "Blue Team (Order)" }
+                };
+                return result;
+            }
+            catch { return null; }
+        }
+
+        private static Dictionary<string, object> ParseGameflowSession(string gfJson, int lcuPort, string auth, string currentPuuid, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                var gf = serializer.Deserialize<Dictionary<string, object>>(gfJson);
+                if (gf == null || !gf.ContainsKey("gameData")) return null;
+                // The session keeps the old teams after the game ends: only treat it as live while a game runs.
+                string gfPhase = gf.ContainsKey("phase") && gf["phase"] != null ? gf["phase"].ToString() : "";
+                if (gfPhase != "GameStart" && gfPhase != "InProgress" && gfPhase != "Reconnect") return null;
+                var gd = gf["gameData"] as Dictionary<string, object>;
+                if (gd == null) return null;
+
+                var allies = new List<object>();
+                var enemies = new List<object>();
+
+                if (gd.ContainsKey("teamOne") && gd["teamOne"] is System.Collections.ArrayList)
+                {
+                    var t1 = (System.Collections.ArrayList)gd["teamOne"];
+                    foreach (var item in t1)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+                        string sName = m.ContainsKey("summonerName") && m["summonerName"] != null ? m["summonerName"].ToString() : "";
+                        string puuid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        int champId = 0;
+                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
+                        string champName = ResolveChampionNameFromId(champId);
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puuid, "", sName, champName, champId, "100", currentPuuid, "", serializer);
+                        intel["teamLabel"] = "Blue Team";
+                        allies.Add(intel);
+                    }
+                }
+
+                if (gd.ContainsKey("teamTwo") && gd["teamTwo"] is System.Collections.ArrayList)
+                {
+                    var t2 = (System.Collections.ArrayList)gd["teamTwo"];
+                    foreach (var item in t2)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+                        string sName = m.ContainsKey("summonerName") && m["summonerName"] != null ? m["summonerName"].ToString() : "";
+                        string puuid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        int champId = 0;
+                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
+                        string champName = ResolveChampionNameFromId(champId);
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puuid, "", sName, champName, champId, "200", currentPuuid, "", serializer);
+                        intel["teamLabel"] = "Red Team";
+                        enemies.Add(intel);
+                    }
+                }
+
+                return new Dictionary<string, object>
+                {
+                    { "gameMode", "Summoner's Rift" },
+                    { "mapName", "Summoner's Rift" },
+                    { "allies", allies },
+                    { "enemies", enemies },
+                    { "allyTeamName", "Blue Team" },
+                    { "enemyTeamName", "Red Team" }
+                };
+            }
+            catch { return null; }
+        }
+
+        private static Dictionary<string, object> TryGetChampSelectData(int lcuPort, string auth, string currentPuuid, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string csJson = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-champ-select/v1/session", auth, 3000);
+                if (string.IsNullOrEmpty(csJson) || !csJson.StartsWith("{")) return null;
+
+                var csDict = serializer.Deserialize<Dictionary<string, object>>(csJson);
+                if (csDict == null) return null;
+
+                var allies = new List<object>();
+                var enemies = new List<object>();
+
+                if (csDict.ContainsKey("myTeam") && csDict["myTeam"] is System.Collections.ArrayList)
+                {
+                    var myTeamList = (System.Collections.ArrayList)csDict["myTeam"];
+                    foreach (var item in myTeamList)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+
+                        string sid = m.ContainsKey("summonerId") && m["summonerId"] != null ? m["summonerId"].ToString() : "";
+                        string puid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        // Riot policy: never identify players the game deliberately hides (ranked champ select).
+                        bool hiddenByGame = m.ContainsKey("nameVisibilityType") && m["nameVisibilityType"] != null
+                            && m["nameVisibilityType"].ToString() == "HIDDEN"
+                            && !(puid != "" && puid == currentPuuid);
+                        if (hiddenByGame) { puid = ""; sid = ""; }
+                        int champId = 0;
+                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
+                        if (champId == 0 && m.ContainsKey("championPickIntent") && m["championPickIntent"] != null)
+                        {
+                            int.TryParse(m["championPickIntent"].ToString(), out champId);
+                        }
+
+                        string champName = ResolveChampionNameFromId(champId);
+                        string role = m.ContainsKey("assignedPosition") && m["assignedPosition"] != null ? m["assignedPosition"].ToString() : "";
+
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puid, sid, "", champName, champId, "100", currentPuuid, role, serializer);
+                        if (hiddenByGame)
+                        {
+                            intel["summonerName"] = "Hidden by Riot";
+                            intel["gameName"] = "Hidden by Riot";
+                            intel["tagLine"] = "";
+                            intel["puuid"] = "";
+                            intel["hiddenByGame"] = true;
+                        }
+                        intel["teamLabel"] = "Allies";
+                        allies.Add(intel);
+                    }
+                }
+
+                if (csDict.ContainsKey("theirTeam") && csDict["theirTeam"] is System.Collections.ArrayList)
+                {
+                    var theirTeamList = (System.Collections.ArrayList)csDict["theirTeam"];
+                    foreach (var item in theirTeamList)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+
+                        string sid = m.ContainsKey("summonerId") && m["summonerId"] != null ? m["summonerId"].ToString() : "";
+                        string puid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        // Riot policy: never identify players the game deliberately hides (ranked champ select).
+                        bool hiddenByGame = m.ContainsKey("nameVisibilityType") && m["nameVisibilityType"] != null
+                            && m["nameVisibilityType"].ToString() == "HIDDEN"
+                            && !(puid != "" && puid == currentPuuid);
+                        if (hiddenByGame) { puid = ""; sid = ""; }
+                        int champId = 0;
+                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
+                        if (champId == 0 && m.ContainsKey("championPickIntent") && m["championPickIntent"] != null)
+                        {
+                            int.TryParse(m["championPickIntent"].ToString(), out champId);
+                        }
+
+                        string champName = ResolveChampionNameFromId(champId);
+                        string role = m.ContainsKey("assignedPosition") && m["assignedPosition"] != null ? m["assignedPosition"].ToString() : "";
+
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puid, sid, "", champName, champId, "200", currentPuuid, role, serializer);
+                        if (hiddenByGame)
+                        {
+                            intel["summonerName"] = "Hidden by Riot";
+                            intel["gameName"] = "Hidden by Riot";
+                            intel["tagLine"] = "";
+                            intel["puuid"] = "";
+                            intel["hiddenByGame"] = true;
+                        }
+                        intel["teamLabel"] = "Enemies";
+                        enemies.Add(intel);
+                    }
+                }
+
+                var result = new Dictionary<string, object>
+                {
+                    { "gameMode", "Champion Select" },
+                    { "mapName", "Summoner's Rift" },
+                    { "allies", allies },
+                    { "enemies", enemies },
+                    { "allyTeamName", "Blue Team (Allies)" },
+                    { "enemyTeamName", "Red Team (Enemies)" }
+                };
+                return result;
+            }
+            catch { return null; }
+        }
+
+        private static Dictionary<string, object> TryGetLobbyData(int lcuPort, string auth, string phase, string currentPuuid, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string lobbyJson = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-lobby/v2/lobby", auth, 3000);
+                if (string.IsNullOrEmpty(lobbyJson) || !lobbyJson.StartsWith("{")) return null;
+
+                var lDict = serializer.Deserialize<Dictionary<string, object>>(lobbyJson);
+                if (lDict == null) return null;
+
+                var allies = new List<object>();
+                var enemies = new List<object>();
+                var processedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                bool isCustom = false;
+                string gameMode = "Lobby";
+                if (lDict.ContainsKey("gameConfig") && lDict["gameConfig"] is Dictionary<string, object>)
+                {
+                    var gc = (Dictionary<string, object>)lDict["gameConfig"];
+                    if (gc.ContainsKey("isCustom") && gc["isCustom"] != null) isCustom = Convert.ToBoolean(gc["isCustom"]);
+                    if (gc.ContainsKey("gameMode") && gc["gameMode"] != null) gameMode = gc["gameMode"].ToString();
+                }
+
+                // 1. Process customGame teams (teamOne / teamTwo) if present in custom match
+                if (isCustom && lDict.ContainsKey("customGame") && lDict["customGame"] is Dictionary<string, object>)
+                {
+                    var cg = (Dictionary<string, object>)lDict["customGame"];
+                    foreach (var teamPair in new[] { new { Key = "teamOne", TeamId = 100 }, new { Key = "teamTwo", TeamId = 200 } })
+                    {
+                        if (cg.ContainsKey(teamPair.Key) && cg[teamPair.Key] is System.Collections.ArrayList)
+                        {
+                            var tList = (System.Collections.ArrayList)cg[teamPair.Key];
+                            foreach (var item in tList)
+                            {
+                                var m = item as Dictionary<string, object>;
+                                if (m == null) continue;
+
+                                bool isBot = false;
+                                if (m.ContainsKey("isBot") && m["isBot"] != null) isBot = Convert.ToBoolean(m["isBot"]);
+
+                                int botChampId = 0;
+                                if (m.ContainsKey("botChampionId") && m["botChampionId"] != null) int.TryParse(m["botChampionId"].ToString(), out botChampId);
+                                if (botChampId == 0 && m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out botChampId);
+
+                                string champName = ResolveChampionNameFromId(botChampId);
+
+                                if (isBot || botChampId > 0)
+                                {
+                                    string botDiff = (m.ContainsKey("botDifficulty") && m["botDifficulty"] != null) ? m["botDifficulty"].ToString() : "BOT";
+                                    string botName = (m.ContainsKey("name") && m["name"] != null) ? m["name"].ToString() : (champName + " Bot");
+
+                                    var botIntel = new Dictionary<string, object>
+                                    {
+                                        { "summonerName", botName },
+                                        { "gameName", botName },
+                                        { "tagLine", "BOT" },
+                                        { "puuid", "bot_" + botChampId + "_" + teamPair.TeamId },
+                                        { "summonerId", "" },
+                                        { "team", teamPair.TeamId.ToString() },
+                                        { "teamLabel", teamPair.TeamId == 100 ? "Team 1 (Blue)" : "Team 2 (Red)" },
+                                        { "championId", botChampId },
+                                        { "champion", champName },
+                                        { "championName", champName },
+                                        { "role", botDiff },
+                                        { "assignedPosition", botDiff },
+                                        { "isBot", true },
+                                        { "isMe", false },
+                                        { "soloTier", "BOT" },
+                                        { "soloDivision", botDiff },
+                                        { "soloLp", 0 },
+                                        { "soloWins", 0 },
+                                        { "soloLosses", 0 },
+                                        { "soloWinRate", 0 },
+                                        { "flexTier", "UNRANKED" },
+                                        { "flexDivision", "" },
+                                        { "flexLp", 0 }
+                                    };
+
+                                    processedKeys.Add("bot_" + botName + "_" + teamPair.TeamId);
+                                    if (teamPair.TeamId == 200) enemies.Add(botIntel);
+                                    else allies.Add(botIntel);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Process lobby members
+                if (lDict.ContainsKey("members") && lDict["members"] is System.Collections.ArrayList)
+                {
+                    var members = (System.Collections.ArrayList)lDict["members"];
+                    foreach (var item in members)
+                    {
+                        var m = item as Dictionary<string, object>;
+                        if (m == null) continue;
+
+                        string sid = m.ContainsKey("summonerId") && m["summonerId"] != null ? m["summonerId"].ToString() : "";
+                        string puid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        int teamId = 100;
+                        if (m.ContainsKey("teamId") && m["teamId"] != null) int.TryParse(m["teamId"].ToString(), out teamId);
+
+                        bool isBot = false;
+                        if (m.ContainsKey("isBot") && m["isBot"] != null) isBot = Convert.ToBoolean(m["isBot"]);
+
+                        int botChampId = 0;
+                        if (m.ContainsKey("botChampionId") && m["botChampionId"] != null) int.TryParse(m["botChampionId"].ToString(), out botChampId);
+                        string champName = ResolveChampionNameFromId(botChampId);
+
+                        string rolePreference = "";
+                        string pos1 = (m.ContainsKey("firstPositionPreference") && m["firstPositionPreference"] != null) ? m["firstPositionPreference"].ToString() : "";
+                        string pos2 = (m.ContainsKey("secondPositionPreference") && m["secondPositionPreference"] != null) ? m["secondPositionPreference"].ToString() : "";
+                        if (!string.IsNullOrEmpty(pos1) && pos1 != "UNSELECTED")
+                        {
+                            rolePreference = (!string.IsNullOrEmpty(pos2) && pos2 != "UNSELECTED") ? (pos1 + "/" + pos2) : pos1;
+                        }
+
+                        string memberKey = (!string.IsNullOrEmpty(puid) ? puid : (!string.IsNullOrEmpty(sid) ? sid : champName)) + "_" + teamId;
+                        if (processedKeys.Contains(memberKey)) continue;
+                        processedKeys.Add(memberKey);
+
+                        if (isBot || (isCustom && botChampId > 0 && string.IsNullOrEmpty(puid)))
+                        {
+                            string botDiff = (m.ContainsKey("botDifficulty") && m["botDifficulty"] != null) ? m["botDifficulty"].ToString() : "BOT";
+                            string botName = champName + " Bot";
+                            var botIntel = new Dictionary<string, object>
+                            {
+                                { "summonerName", botName },
+                                { "gameName", botName },
+                                { "tagLine", "BOT" },
+                                { "puuid", memberKey },
+                                { "summonerId", sid },
+                                { "team", teamId.ToString() },
+                                { "teamLabel", teamId == 200 ? "Team 2 (Red)" : "Team 1 (Blue)" },
+                                { "championId", botChampId },
+                                { "champion", champName },
+                                { "championName", champName },
+                                { "role", botDiff },
+                                { "assignedPosition", botDiff },
+                                { "isBot", true },
+                                { "isMe", false },
+                                { "soloTier", "BOT" },
+                                { "soloDivision", botDiff },
+                                { "soloLp", 0 },
+                                { "soloWins", 0 },
+                                { "soloLosses", 0 },
+                                { "soloWinRate", 0 },
+                                { "flexTier", "UNRANKED" },
+                                { "flexDivision", "" },
+                                { "flexLp", 0 }
+                            };
+                            if (isCustom && teamId == 200) enemies.Add(botIntel);
+                            else allies.Add(botIntel);
+                        }
+                        else
+                        {
+                            var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puid, sid, ResolveMemberName(m), champName, botChampId, teamId.ToString(), currentPuuid, rolePreference, serializer);
+
+                            if (isCustom && teamId == 200)
+                            {
+                                intel["teamLabel"] = "Team 2 (Red)";
+                                enemies.Add(intel);
+                            }
+                            else
+                            {
+                                intel["teamLabel"] = isCustom ? "Team 1 (Blue)" : "Party Members";
+                                allies.Add(intel);
+                            }
+                        }
+                    }
+                }
+
+                var result = new Dictionary<string, object>
+                {
+                    { "gameMode", isCustom ? "Custom Game Lobby" : (gameMode + " Lobby") },
+                    { "mapName", isCustom ? "Custom Match" : gameMode },
+                    { "allies", allies },
+                    { "enemies", enemies },
+                    { "allyTeamName", isCustom ? "Team 1 (Blue)" : "Party Members" },
+                    { "enemyTeamName", isCustom ? "Team 2 (Red)" : "Opponents (Searching...)" }
+                };
+                return result;
+            }
+            catch { return null; }
+        }
+
+        #endregion
+    }
+}

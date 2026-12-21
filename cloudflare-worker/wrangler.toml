@@ -5,6 +5,14 @@ compatibility_date = "2024-09-01"
 # To add the secret via CLI:
 # npx wrangler secret put RIOT_API_KEY
 #
+# Per-install tokens (recommended). Any long random string works, e.g. from a password manager:
+# npx wrangler secret put INSTALL_TOKEN_SECRET
+# Without it the Worker only accepts the old shared token.
+#
+# Optional variables (Settings -> Variables):
+#   LEGACY_TOKEN_DISABLED = "1"   stop accepting the old shared token (after old app versions are gone)
+#   REVOKED_INSTALLS      = "id1,id2"  block single installs by their 32-hex installId
+#
 # To deploy via CLI:
 # npx wrangler deploy
 
@@ -16,4 +24,22 @@ namespace_id = "1001"
 
   [ratelimits.simple]
   limit = 60
+  period = 60
+
+# Per-install limit, so one leaked install token cannot use up the quota.
+[[ratelimits]]
+name = "INSTALL_LIMITER"
+namespace_id = "1002"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
+# New install registrations per IP.
+[[ratelimits]]
+name = "REGISTER_LIMITER"
+namespace_id = "1003"
+
+  [ratelimits.simple]
+  limit = 5
   period = 60

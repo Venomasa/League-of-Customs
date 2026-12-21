@@ -167,7 +167,7 @@ namespace LoLRandomizer
                 Invalidate();
                 UpdateVisibility();
             }
-            catch { }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
         // ---- League icons (champion icons, rank crests): downloaded once, cached on disk ----
@@ -195,13 +195,13 @@ namespace LoLRandomizer
             Task.Run(() =>
             {
                 Image loaded = null;
-                try { loaded = LoadIcon(url); } catch { }
+                try { loaded = LoadIcon(url); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                 lock (_icons)
                 {
                     _icons[url] = loaded;
                     _iconsLoading.Remove(url);
                 }
-                try { if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)Invalidate); } catch { }
+                try { if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)Invalidate); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             });
             return null;
         }
@@ -290,7 +290,7 @@ namespace LoLRandomizer
                         var td = to as Dictionary<string, object>;
                         if (td == null || !td.ContainsKey("t")) continue;
                         Color c = Gold;
-                        try { if (td.ContainsKey("c") && td["c"] != null) c = ColorTranslator.FromHtml(td["c"].ToString()); } catch { }
+                        try { if (td.ContainsKey("c") && td["c"] != null) c = ColorTranslator.FromHtml(td["c"].ToString()); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                         if (c.ToArgb() == KeyColor.ToArgb()) c = Gold;
                         r.Tags.Add(new OverlayTag { Text = Clip(Convert.ToString(td["t"]), 14), Color = c });
                         if (r.Tags.Count >= 3) break;
@@ -352,7 +352,7 @@ namespace LoLRandomizer
                     ShowWindow(Handle, 0); // SW_HIDE
                 }
             }
-            catch { }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
         protected override void OnPaint(PaintEventArgs e)

@@ -74,6 +74,12 @@ Compile in seconds using Windows' built-in .NET compiler (`csc.exe`) without any
 
 Run the tests (Node.js, no dependencies) with `node tests/run.js`. GitHub Actions runs them and compiles the app on every push.
 
+**Release builds** (`python build_installer.py`) are signed when a code-signing certificate is set up, which stops the Windows SmartScreen warning. See `sign_tool.py` (`LOC_SIGN_PFX`, `LOC_SIGN_PASSWORD`). Without a certificate the build is unsigned.
+
+**Logs:** the app writes `%LOCALAPPDATA%\LeagueOfCustoms\logs\app.log` (Settings → Cache → **LOGS** opens the folder). Attach it to bug reports.
+
+**Riot API proxy (Cloudflare Worker):** see `cloudflare-worker/wrangler.toml`. Set the `RIOT_API_KEY` and `INSTALL_TOKEN_SECRET` secrets, then run `npx wrangler deploy`. Each app install registers once and gets its own token, which is rate-limited separately and can be blocked with `REVOKED_INSTALLS`. Once old app versions are gone, set `LEGACY_TOKEN_DISABLED = "1"` to stop accepting the old shared token.
+
 ---
 
 ## Creator & Community

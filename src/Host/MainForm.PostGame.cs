@@ -39,7 +39,7 @@ namespace LoLRandomizer
                 if (req.ContainsKey("requestId") && req["requestId"] != null) long.TryParse(req["requestId"].ToString(), out requestId);
                 if (req.ContainsKey("gameId") && req["gameId"] != null) long.TryParse(req["gameId"].ToString(), out gameId);
             }
-            catch { }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
             int port; string authToken;
             if (!TryGetLcuAuth(out port, out authToken))
@@ -55,7 +55,7 @@ namespace LoLRandomizer
                 var meObj = string.IsNullOrEmpty(me) ? null : ser.Deserialize<Dictionary<string, object>>(me);
                 if (meObj != null && meObj.ContainsKey("puuid") && meObj["puuid"] != null) myPuuid = meObj["puuid"].ToString();
             }
-            catch { }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
             string eog = "null";
             if (gameId == 0)
@@ -75,7 +75,7 @@ namespace LoLRandomizer
                     var m = string.IsNullOrEmpty(mh) ? Match.Empty : Regex.Match(mh, "\"gameId\"\\s*:\\s*(\\d+)");
                     if (m.Success) long.TryParse(m.Groups[1].Value, out gameId);
                 }
-                catch { }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             }
 
             string game = gameId > 0 ? JsonObjectOrNull(LcuGet(baseUrl + "/lol-match-history/v1/games/" + gameId, authToken, 6000)) : "null";

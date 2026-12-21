@@ -17,7 +17,7 @@ for (const f of fs.readdirSync(path.join(root, "src", "js")).filter((f) => f.end
 }
 console.log("syntax check: done");
 
-for (const f of fs.readdirSync(__dirname).filter((f) => /^test_.*\.js$/.test(f)).sort()) {
+for (const f of fs.readdirSync(__dirname).filter((f) => /^test_.*\.m?js$/.test(f)).sort()) {
   try {
     process.stdout.write(execFileSync(process.execPath, [path.join(__dirname, f)], { stdio: "pipe" }));
   } catch (e) {

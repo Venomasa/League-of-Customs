@@ -53,7 +53,7 @@ namespace LoLRandomizer
         private static void Log(string text)
         {
             if (!DebugLog) return;
-            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "loc_lcu_events.log"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + text + Environment.NewLine); } catch { }
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "loc_lcu_events.log"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + text + Environment.NewLine); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
         public void Start()
@@ -74,7 +74,7 @@ namespace LoLRandomizer
                 var ws = _ws;
                 if (ws != null) ws.Abort();
             }
-            catch { }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
         public void RepostState()
@@ -150,7 +150,7 @@ namespace LoLRandomizer
                         string phaseJson = MainForm.LcuGet("https://127.0.0.1:" + port + "/lol-gameflow/v1/gameflow-phase", authToken, 2500);
                         if (!string.IsNullOrEmpty(phaseJson)) HandlePhase(phaseJson.Trim().Trim('"'));
                     }
-                    catch { }
+                    catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
                     var buffer = new byte[64 * 1024];
                     var ms = new MemoryStream();
@@ -217,7 +217,7 @@ namespace LoLRandomizer
             if (phase == _lastPhase) return;
             _lastPhase = phase;
             PostEvent("gameflow-phase", phase);
-            try { if (_onPhase != null) _onPhase(phase); } catch { }
+            try { if (_onPhase != null) _onPhase(phase); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
         private void PostConnection(bool connected, bool force)

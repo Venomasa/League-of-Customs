@@ -89,10 +89,72 @@ const DIVISION_VALUES = {
   "1": 300
 };
 
-// NOTE: this token ships inside a public desktop app, so it is NOT a secret. It only keeps
-// casual traffic out. Real protection comes from the per-IP rate limiter and the edge cache below.
+// LEGACY shared token. It ships inside every old copy of the desktop app, so it is public.
+// New clients register once (POST /api/register) and get their own signed install token,
+// which is rate-limited on its own and can be revoked. Turn the shared token off with the
+// Worker variable LEGACY_TOKEN_DISABLED = "1" once old app versions are gone.
 // Set CLIENT_SECRET_TOKEN as a Worker secret to rotate it without editing code.
 const CLIENT_SECRET_TOKEN = "loc_secure_tok_9b2f41d7e8";
+
+// Install tokens look like "<installId>.<signature>". The installId is 32 hex chars chosen by
+// the client; the signature is HMAC-SHA256(INSTALL_TOKEN_SECRET, installId) in base64url.
+const INSTALL_ID_RE = /^[a-f0-9]{32}$/;
+const INSTALL_TOKEN_RE = /^([a-f0-9]{32})\.([A-Za-z0-9_-]{43})$/;
+
+let _hmacKeyPromise = null;
+let _hmacKeySecret = null;
+function getHmacKey(secret) {
+  if (!_hmacKeyPromise || _hmacKeySecret !== secret) {
+    _hmacKeySecret = secret;
+    _hmacKeyPromise = crypto.subtle.importKey(
+      "raw", new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]
+    );
+  }
+  return _hmacKeyPromise;
+}
+
+function toBase64Url(bytes) {
+  let bin = "";
+  const arr = new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(text) {
+  const b64 = text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function signInstallId(installId, secret) {
+  const key = await getHmacKey(secret);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(installId));
+  return installId + "." + toBase64Url(sig);
+}
+
+// Returns the installId when the token is valid, otherwise null. crypto.subtle.verify
+// compares in constant time.
+async function verifyInstallToken(token, secret) {
+  if (!token || !secret) return null;
+  const m = INSTALL_TOKEN_RE.exec(token);
+  if (!m) return null;
+  try {
+    const key = await getHmacKey(secret);
+    const ok = await crypto.subtle.verify("HMAC", key, fromBase64Url(m[2]), new TextEncoder().encode(m[1]));
+    return ok ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+function isRevokedInstall(installId, env) {
+  const list = String(env.REVOKED_INSTALLS || "");
+  if (!list) return false;
+  return list.split(",").some(x => x.trim() === installId);
+}
 
 // The desktop app calls this Worker from native code, so browsers never need CORS access.
 // Leaving CORS closed stops random websites from spending the Riot API quota.
@@ -121,16 +183,44 @@ function riotCacheTtl(endpointUrl) {
   return RIOT_CACHE_TTL.other;
 }
 
-async function isRateLimited(request, env) {
-  // Optional Cloudflare rate-limit binding (see wrangler.toml). Skipped when not configured.
-  if (!env.RATE_LIMITER || typeof env.RATE_LIMITER.limit !== "function") return false;
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+async function limitWith(binding, key) {
+  // Optional Cloudflare rate-limit bindings (see wrangler.toml). Skipped when not configured.
+  if (!binding || typeof binding.limit !== "function") return false;
   try {
-    const { success } = await env.RATE_LIMITER.limit({ key: ip });
+    const { success } = await binding.limit({ key });
     return !success;
   } catch {
     return false;
   }
+}
+
+function clientIp(request) {
+  return request.headers.get("CF-Connecting-IP") || "unknown";
+}
+
+// Every caller is limited per IP. Install-token callers are also limited per install, so one
+// leaked token cannot burn the whole quota, and it can be revoked with REVOKED_INSTALLS.
+async function isRateLimited(request, env, installId) {
+  if (await limitWith(env.RATE_LIMITER, "ip:" + clientIp(request))) return true;
+  if (installId && await limitWith(env.INSTALL_LIMITER, "install:" + installId)) return true;
+  return false;
+}
+
+async function handleRegister(request, env) {
+  if (request.method !== "POST") return jsonResponse({ error: "Use POST." }, 405);
+  if (!env.INSTALL_TOKEN_SECRET) {
+    // Registration is off until the secret exists; old clients keep using the legacy token.
+    return jsonResponse({ error: "Install registration is not enabled on this Worker." }, 404);
+  }
+  if (await limitWith(env.REGISTER_LIMITER, "reg:" + clientIp(request))) {
+    return jsonResponse({ error: "Too many registrations. Try again later." }, 429);
+  }
+  let body = null;
+  try { body = await request.json(); } catch {}
+  const installId = body && typeof body.installId === "string" ? body.installId.toLowerCase() : "";
+  if (!INSTALL_ID_RE.test(installId)) return jsonResponse({ error: "Invalid installId." }, 400);
+  if (isRevokedInstall(installId, env)) return jsonResponse({ error: "This install is blocked." }, 403);
+  return jsonResponse({ token: await signInstallId(installId, env.INSTALL_TOKEN_SECRET) });
 }
 
 export default {
@@ -148,9 +238,10 @@ export default {
       return jsonResponse({
         status: "ok",
         service: "League of Customs Riot Proxy",
-        version: "1.1.0",
+        version: "1.2.0",
         riotKeyConfigured: hasKey,
-        authRequired: true
+        authRequired: true,
+        installRegistration: !!env.INSTALL_TOKEN_SECRET
       });
     }
 
@@ -160,16 +251,31 @@ export default {
       }, 500);
     }
 
-    // Verify Secret Token for all data endpoints
+    if (path === "/api/register") {
+      return await handleRegister(request, env);
+    }
+
+    // Every data endpoint needs a valid install token or, while it is still allowed, the legacy token.
     if (path.startsWith("/api/")) {
-      const expectedToken = env.CLIENT_SECRET_TOKEN || CLIENT_SECRET_TOKEN;
-      const providedToken = request.headers.get("X-Customs-Token") || url.searchParams.get("token");
-      if (providedToken !== expectedToken) {
+      const installToken = request.headers.get("X-Customs-Install");
+      const installId = await verifyInstallToken(installToken, env.INSTALL_TOKEN_SECRET);
+      let authorized = false;
+      if (installId) {
+        if (isRevokedInstall(installId, env)) {
+          return jsonResponse({ error: "This install is blocked." }, 403);
+        }
+        authorized = true;
+      } else if (env.LEGACY_TOKEN_DISABLED !== "1") {
+        const expectedToken = env.CLIENT_SECRET_TOKEN || CLIENT_SECRET_TOKEN;
+        const providedToken = request.headers.get("X-Customs-Token") || url.searchParams.get("token");
+        authorized = providedToken === expectedToken;
+      }
+      if (!authorized) {
         return jsonResponse({
           error: "Unauthorized: Access restricted to authorized League of Customs clients."
         }, 403);
       }
-      if (await isRateLimited(request, env)) {
+      if (await isRateLimited(request, env, installId)) {
         return jsonResponse({ error: "Too many requests. Please wait a minute and try again." }, 429);
       }
     }

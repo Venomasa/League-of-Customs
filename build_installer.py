@@ -2,6 +2,7 @@ import os
 import zipfile
 import subprocess
 import bundle
+import sign_tool
 
 print("=== Building League of Customs Packages ===")
 
@@ -33,6 +34,7 @@ res = subprocess.run([
 if res.returncode != 0:
     raise RuntimeError("Failed to compile LeagueOfCustoms.exe")
 print("  -> LeagueOfCustoms.exe compiled successfully.")
+sign_tool.sign("LeagueOfCustoms.exe")
 
 # 2. Compile Uninstall.exe
 print("2. Compiling Uninstall.exe...")
@@ -46,6 +48,7 @@ res = subprocess.run([
 if res.returncode != 0:
     raise RuntimeError("Failed to compile Uninstall.exe")
 print("  -> Uninstall.exe compiled successfully.")
+sign_tool.sign(r"src\Installer\Uninstall.exe")
 
 # 3. Build payload.zip for installer
 print("3. Packing payload.zip for Setup...")
@@ -103,6 +106,7 @@ res = subprocess.run([
 ])
 if res.returncode != 0:
     raise RuntimeError("Failed to compile Setup.exe")
+sign_tool.sign(setup_exe)
 print(f"  -> {setup_exe} built successfully! Size: {os.path.getsize(setup_exe):,} bytes")
 
 # 5. Create Portable zip
