@@ -83,6 +83,10 @@ if (window.chrome && window.chrome.webview) {
       const data = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (data && data.lcuEvent) {
         if (typeof handleLcuEvent === "function") handleLcuEvent(data);
+      } else if (data && data.buildType) {
+        if (typeof handleBuildImportMessage === "function") handleBuildImportMessage(data);
+      } else if (data && data.injectType === "build-import") {
+        if (typeof handleBuildImportResult === "function") handleBuildImportResult(data);
       } else if (data && data.injectType === "solo-loadout") {
         handleInjectResult(data);
       } else if (data && data.lobbyType === "current-lobby-data") {
@@ -1539,6 +1543,7 @@ const DEFAULT_SETTINGS = {
   soundEnabled: true, // boolean
   autoConnectLcu: true, // boolean
   autoOpenLobbyIntel: true, // boolean: jump to Current Lobby when champ select / a game starts
+  autoImportBuilds: true, // boolean: import OP.GG runes/spells/items when the pick is locked in
 };
 
 let APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS);
@@ -1599,6 +1604,8 @@ function applyAppSettings() {
 
   const lcuAutoToggle = document.getElementById("settingLcuAuto");
   if (lcuAutoToggle) lcuAutoToggle.checked = !!APP_SETTINGS.autoConnectLcu;
+  const autoImportToggle = document.getElementById("settingAutoImportBuilds");
+  if (autoImportToggle) autoImportToggle.checked = APP_SETTINGS.autoImportBuilds !== false;
   const autoOpenToggle = document.getElementById("settingAutoOpenLobby");
   if (autoOpenToggle) autoOpenToggle.checked = APP_SETTINGS.autoOpenLobbyIntel !== false;
 

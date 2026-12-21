@@ -12261,3 +12261,40 @@ button.lore-saga-btn:hover {
   .solo-equip-divider { display: none; }
   .solo-spells-box { flex-direction: row; }
 }
+
+/* ==========================================================================
+   Champion select build import panel (Current Lobby)
+   ========================================================================== */
+.build-import-panel {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(200, 155, 60, 0.08), rgba(1, 10, 19, 0.92));
+  border: 1px solid var(--gold-3);
+  border-left: 3px solid var(--gold-1);
+}
+.bi-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bi-champ { width: 48px; height: 48px; border: 1px solid var(--gold-2); object-fit: cover; }
+.bi-title { flex: 1; min-width: 180px; }
+.bi-name { font-family: 'Cinzel', serif; font-weight: 800; font-size: 1.05rem; color: var(--gold-1); letter-spacing: 1px; }
+.bi-pos { font-family: 'Nunito Sans', sans-serif; font-size: .7rem; font-weight: 800; color: var(--t-blue, #0ac8b9); border: 1px solid rgba(10, 200, 185, .4); padding: 1px 6px; margin-left: 6px; vertical-align: middle; letter-spacing: .5px; }
+.bi-meta { font-size: .75rem; color: var(--grey-1); margin-top: 3px; }
+.bi-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bi-status { font-size: .72rem; color: var(--grey-1); }
+.bi-status.ok { color: #3ddc97; }
+.bi-status.busy { color: var(--gold-2); }
+.bi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 12px; }
+.bi-section { background: rgba(1, 10, 19, .55); border: 1px solid rgba(255, 255, 255, .06); padding: 10px; min-width: 0; }
+.bi-label { font-family: 'Cinzel', serif; font-size: .66rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold-2); margin-bottom: 8px; }
+.bi-label-sm { margin: 10px 0 6px; }
+.bi-sub { font-family: 'Nunito Sans', sans-serif; color: var(--grey-1); letter-spacing: 0; text-transform: none; font-weight: 700; margin-left: 4px; }
+.bi-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.bi-rune { width: 28px; height: 28px; border-radius: 50%; background: rgba(0, 0, 0, .5); }
+.bi-rune.keystone { width: 40px; height: 40px; }
+.bi-rune.tree { width: 22px; height: 22px; opacity: .85; }
+.bi-rune.shard { width: 20px; height: 20px; }
+.bi-item { width: 32px; height: 32px; border: 1px solid var(--gold-3); }
+.bi-gap { width: 8px; }
+.bi-skill { font-size: .75rem; color: var(--grey-1); margin-top: 4px; }
+.bi-skill b { color: var(--gold-1); }
+.bi-empty { margin-top: 10px; font-size: .82rem; color: var(--grey-1); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bi-error { color: #e06c75; }

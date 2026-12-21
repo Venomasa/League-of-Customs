@@ -369,6 +369,23 @@
                 </div>
               </div>
 
+              <!-- Auto-import builds -->
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Auto-Import Builds in Champ Select</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">When you lock in a champion, import the most winning OP.GG runes, summoner spells (Flash stays on your key) and item set for your lane into the League client.</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="settingAutoImportBuilds" onchange="onSettingChange('autoImportBuilds', this.checked)" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
               <!-- Auto-open lobby intel -->
               <div class="settings-row">
                 <div class="settings-row-left">
@@ -2410,6 +2427,9 @@
         </div>
       </div>
 
+      <!-- Champion select: recommended build (OP.GG) with one-click / automatic import -->
+      <div id="buildImportPanel" class="build-import-panel" style="display:none;"></div>
+
       <!-- Empty / Disconnected State -->
       <div id="lobbyEmptyState" class="lobby-empty-state-wrap">
         <div class="lobby-empty-card">
@@ -3095,6 +3115,7 @@
   <script src="js/app.js"></script>
   <script src="js/lcu_bridge.js"></script>
   <script src="js/current_lobby.js"></script>
+  <script src="js/build_import.js"></script>
   <script src="js/champion_lore_data.js"></script>
   <script src="js/comic_data.js"></script>
   <script src="js/lore.js"></script>

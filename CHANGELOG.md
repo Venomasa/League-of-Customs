@@ -4,6 +4,14 @@ All notable changes to **League of Customs** are documented here.
 
 ## [Unreleased]
 
+### Champion Select Build Import (OP.GG)
+- New **Recommended Build** card in Current Lobby during champion select: win/pick rate, games played, full rune page, summoner spells, starting items, skill max order, core build and situational items for your champion and assigned lane (ARAM and URF supported).
+- **Auto-import on lock-in**: runes (dedicated "LoC" page), summoner spells and an item set titled "LoC: <Champion> <Lane> (OP.GG)" are pushed to the client as soon as you lock in. Hovering only previews.
+- Flash stays on the key you already use (D or F).
+- Your pick is never changed by the importer.
+- One-click **IMPORT BUILD** button for manual import at any time; setting "Auto-Import Builds in Champ Select" to turn auto-import off.
+- Builds are cached for 30 minutes per champion, lane and mode.
+
 ### Live League Client Events (LCU WebSocket)
 - The app now keeps a live connection to the League client's event socket and reacts instantly to lobby, queue, champion select and game start instead of polling every 5 seconds.
 - **Auto-open Lobby Intel**: when champion select or a game starts, the app jumps to Current Lobby and scouts every player; the taskbar button flashes if the app is in the background. Toggle in Settings ("Open Lobby Intel Automatically").

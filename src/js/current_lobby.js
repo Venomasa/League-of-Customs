@@ -50,6 +50,7 @@ function handleLcuEvent(evt) {
     window._lcuLive = !!evt.connected;
     if (!evt.connected) {
       window._lcuPhase = "None";
+      if (typeof resetBuildState === "function") resetBuildState();
       if (isLobbyPageActive()) renderCurrentLobbyView({ status: "not_running" });
     } else {
       scheduleLobbyRefresh(300);
@@ -61,6 +62,7 @@ function handleLcuEvent(evt) {
     const prev = window._lcuPhase;
     const phase = evt.value || "None";
     window._lcuPhase = phase;
+    if (typeof onBuildImportPhase === "function") onBuildImportPhase(phase);
 
     const enteredMatch =
       (phase === "ChampSelect" && prev !== "ChampSelect") ||
@@ -80,6 +82,7 @@ function handleLcuEvent(evt) {
     return;
   }
 
+  if (evt.lcuEvent === "champ-select-update" && typeof requestMyChampSelect === "function") requestMyChampSelect();
   if (evt.lcuEvent === "champ-select-update" || evt.lcuEvent === "lobby-update" || evt.lcuEvent === "champ-select-ended") {
     scheduleLobbyRefresh(1200);
   }
