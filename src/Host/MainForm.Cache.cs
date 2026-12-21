@@ -162,7 +162,7 @@ namespace LoLRandomizer
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 using (var wc = new WebClient())
                 {
-                    wc.Headers.Add("User-Agent", "LeagueOfCustoms/0.7.1");
+                    wc.Headers.Add("User-Agent", "LeagueOfCustoms/0.8");
                     wc.Proxy = null;
                     string tempFile = localFile + ".tmp";
                     wc.DownloadFile(new Uri(uri), tempFile);

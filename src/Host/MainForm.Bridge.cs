@@ -315,7 +315,7 @@ namespace LoLRandomizer
                             // 1. Fetch latest patch version directly via .NET HttpWebRequest (no CORS)
                             HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://ddragon.leagueoflegends.com/api/versions.json");
                             req.Method = "GET";
-                            req.UserAgent = "LeagueOfCustoms/0.7";
+                            req.UserAgent = "LeagueOfCustoms/0.8";
                             req.Timeout = 7000;
                             req.Proxy = null;
                             string versionsText = "";
@@ -475,7 +475,7 @@ namespace LoLRandomizer
                         {
                             HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/Venomasa/League-of-Customs/releases/latest");
                             req.Method = "GET";
-                            req.UserAgent = "LeagueOfCustoms/0.7";
+                            req.UserAgent = "LeagueOfCustoms/0.8";
                             req.Timeout = 4000;
                             req.Proxy = null;
                             string respText = "";
@@ -570,7 +570,7 @@ namespace LoLRandomizer
                             // Begin streaming download to temp file
                             string tempSetupPath = Path.Combine(Path.GetTempPath(), "LoC_Update_" + tagName + "_" + (string.IsNullOrEmpty(assetName) ? "Setup.exe" : assetName));
                             var wc = new WebClient();
-                            wc.Headers.Add("User-Agent", "LeagueOfCustoms/0.7");
+                            wc.Headers.Add("User-Agent", "LeagueOfCustoms/0.8");
                             wc.DownloadProgressChanged += (s, ev) =>
                             {
                                 var progRes = new Dictionary<string, object>

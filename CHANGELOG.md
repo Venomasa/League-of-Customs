@@ -4,6 +4,34 @@ All notable changes to **League of Customs** are documented here.
 
 ## [Unreleased]
 
+## [v0.8.0] — 2026-12-22
+
+### Lore: Official Sources Only
+- Everything in the Lore tab now comes from Riot's League of Legends Universe site, and each page links to its source. Text that did not come from an official source has been removed: the invented timeline, sagas, rivalries, region "facts", comic chapter summaries, and the biography allies/rivals.
+- **Champions:** all 174 official biographies with their quote, region and related champions. Adds Norra, shown with Universe art until Data Dragon has her.
+- **Regions:** official overviews, plus the official art with Riot's captions.
+- **Short stories:** 244 official short stories, readable inside the app. Search by title or champion, filter by region.
+- **Comics:** official titles, descriptions, credits and every page (Darius previously had only 12 of its 23 pages).
+- **Connections:** champions Riot lists as related, each with the line from the official biography that links them.
+- **World map:**
+  - pins sit on the right regions;
+  - pins stay the same size when you zoom;
+  - the region panel no longer covers the region list;
+  - the map fits the window and shows every region.
+- The Lore menu stays in view while you scroll. Champion titles keep Riot's casing ("the Might of Demacia", "Matriarch of War").
+- Removed the tactical advisor from Current Lobby.
+
+### Security & Reliability
+- **Proxy tokens:** each install now gets its own proxy token, so a leaked token can be revoked without breaking every user. The Worker still accepts the old shared token until `LEGACY_TOKEN_DISABLED` is set.
+- **App window:** it only shows its own page, and bridge messages from any other page are ignored. DevTools only opens when explicitly enabled.
+- **Patch notes:** article HTML is sanitized before it is shown.
+- **Image cache:** paths are kept inside the cache folder, and the cache is capped at 300 MB.
+- **Searched profiles:** limited to the 25 newest, so settings and favorites keep saving.
+- **App log:** errors are now written to `%LOCALAPPDATA%\LeagueOfCustoms\logs\app.log`, including page script errors. There is a LOGS button in cache settings.
+- **Native host:** split into smaller files. Every silently ignored error is now logged.
+- **Signing:** optional code signing for the exe and installer (`LOC_SIGN_PFX`).
+- More tests: randomizer, profile, wiki, Worker auth and lore data.
+
 ### Polish: League Assets, Accuracy and Cleanup
 - **Scouting compares like with like.** In a ranked game the champion and recent win rates come from ranked games only. ARAM uses ARAM, and normals use Summoner's Rift. It falls back to all queues when there are fewer than 6 comparable games. The card label shows the queue (e.g. "Ranked: 56%").
 - Scouting now reads the last 50 games instead of 20, so OTP / MAIN / FIRST TIME? tags are more reliable.
@@ -90,6 +118,9 @@ All notable changes to **League of Customs** are documented here.
 - Custom randomizer team tables no longer clip the Summoner column; they stack on narrow windows and empty slots are readable.
 - Solo randomizer item names wrap to two lines with full-name tooltips; items and spell buttons wrap instead of being cut off.
 - Lore sidebar labels and header no longer truncate or overlap.
+- Each top tab keeps its own scroll position.
+- Settings help tooltips are no longer clipped.
+- Team headers show "0 Players" before the first roll.
 
 ## [v0.7.1] — 2026-10-18
 

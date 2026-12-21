@@ -44,7 +44,7 @@ namespace LoLRandomizer
             HttpWebRequest request = (HttpWebRequest)WebRequest.Create("https://mcp-api.op.gg/mcp");
             request.Method = "POST";
             request.ContentType = "application/json";
-            request.UserAgent = "LeagueOfCustoms/0.7";
+            request.UserAgent = "LeagueOfCustoms/0.8";
             request.Timeout = timeoutMs;
             request.Proxy = null;
             request.ServicePoint.Expect100Continue = false;

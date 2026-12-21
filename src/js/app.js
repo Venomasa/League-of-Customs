@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.7.1";
+const APP_VERSION = "v0.8.0";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
