@@ -696,7 +696,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
 
         <div class="player-rank-row">
           <span class="player-rank-pill ${rank.tierClass}" style="border-color:${rank.color};color:${rank.color};">
-            <span class="rank-gem" style="background:${rank.color};box-shadow:0 0 6px ${rank.color};"></span>
+            <img class="rank-crest" src="${lolRankCrestUrl(p.soloTier)}" alt="" onerror="this.outerHTML='<span class=&quot;rank-gem&quot; style=&quot;background:${rank.color};&quot;></span>'">
             <span>${escapeHtml(rank.label)}</span>
           </span>
           ${wrHtml}

@@ -12420,6 +12420,19 @@ button.lore-saga-btn:hover {
 .pg-table th:nth-child(8) { width: 21%; }
 .pg-player { min-width: 0; }
 
+/* Post-game: summoner spells + keystone + secondary tree (2x2) and role icons */
+.pg-loadout { display: grid; grid-template-columns: 14px 14px; grid-template-rows: 14px 14px; gap: 1px; grid-auto-flow: column; flex-shrink: 0; }
+.pg-loadout img, .pg-loadout span { width: 14px; height: 14px; display: block; }
+.pg-loadout .pg-ks { background: rgba(0, 0, 0, .6); border-radius: 50%; }
+.pg-loadout .pg-sub { padding: 2px; }
+.pg-role { display: inline-flex; align-items: center; gap: 3px; }
+.pg-role img { width: 11px; height: 11px; opacity: .8; }
+.pg-table th:nth-child(1) { width: 24%; }
+.pg-table th:nth-child(8) { width: 18%; }
+
+/* Ranked crest inside the lobby rank pill */
+.player-rank-pill .rank-crest { width: 16px; height: 16px; margin: -2px 0; object-fit: contain; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .6)); }
+
 </style>
 </head>
 <body>
@@ -16493,6 +16506,120 @@ function getChampionRegionCrest(champId, champName) {
 
 </script>
   <script>
+// ============================================================================
+// League of Customs - League asset helpers (one place for every icon URL)
+// Champion / item / summoner spell / rune / rank crest / position icons from
+// Riot's Data Dragon and CommunityDragon. Used by build import, scouting,
+// post-game analysis and the overlay.
+// ============================================================================
+
+const CDRAGON_PLUGINS = "https://raw.communitydragon.org/latest/plugins";
+const DDRAGON_CDN = "https://ddragon.leagueoflegends.com/cdn";
+
+// Summoner spells that are not in LOL_DATA.spells (rare modes).
+const EXTRA_SPELL_IDS = { 13: "SummonerMana", 30: "SummonerPoroRecall", 31: "SummonerPoroThrow", 39: "SummonerSnowURFSnowball_Mark" };
+
+const LOL_TIERS = ["iron", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "master", "grandmaster", "challenger"];
+
+// Lane keys used across the app -> CommunityDragon position icon names.
+const POSITION_ICON_KEYS = { top: "top", jungle: "jungle", mid: "middle", middle: "middle", adc: "bottom", bottom: "bottom", support: "utility", utility: "utility" };
+
+function lolDdragonVersion() {
+  // Prefer the live patch the Profile page resolved, then the bundled data.
+  try {
+    if (typeof getProfileDDragonVersion === "function") {
+      const v = getProfileDDragonVersion();
+      if (v) return v;
+    }
+  } catch (e) {}
+  return typeof LOL_DATA !== "undefined" && LOL_DATA.version ? LOL_DATA.version : "16.20.1";
+}
+
+function lolChampionById(id) {
+  if (typeof LOL_DATA === "undefined" || !LOL_DATA.champions) return null;
+  return LOL_DATA.champions.find((c) => Number(c.key) === Number(id)) || null;
+}
+
+function lolChampionName(id) {
+  const c = lolChampionById(id);
+  return c ? c.name : "Champion";
+}
+
+function lolChampionIconUrl(id) {
+  return `${CDRAGON_PLUGINS}/rcp-be-lol-game-data/global/default/v1/champion-icons/${Number(id) || -1}.png`;
+}
+
+function lolItemIconUrl(id) {
+  return `${DDRAGON_CDN}/${lolDdragonVersion()}/img/item/${Number(id)}.png`;
+}
+
+function lolItemName(id, fallbackNames) {
+  if (fallbackNames && fallbackNames[id]) return fallbackNames[id];
+  if (typeof LOL_DATA !== "undefined") {
+    for (const pool of [LOL_DATA.items, LOL_DATA.boots, LOL_DATA.starters]) {
+      const it = (pool || []).find((i) => Number(i.id) === Number(id));
+      if (it) return it.name;
+    }
+  }
+  return `Item ${id}`;
+}
+
+function lolSpellById(id) {
+  if (typeof LOL_DATA !== "undefined" && LOL_DATA.spells) {
+    const sp = LOL_DATA.spells.find((s) => Number(s.key) === Number(id));
+    if (sp) return sp;
+  }
+  return EXTRA_SPELL_IDS[id] ? { id: EXTRA_SPELL_IDS[id], key: String(id), name: EXTRA_SPELL_IDS[id].replace(/^Summoner/, "") } : null;
+}
+
+function lolSpellIconUrl(id) {
+  const sp = lolSpellById(id);
+  return sp ? `${DDRAGON_CDN}/${lolDdragonVersion()}/img/spell/${sp.id}.png` : "";
+}
+
+function lolRuneById(id) {
+  if (typeof LOL_DATA === "undefined") return null;
+  for (const tree of LOL_DATA.runes || []) {
+    if (tree.id === id) return tree;
+    for (const k of tree.keystones || []) if (k.id === id) return k;
+    for (const slot of tree.slots || []) for (const r of slot) if (r.id === id) return r;
+  }
+  const sh = LOL_DATA.shards || {};
+  for (const cat of Object.keys(sh)) for (const s of sh[cat]) if (s.id === id) return s;
+  return null;
+}
+
+function lolRuneIconUrl(info) {
+  if (!info || !info.icon) return "";
+  return info.icon.startsWith("http") ? info.icon : `${DDRAGON_CDN}/img/${info.icon}`;
+}
+
+// Small ranked crest (80x80). Emerald only exists as SVG on CommunityDragon.
+function lolRankCrestUrl(tier) {
+  const t = String(tier || "").toLowerCase();
+  const base = `${CDRAGON_PLUGINS}/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests`;
+  if (!LOL_TIERS.includes(t)) return `${base}/unranked.png`;
+  return `${base}/${t}.${t === "emerald" ? "svg" : "png"}`;
+}
+
+function lolPositionIconUrl(role) {
+  const key = POSITION_ICON_KEYS[String(role || "").toLowerCase()];
+  return key ? `${CDRAGON_PLUGINS}/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${key}.png` : "";
+}
+
+if (typeof window !== "undefined") {
+  Object.assign(window, {
+    lolDdragonVersion, lolChampionById, lolChampionName, lolChampionIconUrl, lolItemIconUrl, lolItemName,
+    lolSpellById, lolSpellIconUrl, lolRuneById, lolRuneIconUrl, lolRankCrestUrl, lolPositionIconUrl,
+  });
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { lolRankCrestUrl, lolPositionIconUrl, lolSpellById, lolChampionIconUrl };
+}
+
+</script>
+  <script>
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
 const APP_VERSION = "v0.7.1";
 window.APP_VERSION = APP_VERSION;
@@ -19628,7 +19755,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
 
         <div class="player-rank-row">
           <span class="player-rank-pill ${rank.tierClass}" style="border-color:${rank.color};color:${rank.color};">
-            <span class="rank-gem" style="background:${rank.color};box-shadow:0 0 6px ${rank.color};"></span>
+            <img class="rank-crest" src="${lolRankCrestUrl(p.soloTier)}" alt="" onerror="this.outerHTML='<span class=&quot;rank-gem&quot; style=&quot;background:${rank.color};&quot;></span>'">
             <span>${escapeHtml(rank.label)}</span>
           </span>
           ${wrHtml}
@@ -19875,10 +20002,6 @@ function parseOpggToolText(text) {
 // ---------------------------------------------------------------------------
 // Mapping helpers
 // ---------------------------------------------------------------------------
-function buildChampionById(numId) {
-  if (typeof LOL_DATA === "undefined" || !LOL_DATA.champions) return null;
-  return LOL_DATA.champions.find((c) => Number(c.key) === Number(numId)) || null;
-}
 
 // DDragon id (MonkeyKing, AurelionSol, Kaisa) -> OP.GG key (MONKEY_KING, AURELION_SOL, KAISA)
 function opggChampionKey(champ) {
@@ -19905,44 +20028,6 @@ function opggModeFromGameMode(gameMode, benchEnabled) {
 }
 
 const POSITION_LABELS = { top: "Top", jungle: "Jungle", mid: "Mid", adc: "ADC", support: "Support" };
-
-function buildDdragonVersion() {
-  return typeof LOL_DATA !== "undefined" && LOL_DATA.version ? LOL_DATA.version : "16.20.1";
-}
-
-function runeInfoById(id) {
-  if (typeof LOL_DATA === "undefined") return null;
-  for (const tree of LOL_DATA.runes || []) {
-    if (tree.id === id) return tree;
-    for (const k of tree.keystones || []) if (k.id === id) return k;
-    for (const slot of tree.slots || []) for (const r of slot) if (r.id === id) return r;
-  }
-  const sh = LOL_DATA.shards || {};
-  for (const cat of Object.keys(sh)) for (const s of sh[cat]) if (s.id === id) return s;
-  return null;
-}
-
-function runeIconUrl(info) {
-  if (!info || !info.icon) return "";
-  return info.icon.startsWith("http") ? info.icon : `https://ddragon.leagueoflegends.com/cdn/img/${info.icon}`;
-}
-
-function spellInfoByKey(key) {
-  if (typeof LOL_DATA === "undefined" || !LOL_DATA.spells) return null;
-  return LOL_DATA.spells.find((s) => Number(s.key) === Number(key)) || null;
-}
-
-function itemNameById(id, fallbackNames) {
-  if (fallbackNames && fallbackNames[id]) return fallbackNames[id];
-  if (typeof LOL_DATA !== "undefined") {
-    const pools = [LOL_DATA.items, LOL_DATA.boots, LOL_DATA.starters];
-    for (const pool of pools) {
-      const it = (pool || []).find((i) => Number(i.id) === Number(id));
-      if (it) return it.name;
-    }
-  }
-  return `Item ${id}`;
-}
 
 // Turn the parsed OP.GG tree into the build shape the UI and importer use.
 function buildFromOpgg(root) {
@@ -20049,7 +20134,7 @@ function buildStateKey() {
 
 function handleMyChampSelect(data) {
   if (!data || !data.inChampSelect) return;
-  const champ = buildChampionById(data.championId);
+  const champ = lolChampionById(data.championId);
   if (!champ) {
     if (BUILD_STATE.champId) {
       BUILD_STATE.champId = 0;
@@ -20128,7 +20213,7 @@ function maybeAutoImport() {
 
 function importCurrentBuild(isAuto) {
   const b = BUILD_STATE.build;
-  const champ = buildChampionById(BUILD_STATE.champId);
+  const champ = lolChampionById(BUILD_STATE.champId);
   if (!b || !champ) {
     if (typeof showToast === "function") showToast("No build loaded yet.");
     return;
@@ -20179,7 +20264,7 @@ function importCurrentBuild(isAuto) {
 
 function handleBuildImportResult(data) {
   BUILD_STATE.importing = false;
-  const champ = buildChampionById(BUILD_STATE.champId);
+  const champ = lolChampionById(BUILD_STATE.champId);
   const name = champ ? champ.name : "champion";
   if (data && data.success) {
     const extras = [];
@@ -20202,10 +20287,9 @@ function handleBuildImportMessage(data) {
   if (data.buildType === "my-champ-select") handleMyChampSelect(data);
   else if (data.buildType === "champion-build") handleChampionBuild(data);
 }
-window.handleBuildImportMessage = handleBuildImportMessage;
-window.handleBuildImportResult = handleBuildImportResult;
-window.onBuildImportPhase = onBuildImportPhase;
-window.requestMyChampSelect = requestMyChampSelect;
+if (typeof window !== "undefined") {
+  Object.assign(window, { handleBuildImportMessage, handleBuildImportResult, onBuildImportPhase, requestMyChampSelect });
+}
 
 // ---------------------------------------------------------------------------
 // UI: recommended build card at the top of Current Lobby
@@ -20217,15 +20301,14 @@ function pct(v) {
 function renderBuildPanel() {
   const panel = document.getElementById("buildImportPanel");
   if (!panel) return;
-  const champ = buildChampionById(BUILD_STATE.champId);
+  const champ = lolChampionById(BUILD_STATE.champId);
   if (!champ) {
     panel.style.display = "none";
     panel.innerHTML = "";
     return;
   }
   panel.style.display = "block";
-  const ver = buildDdragonVersion();
-  const icon = typeof getChampionIconUrl === "function" ? getChampionIconUrl(champ.name, champ.key) : "";
+  const icon = lolChampionIconUrl(champ.key);
   const posLabel = BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.position] || "";
   const b = BUILD_STATE.build;
 
@@ -20242,16 +20325,16 @@ function renderBuildPanel() {
       <button class="btn btn-secondary btn-sm" onclick="fetchChampionBuild()">Retry</button></div>`;
   } else if (b) {
     const runeImg = (id, cls) => {
-      const info = runeInfoById(id);
+      const info = lolRuneById(id);
       const name = info ? info.name : String(id);
-      return `<img class="bi-rune ${cls || ""}" src="${runeIconUrl(info)}" alt="${escapeHtml(name)}" title="${escapeHtml(name)}">`;
+      return `<img class="bi-rune ${cls || ""}" src="${lolRuneIconUrl(info)}" alt="${escapeHtml(name)}" title="${escapeHtml(name)}">`;
     };
     const itemImg = (id) =>
-      `<img class="bi-item" src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/item/${id}.png" alt="${escapeHtml(itemNameById(id, b.itemNames))}" title="${escapeHtml(itemNameById(id, b.itemNames))}">`;
+      `<img class="bi-item" src="${lolItemIconUrl(id)}" alt="${escapeHtml(lolItemName(id, b.itemNames))}" title="${escapeHtml(lolItemName(id, b.itemNames))}">`;
     const spellImg = (key) => {
-      const sp = spellInfoByKey(key);
+      const sp = lolSpellById(key);
       return sp
-        ? `<img class="bi-item" src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/${sp.id}.png" alt="${escapeHtml(sp.name)}" title="${escapeHtml(sp.name)}">`
+        ? `<img class="bi-item" src="${lolSpellIconUrl(key)}" alt="${escapeHtml(sp.name)}" title="${escapeHtml(sp.name)}">`
         : "";
     };
     body = `
@@ -20290,8 +20373,9 @@ function renderBuildPanel() {
     </div>
     ${body}`;
 }
-window.importCurrentBuild = importCurrentBuild;
-window.fetchChampionBuild = fetchChampionBuild;
+if (typeof window !== "undefined") {
+  Object.assign(window, { importCurrentBuild, fetchChampionBuild, resetBuildState });
+}
 
 // Node test hook (ignored in the app)
 if (typeof module !== "undefined" && module.exports) {
@@ -20314,6 +20398,7 @@ const SCOUT_STATE = {
   teamOf: {}, // puuid -> "ally" | "enemy"
   premadeOf: {}, // puuid -> group number (1, 2, ...)
   requestId: 0,
+  queueId: 0, // queue being played (420 ranked solo, 450 ARAM...)
   pending: new Set(),
   timer: null,
 };
@@ -20347,10 +20432,41 @@ function scoutCurrentRegion() {
 // ---------------------------------------------------------------------------
 // Analysis (pure functions; unit-tested with node)
 // ---------------------------------------------------------------------------
-function analyzeScout(games, championId, mastery) {
-  const valid = (games || []).filter((g) => Number(g.d) >= REMAKE_SECONDS).sort((a, b) => Number(b.t) - Number(a.t));
+// Queues that are comparable with the one being played. Ranked stats are judged on
+// ranked games, ARAM on ARAM, normals on Summoner's Rift games.
+const QUEUE_GROUPS = {
+  ranked: { label: "Ranked", ids: [420, 440] },
+  rift: { label: "SR", ids: [400, 420, 430, 440, 480, 490] },
+  aram: { label: "ARAM", ids: [450, 100] },
+};
+
+function queueGroupFor(queueId) {
+  const q = Number(queueId) || 0;
+  if (q === 420 || q === 440) return "ranked";
+  if (q === 450 || q === 100) return "aram";
+  if ([400, 430, 480, 490].includes(q)) return "rift";
+  return null;
+}
+
+// At least this many comparable games, otherwise fall back to every queue.
+const MIN_QUEUE_SAMPLE = 6;
+
+function analyzeScout(games, championId, mastery, queueId) {
+  const all = (games || []).filter((g) => Number(g.d) >= REMAKE_SECONDS).sort((a, b) => Number(b.t) - Number(a.t));
+  let valid = all;
+  let scope = "All";
+  const group = queueGroupFor(queueId);
+  if (group) {
+    const ids = QUEUE_GROUPS[group].ids;
+    const same = all.filter((g) => ids.includes(Number(g.q)));
+    if (same.length >= MIN_QUEUE_SAMPLE) {
+      valid = same;
+      scope = QUEUE_GROUPS[group].label;
+    }
+  }
   const n = valid.length;
   const out = {
+    scope,
     games: n,
     wins: 0,
     winRate: null,
@@ -20410,7 +20526,8 @@ function analyzeScout(games, championId, mastery) {
     out.firstTime = n >= 10 && out.champGames === 0 && (out.masteryPoints === null || out.masteryPoints < 10000);
   }
 
-  out.daysSinceLast = (Date.now() - Number(valid[0].t)) / 86400000;
+  // Inactivity is about the player, not the queue.
+  out.daysSinceLast = (Date.now() - Number(all[0].t)) / 86400000;
   return out;
 }
 
@@ -20514,6 +20631,7 @@ function recomputePremades() {
 
 function handleScoutMessage(data) {
   if (!data || data.scoutType !== "players") return;
+  if (data.queueId !== undefined) SCOUT_STATE.queueId = Number(data.queueId) || 0;
   const now = Date.now();
   (data.players || []).forEach((p) => {
     if (!p || !p.puuid) return;
@@ -20546,18 +20664,18 @@ function renderScoutRowHtml(puuid) {
   }
   if (d.error && !(d.games || []).length) return `<span class="scout-muted">No recent games</span>`;
   const champId = SCOUT_STATE.champOf[puuid] || 0;
-  const a = analyzeScout(d.games, champId, d.mastery);
+  const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId);
   if (!a.games) return `<span class="scout-muted">No recent games</span>`;
 
   const parts = [];
   if (champId) {
     parts.push(
       a.champGames
-        ? `<span class="scout-stat" title="Last ${a.games} games on this champion">Champ: <b class="${a.champWinRate >= 0.5 ? "good" : "bad"}">${pctScout(a.champWinRate)}</b> (${a.champGames}G${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""})</span>`
+        ? `<span class="scout-stat" title="${a.scope === "All" ? "All queues" : a.scope + " games"} in the last ${a.games} games">Champ: <b class="${a.champWinRate >= 0.5 ? "good" : "bad"}">${pctScout(a.champWinRate)}</b> (${a.champGames}G${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""})</span>`
         : `<span class="scout-stat" title="Last ${a.games} games">Champ: <b>0 games</b></span>`,
     );
   }
-  parts.push(`<span class="scout-stat" title="Last ${a.games} games, remakes excluded">Recent: <b class="${a.winRate >= 0.5 ? "good" : "bad"}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
+  parts.push(`<span class="scout-stat" title="Last ${a.games} ${a.scope === "All" ? "games (all queues)" : a.scope + " games"}, remakes excluded">${a.scope === "All" ? "Recent" : escapeHtml(a.scope)}: <b class="${a.winRate >= 0.5 ? "good" : "bad"}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
   if (a.masteryPoints) parts.push(`<span class="scout-stat" title="Champion mastery points">${(a.masteryPoints / 1000).toFixed(a.masteryPoints >= 100000 ? 0 : 1)}k pts</span>`);
 
   const group = SCOUT_STATE.premadeOf[puuid];
@@ -20594,7 +20712,7 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform };
+  module.exports = { analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform, queueGroupFor };
 }
 
 </script>
@@ -20683,6 +20801,8 @@ function normalizeMatchDetails(game) {
       objDmg: num(st.damageDealtToObjectives),
       level: num(st.champLevel),
       items: [st.item0, st.item1, st.item2, st.item3, st.item4, st.item5, st.item6].map(num),
+      keystone: num(st.perk0),
+      subStyle: num(st.perkSubStyle),
     };
   });
   return {
@@ -20726,6 +20846,8 @@ function normalizeEog(eog) {
         objDmg: num(st.TOTAL_DAMAGE_DEALT_TO_OBJECTIVES || st.TOTAL_DAMAGE_DEALT_TO_BUILDINGS),
         level: num(st.LEVEL),
         items,
+        keystone: num(st.PERK0 || p.perk0),
+        subStyle: num(st.PERK_SUB_STYLE || p.perkSubStyle),
       });
     });
   });
@@ -20751,6 +20873,8 @@ function mergeGameSources(eog, game) {
     fromGame.players.forEach((p) => {
       const e = eogByPuuid[p.puuid];
       if (e && e.role) p.role = e.role;
+      if (e && !p.keystone && e.keystone) p.keystone = e.keystone;
+      if (e && !p.subStyle && e.subStyle) p.subStyle = e.subStyle;
     });
   }
   inferRoles(base.players);
@@ -21032,19 +21156,6 @@ function closePostGamePanel() {
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
-function pgChampIcon(id) {
-  return `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${Number(id) || -1}.png`;
-}
-
-function pgChampName(id) {
-  const c = typeof LOL_DATA !== "undefined" && LOL_DATA.champions ? LOL_DATA.champions.find((x) => Number(x.key) === Number(id)) : null;
-  return c ? c.name : "Champion";
-}
-
-function pgDdragon() {
-  return typeof LOL_DATA !== "undefined" && LOL_DATA.version ? LOL_DATA.version : "16.20.1";
-}
-
 function pgDuration(sec) {
   const m = Math.floor(sec / 60);
   const s = Math.round(sec % 60);
@@ -21062,20 +21173,29 @@ function renderPgTeam(res, teamId) {
   const maxDmg = Math.max(1, ...res.players.map((p) => p.dmg));
   const kills = team.reduce((s, p) => s + p.k, 0);
   const gold = team.reduce((s, p) => s + p.gold, 0);
-  const ver = pgDdragon();
   const rows = team
     .map((p) => {
       const items = p.items
-        .map((id) => (id ? `<img src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/item/${id}.png" alt="" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
+        .map((id) => (id ? `<img src="${lolItemIconUrl(id)}" alt="" title="${escapeHtml(lolItemName(id))}" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
         .join("");
+      const ks = p.keystone ? lolRuneById(p.keystone) : null;
+      const sub = p.subStyle ? lolRuneById(p.subStyle) : null;
+      const loadout = `
+          <div class="pg-loadout">
+            ${p.spells.map((sid) => (lolSpellIconUrl(sid) ? `<img src="${lolSpellIconUrl(sid)}" alt="" title="${escapeHtml((lolSpellById(sid) || {}).name || "")}">` : `<span></span>`)).join("")}
+            ${ks ? `<img class="pg-ks" src="${lolRuneIconUrl(ks)}" alt="" title="${escapeHtml(ks.name)}">` : ""}
+            ${sub ? `<img class="pg-sub" src="${lolRuneIconUrl(sub)}" alt="" title="${escapeHtml(sub.name)}">` : ""}
+          </div>`;
+      const roleIcon = lolPositionIconUrl(p.role);
       return `
       <tr class="${p.isMe ? "pg-me" : ""}">
         <td><div class="pg-player">
-          <img class="pg-champ" src="${pgChampIcon(p.championId)}" alt="" title="${escapeHtml(pgChampName(p.championId))}">
+          <img class="pg-champ" src="${lolChampionIconUrl(p.championId)}" alt="" title="${escapeHtml(lolChampionName(p.championId))}">
           <span class="pg-lvl">${p.level || ""}</span>
+          ${loadout}
           <div class="pg-name-wrap">
             <span class="pg-name" title="${escapeHtml(p.name)}${p.tag ? "#" + escapeHtml(p.tag) : ""}">${escapeHtml(p.name)}</span>
-            <span class="pg-role">${escapeHtml(ROLE_LABEL[p.role] || "")}</span>
+            <span class="pg-role">${roleIcon ? `<img src="${roleIcon}" alt="">` : ""}${escapeHtml(ROLE_LABEL[p.role] || "")}</span>
           </div>
         </div></td>
         <td><span class="pg-score ${pgScoreClass(p.score)}">${p.score.toFixed(1)}</span>${p.badge ? `<span class="pg-badge ${p.badge.toLowerCase()}">${p.badge}</span>` : `<span class="pg-rank">#${p.rank}</span>`}</td>
@@ -21133,10 +21253,10 @@ function renderPostGamePanel() {
   const header = me
     ? `
       <div class="pg-hero ${me.win ? "win" : "loss"}">
-        <img class="pg-hero-champ" src="${pgChampIcon(me.championId)}" alt="">
+        <img class="pg-hero-champ" src="${lolChampionIconUrl(me.championId)}" alt="">
         <div class="pg-hero-text">
           <div class="pg-result">${r.remake ? "REMAKE" : me.win ? "VICTORY" : "DEFEAT"} <span>${escapeHtml(mode)} • ${pgDuration(r.duration)}</span></div>
-          <div class="pg-hero-sub">${escapeHtml(pgChampName(me.championId))}${me.role ? " • " + ROLE_LABEL[me.role] : ""} • ${me.k}/${me.d}/${me.a} • ${me.cs} CS • ${fmtK(me.dmg)} damage</div>
+          <div class="pg-hero-sub">${escapeHtml(lolChampionName(me.championId))}${me.role ? " • " + ROLE_LABEL[me.role] : ""} • ${me.k}/${me.d}/${me.a} • ${me.cs} CS • ${fmtK(me.dmg)} damage</div>
           ${renderPgTrend()}
         </div>
         <div class="pg-grade grade-${r.grade.replace("+", "plus")}" title="Performance score ${me.score.toFixed(1)}/10, rank #${me.rank} of ${r.players.length}">
@@ -21198,9 +21318,16 @@ function overlayRankShort(p) {
   return `${t} ${p.soloDivision || ""}`.trim();
 }
 
+// The overlay draws with GDI+, which cannot render SVG: use the PNG emblem for Emerald.
+function overlayCrestUrl(tier) {
+  const t = String(tier || "").toLowerCase();
+  if (t === "emerald") return "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-emerald.png";
+  return lolRankCrestUrl(t);
+}
+
 function overlayChampName(p) {
   if (p.championName && p.championName !== "None") return p.championName;
-  if (typeof pgChampName === "function" && p.championId) return pgChampName(p.championId);
+  if (p.championId) return lolChampionName(p.championId);
   return "?";
 }
 
@@ -21211,14 +21338,16 @@ function overlayRowFor(p) {
     rank: p.hiddenByGame ? "" : overlayRankShort(p),
     stat: "",
     tags: [],
+    icon: p.championId ? lolChampionIconUrl(p.championId) : "",
+    crest: p.hiddenByGame ? "" : overlayCrestUrl(p.soloTier),
   };
   if (p.isMe) row.name = "You";
   const scout = typeof SCOUT_STATE !== "undefined" && p.puuid ? SCOUT_STATE.data[p.puuid] : null;
   if (scout && typeof analyzeScout === "function") {
-    const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery);
+    const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery, SCOUT_STATE.queueId);
     if (a.games) {
       const champ = a.champGames ? `${Math.round(a.champWinRate * 100)}% in ${a.champGames}G on champ` : "0G on champ";
-      row.stat = `${champ} • ${Math.round(a.winRate * 100)}% recent`;
+      row.stat = `${champ} • ${Math.round(a.winRate * 100)}% ${a.scope === "All" ? "recent" : a.scope}`;
       const group = SCOUT_STATE.premadeOf[p.puuid];
       if (group) row.tags.push({ t: `DUO ${group}`, c: OVERLAY_TAG_COLORS.premade });
       scoutTags(a).forEach((tag) => {
@@ -21235,8 +21364,8 @@ function overlayBuildLine() {
   const b = BUILD_STATE.build;
   const parts = [];
   if (b.skillMax && b.skillMax.length) parts.push("Max " + b.skillMax.join(" > "));
-  const core = (b.core || []).map((id) => (typeof itemNameById === "function" ? itemNameById(id, b.itemNames) : String(id)));
-  const boots = (b.boots || []).map((id) => (typeof itemNameById === "function" ? itemNameById(id, b.itemNames) : String(id)));
+  const core = (b.core || []).map((id) => lolItemName(id, b.itemNames));
+  const boots = (b.boots || []).map((id) => lolItemName(id, b.itemNames));
   if (core.length) parts.push(core.join(" > "));
   if (boots.length) parts.push(boots[0]);
   return parts.join("  •  ");

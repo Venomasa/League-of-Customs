@@ -82,6 +82,8 @@ function normalizeMatchDetails(game) {
       objDmg: num(st.damageDealtToObjectives),
       level: num(st.champLevel),
       items: [st.item0, st.item1, st.item2, st.item3, st.item4, st.item5, st.item6].map(num),
+      keystone: num(st.perk0),
+      subStyle: num(st.perkSubStyle),
     };
   });
   return {
@@ -125,6 +127,8 @@ function normalizeEog(eog) {
         objDmg: num(st.TOTAL_DAMAGE_DEALT_TO_OBJECTIVES || st.TOTAL_DAMAGE_DEALT_TO_BUILDINGS),
         level: num(st.LEVEL),
         items,
+        keystone: num(st.PERK0 || p.perk0),
+        subStyle: num(st.PERK_SUB_STYLE || p.perkSubStyle),
       });
     });
   });
@@ -150,6 +154,8 @@ function mergeGameSources(eog, game) {
     fromGame.players.forEach((p) => {
       const e = eogByPuuid[p.puuid];
       if (e && e.role) p.role = e.role;
+      if (e && !p.keystone && e.keystone) p.keystone = e.keystone;
+      if (e && !p.subStyle && e.subStyle) p.subStyle = e.subStyle;
     });
   }
   inferRoles(base.players);
@@ -431,19 +437,6 @@ function closePostGamePanel() {
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
-function pgChampIcon(id) {
-  return `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${Number(id) || -1}.png`;
-}
-
-function pgChampName(id) {
-  const c = typeof LOL_DATA !== "undefined" && LOL_DATA.champions ? LOL_DATA.champions.find((x) => Number(x.key) === Number(id)) : null;
-  return c ? c.name : "Champion";
-}
-
-function pgDdragon() {
-  return typeof LOL_DATA !== "undefined" && LOL_DATA.version ? LOL_DATA.version : "16.20.1";
-}
-
 function pgDuration(sec) {
   const m = Math.floor(sec / 60);
   const s = Math.round(sec % 60);
@@ -461,20 +454,29 @@ function renderPgTeam(res, teamId) {
   const maxDmg = Math.max(1, ...res.players.map((p) => p.dmg));
   const kills = team.reduce((s, p) => s + p.k, 0);
   const gold = team.reduce((s, p) => s + p.gold, 0);
-  const ver = pgDdragon();
   const rows = team
     .map((p) => {
       const items = p.items
-        .map((id) => (id ? `<img src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/item/${id}.png" alt="" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
+        .map((id) => (id ? `<img src="${lolItemIconUrl(id)}" alt="" title="${escapeHtml(lolItemName(id))}" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
         .join("");
+      const ks = p.keystone ? lolRuneById(p.keystone) : null;
+      const sub = p.subStyle ? lolRuneById(p.subStyle) : null;
+      const loadout = `
+          <div class="pg-loadout">
+            ${p.spells.map((sid) => (lolSpellIconUrl(sid) ? `<img src="${lolSpellIconUrl(sid)}" alt="" title="${escapeHtml((lolSpellById(sid) || {}).name || "")}">` : `<span></span>`)).join("")}
+            ${ks ? `<img class="pg-ks" src="${lolRuneIconUrl(ks)}" alt="" title="${escapeHtml(ks.name)}">` : ""}
+            ${sub ? `<img class="pg-sub" src="${lolRuneIconUrl(sub)}" alt="" title="${escapeHtml(sub.name)}">` : ""}
+          </div>`;
+      const roleIcon = lolPositionIconUrl(p.role);
       return `
       <tr class="${p.isMe ? "pg-me" : ""}">
         <td><div class="pg-player">
-          <img class="pg-champ" src="${pgChampIcon(p.championId)}" alt="" title="${escapeHtml(pgChampName(p.championId))}">
+          <img class="pg-champ" src="${lolChampionIconUrl(p.championId)}" alt="" title="${escapeHtml(lolChampionName(p.championId))}">
           <span class="pg-lvl">${p.level || ""}</span>
+          ${loadout}
           <div class="pg-name-wrap">
             <span class="pg-name" title="${escapeHtml(p.name)}${p.tag ? "#" + escapeHtml(p.tag) : ""}">${escapeHtml(p.name)}</span>
-            <span class="pg-role">${escapeHtml(ROLE_LABEL[p.role] || "")}</span>
+            <span class="pg-role">${roleIcon ? `<img src="${roleIcon}" alt="">` : ""}${escapeHtml(ROLE_LABEL[p.role] || "")}</span>
           </div>
         </div></td>
         <td><span class="pg-score ${pgScoreClass(p.score)}">${p.score.toFixed(1)}</span>${p.badge ? `<span class="pg-badge ${p.badge.toLowerCase()}">${p.badge}</span>` : `<span class="pg-rank">#${p.rank}</span>`}</td>
@@ -532,10 +534,10 @@ function renderPostGamePanel() {
   const header = me
     ? `
       <div class="pg-hero ${me.win ? "win" : "loss"}">
-        <img class="pg-hero-champ" src="${pgChampIcon(me.championId)}" alt="">
+        <img class="pg-hero-champ" src="${lolChampionIconUrl(me.championId)}" alt="">
         <div class="pg-hero-text">
           <div class="pg-result">${r.remake ? "REMAKE" : me.win ? "VICTORY" : "DEFEAT"} <span>${escapeHtml(mode)} • ${pgDuration(r.duration)}</span></div>
-          <div class="pg-hero-sub">${escapeHtml(pgChampName(me.championId))}${me.role ? " • " + ROLE_LABEL[me.role] : ""} • ${me.k}/${me.d}/${me.a} • ${me.cs} CS • ${fmtK(me.dmg)} damage</div>
+          <div class="pg-hero-sub">${escapeHtml(lolChampionName(me.championId))}${me.role ? " • " + ROLE_LABEL[me.role] : ""} • ${me.k}/${me.d}/${me.a} • ${me.cs} CS • ${fmtK(me.dmg)} damage</div>
           ${renderPgTrend()}
         </div>
         <div class="pg-grade grade-${r.grade.replace("+", "plus")}" title="Performance score ${me.score.toFixed(1)}/10, rank #${me.rank} of ${r.players.length}">

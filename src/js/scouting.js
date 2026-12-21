@@ -12,6 +12,7 @@ const SCOUT_STATE = {
   teamOf: {}, // puuid -> "ally" | "enemy"
   premadeOf: {}, // puuid -> group number (1, 2, ...)
   requestId: 0,
+  queueId: 0, // queue being played (420 ranked solo, 450 ARAM...)
   pending: new Set(),
   timer: null,
 };
@@ -45,10 +46,41 @@ function scoutCurrentRegion() {
 // ---------------------------------------------------------------------------
 // Analysis (pure functions; unit-tested with node)
 // ---------------------------------------------------------------------------
-function analyzeScout(games, championId, mastery) {
-  const valid = (games || []).filter((g) => Number(g.d) >= REMAKE_SECONDS).sort((a, b) => Number(b.t) - Number(a.t));
+// Queues that are comparable with the one being played. Ranked stats are judged on
+// ranked games, ARAM on ARAM, normals on Summoner's Rift games.
+const QUEUE_GROUPS = {
+  ranked: { label: "Ranked", ids: [420, 440] },
+  rift: { label: "SR", ids: [400, 420, 430, 440, 480, 490] },
+  aram: { label: "ARAM", ids: [450, 100] },
+};
+
+function queueGroupFor(queueId) {
+  const q = Number(queueId) || 0;
+  if (q === 420 || q === 440) return "ranked";
+  if (q === 450 || q === 100) return "aram";
+  if ([400, 430, 480, 490].includes(q)) return "rift";
+  return null;
+}
+
+// At least this many comparable games, otherwise fall back to every queue.
+const MIN_QUEUE_SAMPLE = 6;
+
+function analyzeScout(games, championId, mastery, queueId) {
+  const all = (games || []).filter((g) => Number(g.d) >= REMAKE_SECONDS).sort((a, b) => Number(b.t) - Number(a.t));
+  let valid = all;
+  let scope = "All";
+  const group = queueGroupFor(queueId);
+  if (group) {
+    const ids = QUEUE_GROUPS[group].ids;
+    const same = all.filter((g) => ids.includes(Number(g.q)));
+    if (same.length >= MIN_QUEUE_SAMPLE) {
+      valid = same;
+      scope = QUEUE_GROUPS[group].label;
+    }
+  }
   const n = valid.length;
   const out = {
+    scope,
     games: n,
     wins: 0,
     winRate: null,
@@ -108,7 +140,8 @@ function analyzeScout(games, championId, mastery) {
     out.firstTime = n >= 10 && out.champGames === 0 && (out.masteryPoints === null || out.masteryPoints < 10000);
   }
 
-  out.daysSinceLast = (Date.now() - Number(valid[0].t)) / 86400000;
+  // Inactivity is about the player, not the queue.
+  out.daysSinceLast = (Date.now() - Number(all[0].t)) / 86400000;
   return out;
 }
 
@@ -212,6 +245,7 @@ function recomputePremades() {
 
 function handleScoutMessage(data) {
   if (!data || data.scoutType !== "players") return;
+  if (data.queueId !== undefined) SCOUT_STATE.queueId = Number(data.queueId) || 0;
   const now = Date.now();
   (data.players || []).forEach((p) => {
     if (!p || !p.puuid) return;
@@ -244,18 +278,18 @@ function renderScoutRowHtml(puuid) {
   }
   if (d.error && !(d.games || []).length) return `<span class="scout-muted">No recent games</span>`;
   const champId = SCOUT_STATE.champOf[puuid] || 0;
-  const a = analyzeScout(d.games, champId, d.mastery);
+  const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId);
   if (!a.games) return `<span class="scout-muted">No recent games</span>`;
 
   const parts = [];
   if (champId) {
     parts.push(
       a.champGames
-        ? `<span class="scout-stat" title="Last ${a.games} games on this champion">Champ: <b class="${a.champWinRate >= 0.5 ? "good" : "bad"}">${pctScout(a.champWinRate)}</b> (${a.champGames}G${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""})</span>`
+        ? `<span class="scout-stat" title="${a.scope === "All" ? "All queues" : a.scope + " games"} in the last ${a.games} games">Champ: <b class="${a.champWinRate >= 0.5 ? "good" : "bad"}">${pctScout(a.champWinRate)}</b> (${a.champGames}G${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""})</span>`
         : `<span class="scout-stat" title="Last ${a.games} games">Champ: <b>0 games</b></span>`,
     );
   }
-  parts.push(`<span class="scout-stat" title="Last ${a.games} games, remakes excluded">Recent: <b class="${a.winRate >= 0.5 ? "good" : "bad"}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
+  parts.push(`<span class="scout-stat" title="Last ${a.games} ${a.scope === "All" ? "games (all queues)" : a.scope + " games"}, remakes excluded">${a.scope === "All" ? "Recent" : escapeHtml(a.scope)}: <b class="${a.winRate >= 0.5 ? "good" : "bad"}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
   if (a.masteryPoints) parts.push(`<span class="scout-stat" title="Champion mastery points">${(a.masteryPoints / 1000).toFixed(a.masteryPoints >= 100000 ? 0 : 1)}k pts</span>`);
 
   const group = SCOUT_STATE.premadeOf[puuid];
@@ -292,5 +326,5 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform };
+  module.exports = { analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform, queueGroupFor };
 }

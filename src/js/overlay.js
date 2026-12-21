@@ -25,9 +25,16 @@ function overlayRankShort(p) {
   return `${t} ${p.soloDivision || ""}`.trim();
 }
 
+// The overlay draws with GDI+, which cannot render SVG: use the PNG emblem for Emerald.
+function overlayCrestUrl(tier) {
+  const t = String(tier || "").toLowerCase();
+  if (t === "emerald") return "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-emerald.png";
+  return lolRankCrestUrl(t);
+}
+
 function overlayChampName(p) {
   if (p.championName && p.championName !== "None") return p.championName;
-  if (typeof pgChampName === "function" && p.championId) return pgChampName(p.championId);
+  if (p.championId) return lolChampionName(p.championId);
   return "?";
 }
 
@@ -38,14 +45,16 @@ function overlayRowFor(p) {
     rank: p.hiddenByGame ? "" : overlayRankShort(p),
     stat: "",
     tags: [],
+    icon: p.championId ? lolChampionIconUrl(p.championId) : "",
+    crest: p.hiddenByGame ? "" : overlayCrestUrl(p.soloTier),
   };
   if (p.isMe) row.name = "You";
   const scout = typeof SCOUT_STATE !== "undefined" && p.puuid ? SCOUT_STATE.data[p.puuid] : null;
   if (scout && typeof analyzeScout === "function") {
-    const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery);
+    const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery, SCOUT_STATE.queueId);
     if (a.games) {
       const champ = a.champGames ? `${Math.round(a.champWinRate * 100)}% in ${a.champGames}G on champ` : "0G on champ";
-      row.stat = `${champ} • ${Math.round(a.winRate * 100)}% recent`;
+      row.stat = `${champ} • ${Math.round(a.winRate * 100)}% ${a.scope === "All" ? "recent" : a.scope}`;
       const group = SCOUT_STATE.premadeOf[p.puuid];
       if (group) row.tags.push({ t: `DUO ${group}`, c: OVERLAY_TAG_COLORS.premade });
       scoutTags(a).forEach((tag) => {
@@ -62,8 +71,8 @@ function overlayBuildLine() {
   const b = BUILD_STATE.build;
   const parts = [];
   if (b.skillMax && b.skillMax.length) parts.push("Max " + b.skillMax.join(" > "));
-  const core = (b.core || []).map((id) => (typeof itemNameById === "function" ? itemNameById(id, b.itemNames) : String(id)));
-  const boots = (b.boots || []).map((id) => (typeof itemNameById === "function" ? itemNameById(id, b.itemNames) : String(id)));
+  const core = (b.core || []).map((id) => lolItemName(id, b.itemNames));
+  const boots = (b.boots || []).map((id) => lolItemName(id, b.itemNames));
   if (core.length) parts.push(core.join(" > "));
   if (boots.length) parts.push(boots[0]);
   return parts.join("  •  ");

@@ -131,10 +131,6 @@ function parseOpggToolText(text) {
 // ---------------------------------------------------------------------------
 // Mapping helpers
 // ---------------------------------------------------------------------------
-function buildChampionById(numId) {
-  if (typeof LOL_DATA === "undefined" || !LOL_DATA.champions) return null;
-  return LOL_DATA.champions.find((c) => Number(c.key) === Number(numId)) || null;
-}
 
 // DDragon id (MonkeyKing, AurelionSol, Kaisa) -> OP.GG key (MONKEY_KING, AURELION_SOL, KAISA)
 function opggChampionKey(champ) {
@@ -161,44 +157,6 @@ function opggModeFromGameMode(gameMode, benchEnabled) {
 }
 
 const POSITION_LABELS = { top: "Top", jungle: "Jungle", mid: "Mid", adc: "ADC", support: "Support" };
-
-function buildDdragonVersion() {
-  return typeof LOL_DATA !== "undefined" && LOL_DATA.version ? LOL_DATA.version : "16.20.1";
-}
-
-function runeInfoById(id) {
-  if (typeof LOL_DATA === "undefined") return null;
-  for (const tree of LOL_DATA.runes || []) {
-    if (tree.id === id) return tree;
-    for (const k of tree.keystones || []) if (k.id === id) return k;
-    for (const slot of tree.slots || []) for (const r of slot) if (r.id === id) return r;
-  }
-  const sh = LOL_DATA.shards || {};
-  for (const cat of Object.keys(sh)) for (const s of sh[cat]) if (s.id === id) return s;
-  return null;
-}
-
-function runeIconUrl(info) {
-  if (!info || !info.icon) return "";
-  return info.icon.startsWith("http") ? info.icon : `https://ddragon.leagueoflegends.com/cdn/img/${info.icon}`;
-}
-
-function spellInfoByKey(key) {
-  if (typeof LOL_DATA === "undefined" || !LOL_DATA.spells) return null;
-  return LOL_DATA.spells.find((s) => Number(s.key) === Number(key)) || null;
-}
-
-function itemNameById(id, fallbackNames) {
-  if (fallbackNames && fallbackNames[id]) return fallbackNames[id];
-  if (typeof LOL_DATA !== "undefined") {
-    const pools = [LOL_DATA.items, LOL_DATA.boots, LOL_DATA.starters];
-    for (const pool of pools) {
-      const it = (pool || []).find((i) => Number(i.id) === Number(id));
-      if (it) return it.name;
-    }
-  }
-  return `Item ${id}`;
-}
 
 // Turn the parsed OP.GG tree into the build shape the UI and importer use.
 function buildFromOpgg(root) {
@@ -305,7 +263,7 @@ function buildStateKey() {
 
 function handleMyChampSelect(data) {
   if (!data || !data.inChampSelect) return;
-  const champ = buildChampionById(data.championId);
+  const champ = lolChampionById(data.championId);
   if (!champ) {
     if (BUILD_STATE.champId) {
       BUILD_STATE.champId = 0;
@@ -384,7 +342,7 @@ function maybeAutoImport() {
 
 function importCurrentBuild(isAuto) {
   const b = BUILD_STATE.build;
-  const champ = buildChampionById(BUILD_STATE.champId);
+  const champ = lolChampionById(BUILD_STATE.champId);
   if (!b || !champ) {
     if (typeof showToast === "function") showToast("No build loaded yet.");
     return;
@@ -435,7 +393,7 @@ function importCurrentBuild(isAuto) {
 
 function handleBuildImportResult(data) {
   BUILD_STATE.importing = false;
-  const champ = buildChampionById(BUILD_STATE.champId);
+  const champ = lolChampionById(BUILD_STATE.champId);
   const name = champ ? champ.name : "champion";
   if (data && data.success) {
     const extras = [];
@@ -458,10 +416,9 @@ function handleBuildImportMessage(data) {
   if (data.buildType === "my-champ-select") handleMyChampSelect(data);
   else if (data.buildType === "champion-build") handleChampionBuild(data);
 }
-window.handleBuildImportMessage = handleBuildImportMessage;
-window.handleBuildImportResult = handleBuildImportResult;
-window.onBuildImportPhase = onBuildImportPhase;
-window.requestMyChampSelect = requestMyChampSelect;
+if (typeof window !== "undefined") {
+  Object.assign(window, { handleBuildImportMessage, handleBuildImportResult, onBuildImportPhase, requestMyChampSelect });
+}
 
 // ---------------------------------------------------------------------------
 // UI: recommended build card at the top of Current Lobby
@@ -473,15 +430,14 @@ function pct(v) {
 function renderBuildPanel() {
   const panel = document.getElementById("buildImportPanel");
   if (!panel) return;
-  const champ = buildChampionById(BUILD_STATE.champId);
+  const champ = lolChampionById(BUILD_STATE.champId);
   if (!champ) {
     panel.style.display = "none";
     panel.innerHTML = "";
     return;
   }
   panel.style.display = "block";
-  const ver = buildDdragonVersion();
-  const icon = typeof getChampionIconUrl === "function" ? getChampionIconUrl(champ.name, champ.key) : "";
+  const icon = lolChampionIconUrl(champ.key);
   const posLabel = BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.position] || "";
   const b = BUILD_STATE.build;
 
@@ -498,16 +454,16 @@ function renderBuildPanel() {
       <button class="btn btn-secondary btn-sm" onclick="fetchChampionBuild()">Retry</button></div>`;
   } else if (b) {
     const runeImg = (id, cls) => {
-      const info = runeInfoById(id);
+      const info = lolRuneById(id);
       const name = info ? info.name : String(id);
-      return `<img class="bi-rune ${cls || ""}" src="${runeIconUrl(info)}" alt="${escapeHtml(name)}" title="${escapeHtml(name)}">`;
+      return `<img class="bi-rune ${cls || ""}" src="${lolRuneIconUrl(info)}" alt="${escapeHtml(name)}" title="${escapeHtml(name)}">`;
     };
     const itemImg = (id) =>
-      `<img class="bi-item" src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/item/${id}.png" alt="${escapeHtml(itemNameById(id, b.itemNames))}" title="${escapeHtml(itemNameById(id, b.itemNames))}">`;
+      `<img class="bi-item" src="${lolItemIconUrl(id)}" alt="${escapeHtml(lolItemName(id, b.itemNames))}" title="${escapeHtml(lolItemName(id, b.itemNames))}">`;
     const spellImg = (key) => {
-      const sp = spellInfoByKey(key);
+      const sp = lolSpellById(key);
       return sp
-        ? `<img class="bi-item" src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/${sp.id}.png" alt="${escapeHtml(sp.name)}" title="${escapeHtml(sp.name)}">`
+        ? `<img class="bi-item" src="${lolSpellIconUrl(key)}" alt="${escapeHtml(sp.name)}" title="${escapeHtml(sp.name)}">`
         : "";
     };
     body = `
@@ -546,8 +502,9 @@ function renderBuildPanel() {
     </div>
     ${body}`;
 }
-window.importCurrentBuild = importCurrentBuild;
-window.fetchChampionBuild = fetchChampionBuild;
+if (typeof window !== "undefined") {
+  Object.assign(window, { importCurrentBuild, fetchChampionBuild, resetBuildState });
+}
 
 // Node test hook (ignored in the app)
 if (typeof module !== "undefined" && module.exports) {

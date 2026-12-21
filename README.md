@@ -68,9 +68,11 @@ Extract anywhere and run directly from the folder:
 
 Compile in seconds using Windows' built-in .NET compiler (`csc.exe`) without any external IDE:
 
-1. Modify files in `src/`.
+1. Modify files in `src/` (frontend in `src/js` and `src/css`; native host in `src/LeagueOfCustoms.cs` and `src/Host/*.cs`).
 2. Run `build_exe.bat`.
 3. The executable `LeagueOfCustoms.exe` will be built immediately.
+
+Run the tests (Node.js, no dependencies) with `node tests/run.js`. GitHub Actions runs them and compiles the app on every push.
 
 ---
 

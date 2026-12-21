@@ -12403,3 +12403,16 @@ button.lore-saga-btn:hover {
 .pg-table th:nth-child(7) { width: 8%; }
 .pg-table th:nth-child(8) { width: 21%; }
 .pg-player { min-width: 0; }
+
+/* Post-game: summoner spells + keystone + secondary tree (2x2) and role icons */
+.pg-loadout { display: grid; grid-template-columns: 14px 14px; grid-template-rows: 14px 14px; gap: 1px; grid-auto-flow: column; flex-shrink: 0; }
+.pg-loadout img, .pg-loadout span { width: 14px; height: 14px; display: block; }
+.pg-loadout .pg-ks { background: rgba(0, 0, 0, .6); border-radius: 50%; }
+.pg-loadout .pg-sub { padding: 2px; }
+.pg-role { display: inline-flex; align-items: center; gap: 3px; }
+.pg-role img { width: 11px; height: 11px; opacity: .8; }
+.pg-table th:nth-child(1) { width: 24%; }
+.pg-table th:nth-child(8) { width: 18%; }
+
+/* Ranked crest inside the lobby rank pill */
+.player-rank-pill .rank-crest { width: 16px; height: 16px; margin: -2px 0; object-fit: contain; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .6)); }

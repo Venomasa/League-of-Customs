@@ -27,7 +27,8 @@ res = subprocess.run([
     r'/res:src\index.bundle.html,index.html',
     r'/r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.Management.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll',
     '/out:LeagueOfCustoms.exe',
-    r'src\LeagueOfCustoms.cs'
+    r'src\LeagueOfCustoms.cs',
+    r'src\Host\*.cs'
 ])
 if res.returncode != 0:
     raise RuntimeError("Failed to compile LeagueOfCustoms.exe")
@@ -123,7 +124,7 @@ portable_files = [
     (r'src\index.bundle.html', r'LeagueOfCustoms/src/index.bundle.html'),
     (r'src\css\style.css', r'LeagueOfCustoms/src/css/style.css'),
     (r'src\LeagueOfCustoms.cs', r'LeagueOfCustoms/src/LeagueOfCustoms.cs')
-]
+] + [(os.path.join('src', 'Host', f), 'LeagueOfCustoms/src/Host/' + f) for f in sorted(os.listdir(os.path.join('src', 'Host'))) if f.endswith('.cs')]
 for js_file in os.listdir(r'src\js'):
     if js_file.endswith('.js'):
         portable_files.append((os.path.join(r'src\js', js_file), f'LeagueOfCustoms/src/js/{js_file}'))

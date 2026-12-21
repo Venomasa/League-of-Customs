@@ -3,6 +3,8 @@ LeagueOfCustoms_WV2/
 EBWebView/
 
 # Build artifacts & releases
+/LeagueOfCustoms.exe
+ci-build.exe
 dist/
 src/Installer/*.exe
 src/Installer/*.zip
@@ -15,7 +17,8 @@ cache/
 *.log
 scratch/
 test_*.png
-test_*.js
+/test_*.js
+!tests/test_*.js
 
 # IDE / Editor folders
 .vscode/

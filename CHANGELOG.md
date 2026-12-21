@@ -4,6 +4,22 @@ All notable changes to **League of Customs** are documented here.
 
 ## [Unreleased]
 
+### Polish: League Assets, Accuracy and Cleanup
+- **Scouting compares like with like.** In a ranked game the champion and recent win rates come from ranked games only. ARAM uses ARAM, and normals use Summoner's Rift. It falls back to all queues when there are fewer than 6 comparable games. The card label shows the queue (e.g. "Ranked: 56%").
+- Scouting now reads the last 50 games instead of 20, so OTP / MAIN / FIRST TIME? tags are more reliable.
+- **League assets where they belong:**
+  - ranked crests in the lobby rank pills and the overlay;
+  - champion portraits in the overlay;
+  - summoner spells, keystone and secondary rune tree, plus position icons, in the post-game scoreboard.
+- The overlay downloads each icon once into `%LOCALAPPDATA%\LeagueOfCustoms\overlay_icons`, trims transparent margins and keeps a 64 px copy. Only `raw.communitydragon.org` and `ddragon.leagueoflegends.com` PNGs are accepted.
+- One shared module (`lol_assets.js`) for every champion, item, spell, rune, rank crest and position icon URL, replacing duplicated helpers. It uses the live Data Dragon patch when known.
+- **Native host split:**
+  - `MainForm` is now a partial class;
+  - the WebSocket client, the overlay, and the build import / scouting / post-game bridges live in `src/Host/`;
+  - `build_exe.bat`, `build_installer.py` and the docs compile `src\LeagueOfCustoms.cs src\Host\*.cs`.
+- **Tests in the repo:** `node tests/run.js` syntax-checks every script and runs the unit tests (OP.GG parser, scouting, post-game, assets). GitHub Actions runs them and compiles the app on every push.
+- `LeagueOfCustoms.exe` is no longer tracked in git (releases are on GitHub Releases).
+
 ### In-Game Overlay
 - New overlay on top of the game with pre-game intel for all 10 players: champion, rank, win rate on that champion, recent win rate and tags (OTP, 1ST TIME, streaks, INACTIVE, DUO groups). Your OP.GG build line is included: skill max order, core items and boots.
 - Shown automatically on the loading screen and for the first 3 minutes. **Ctrl+Shift+Z** shows or hides it at any time.
