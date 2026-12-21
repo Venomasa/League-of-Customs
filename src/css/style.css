@@ -4064,7 +4064,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      text-transform: capitalize;
+      text-transform: none;
     }
 
     .wiki-champ-badges {
@@ -5736,7 +5736,7 @@
       font-size: 0.85rem;
       font-weight: 700;
       color: var(--gold-2);
-      text-transform: capitalize;
+      text-transform: none;
       letter-spacing: 1px;
     }
 
@@ -6665,9 +6665,6 @@
       gap: 4px;
     }
 
-    .dot-sep {
-      color: var(--gold-3);
-    }
 
     /* Builds Into Upgrades */
     .wiki-tree-into-section {
@@ -7622,9 +7619,6 @@
     }
 
 
-
-
-
 /* ==========================================================================
    v0.7.1: CURRENTLY LOBBY & LIVE MATCH INTEL
    ========================================================================== */
@@ -8134,71 +8128,6 @@
   box-shadow: 0 0 10px rgba(200, 155, 60, 0.4);
 }
 
-/* Tactical AI Advisor */
-.lobby-ai-card {
-  margin-bottom: 18px;
-  background: rgba(3, 20, 36, 0.85);
-  border: 1px solid var(--gold-4);
-  border-radius: 4px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5), inset 0 0 15px rgba(200, 155, 60, 0.05);
-  overflow: hidden;
-  transition: border-color 0.2s ease;
-}
-
-.lobby-ai-card:hover {
-  border-color: var(--gold-3);
-}
-
-.lobby-ai-hdr {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 16px;
-  background: linear-gradient(90deg, rgba(200, 155, 60, 0.12) 0%, rgba(3, 20, 36, 0.6) 100%);
-  border-bottom: 1px solid rgba(200, 155, 60, 0.2);
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.lobby-ai-hdr-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ai-spark-ico {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ai-title {
-  font-family: 'Cinzel', serif;
-  font-size: 0.84rem;
-  font-weight: 800;
-  letter-spacing: 1.2px;
-  color: var(--gold-2);
-}
-
-.ai-badge-intel {
-  font-family: 'Nunito Sans', sans-serif;
-  font-size: 0.62rem;
-  font-weight: 800;
-  padding: 1px 6px;
-  background: rgba(10, 200, 185, 0.15);
-  border: 1px solid rgba(10, 200, 185, 0.4);
-  color: #0ac8b9;
-  border-radius: 10px;
-  letter-spacing: 0.5px;
-}
-
-.lobby-ai-damage-ratio {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
 
 .dmg-lbl {
   color: #8b949e;
@@ -8237,44 +8166,6 @@
   transition: width 0.3s ease;
 }
 
-.lobby-ai-body {
-  padding: 12px 16px;
-}
-
-.lobby-ai-tips-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lobby-ai-tips-list li {
-  font-size: 0.78rem;
-  color: #c8aa6e;
-  line-height: 1.4;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.lobby-ai-tips-list li b {
-  color: #f0e6d2;
-}
-
-.tip-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.dot-magic { background: #60a5fa; box-shadow: 0 0 6px #60a5fa; }
-.dot-phys { background: #f87171; box-shadow: 0 0 6px #f87171; }
-.dot-hybrid { background: #c084fc; box-shadow: 0 0 6px #c084fc; }
-.dot-threat { background: #fbbf24; box-shadow: 0 0 6px #fbbf24; }
-.dot-objective { background: #0ac8b9; box-shadow: 0 0 6px #0ac8b9; }
 
 /* Player Card Details & Badges */
 .player-role-badge-icon {
@@ -8746,64 +8637,7 @@
 }
 
 /* ============================================================================
-   v0.7.1 TACTICAL AI ADVISOR (CURRENT LOBBY)
-   ============================================================================ */
 
-.lobby-ai-advisor-container {
-  margin-bottom: 20px;
-}
-
-.lobby-ai-card {
-  background: linear-gradient(135deg, rgba(2, 14, 26, 0.95) 0%, rgba(10, 25, 45, 0.9) 100%);
-  border: 1px solid rgba(0, 180, 216, 0.35);
-  border-left: 4px solid var(--blue);
-  border-radius: 6px;
-  padding: 14px 18px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
-}
-
-.lobby-ai-hdr {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-  border-bottom: 1px solid rgba(0, 180, 216, 0.15);
-  padding-bottom: 8px;
-}
-
-.lobby-ai-hdr-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ai-spark-ico {
-  font-size: 1.1rem;
-  animation: hexPulse 2s infinite ease-in-out;
-}
-
-.ai-title {
-  font-family: 'Cinzel', serif;
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: var(--blue);
-  letter-spacing: 0.8px;
-}
-
-.ai-badge-intel {
-  background: rgba(0, 180, 216, 0.2);
-  color: var(--blue);
-  border: 1px solid rgba(0, 180, 216, 0.4);
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 10px;
-}
-
-.lobby-ai-damage-ratio {
-  font-size: 0.78rem;
-  color: var(--grey-1);
-}
 
 .dmg-ad {
   color: #ff7b72;
@@ -8815,19 +8649,6 @@
   font-weight: 700;
 }
 
-.lobby-ai-tips-list {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.82rem;
-  color: #c9d1d9;
-}
-
-.lobby-ai-tips-list li b {
-  color: var(--gold-1);
-}
 
 /* ============================================================================
    v0.7.1 DISCREET CORNER UPDATE WIDGET
@@ -10245,7 +10066,6 @@ button.lore-saga-btn:hover {
   display: block;
   font-size: 0.76rem;
   color: #c9d1d9;
-  text-transform: capitalize;
   margin-bottom: 6px;
   white-space: nowrap;
   overflow: hidden;
@@ -10372,7 +10192,6 @@ button.lore-saga-btn:hover {
 .lore-bio-title {
   font-size: 0.95rem;
   color: #f0e6d2;
-  text-transform: capitalize;
   margin-bottom: 8px;
 }
 
@@ -10676,7 +10495,7 @@ button.lore-saga-btn:hover {
 .lore-map-viewport {
   position: relative;
   width: 100%;
-  height: 640px;
+  height: clamp(420px, calc(100vh - 330px), 760px);
   overflow: hidden;
   cursor: grab;
   user-select: none;
@@ -10708,7 +10527,9 @@ button.lore-saga-btn:hover {
 /* INTERACTIVE MAP PINS */
 .lore-map-pin {
   position: absolute;
-  transform: translate(-50%, -50%);
+  /* --map-inv = 1 / zoom, so pins and labels keep the same size on screen at every zoom level */
+  transform: translate(-50%, -50%) scale(var(--map-inv, 1));
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
   cursor: pointer;
   z-index: 10;
   display: flex;
@@ -12265,8 +12086,6 @@ button.lore-saga-btn:hover {
 }
 
 
-
-
 /* ==========================================================================
    v0.7.2 UI FIXES: team tables stack instead of clipping when the window is narrow
    ========================================================================== */
@@ -12440,3 +12259,85 @@ button.lore-saga-btn:hover {
 
 /* Ranked crest inside the lobby rank pill */
 .player-rank-pill .rank-crest { width: 16px; height: 16px; margin: -2px 0; object-fit: contain; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .6)); }
+
+/* ============================================================================
+   LORE: official sources, region art, stories, connections
+   ============================================================================ */
+.lore-source-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.lore-source-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 4px; cursor: pointer;
+  background: rgba(200, 170, 110, 0.08); border: 1px solid rgba(200, 170, 110, 0.45);
+  color: var(--gold-2); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.lore-source-btn:hover { background: rgba(200, 170, 110, 0.18); border-color: var(--gold-2); }
+.lore-source-note { margin: 22px 0 4px; font-size: 0.72rem; color: var(--grey-1); opacity: 0.75; text-align: center; }
+.lore-source-note-inline { font-size: 0.7rem; color: var(--grey-1); opacity: 0.75; }
+.lore-empty-note { grid-column: 1 / -1; padding: 40px 0; text-align: center; color: var(--grey-1); }
+
+.lore-gallery-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin: 10px 0 6px;
+}
+.lore-gallery-item {
+  margin: 0; background: rgba(1, 10, 19, 0.6); border: 1px solid rgba(200, 170, 110, 0.2);
+  border-radius: 4px; overflow: hidden; display: flex; flex-direction: column;
+}
+.lore-gallery-item img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #010a13; }
+.lore-gallery-item figcaption { padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; line-height: 1.45; color: var(--grey-1); }
+.lore-gallery-item figcaption b { color: var(--gold-1, #f0e6d2); font-weight: 600; }
+
+.lore-bio-quote {
+  margin: 0 0 18px; padding: 12px 16px; border-left: 3px solid var(--gold-2);
+  background: rgba(200, 170, 110, 0.06); font-style: italic; font-size: 1rem; color: var(--gold-1, #f0e6d2);
+}
+.lore-bio-quote span { display: block; margin-top: 6px; font-style: normal; font-size: 0.75rem; color: var(--grey-1); }
+.lore-side-quote { margin: 0 0 10px; font-size: 0.78rem; line-height: 1.45; font-style: italic; color: var(--grey-1); }
+.lore-side-quote span { display: block; font-style: normal; font-size: 0.7rem; opacity: 0.75; margin-top: 3px; }
+.lore-side-story {
+  display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left;
+  padding: 7px 9px; margin-bottom: 6px; border-radius: 3px; cursor: pointer;
+  background: rgba(1, 10, 19, 0.5); border: 1px solid rgba(200, 170, 110, 0.2); color: var(--gold-1, #f0e6d2); font-size: 0.8rem;
+}
+.lore-side-story:hover { border-color: var(--gold-2); }
+.lore-side-story span { color: var(--grey-1); font-size: 0.72rem; flex-shrink: 0; }
+
+.lore-story-champs { display: flex; gap: 4px; margin-top: 10px; }
+.lore-story-champs img { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(200, 170, 110, 0.4); }
+.lore-story-loading { color: var(--grey-1); font-style: italic; }
+.lore-story-break { border: 0; border-top: 1px solid rgba(200, 170, 110, 0.25); margin: 26px auto; width: 40%; }
+#loreStoryText img { max-width: 100%; height: auto; }
+
+.lore-conn-quote { margin: 12px 0 8px; font-style: italic; line-height: 1.5; }
+.lore-conn-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.72rem; color: var(--grey-1); }
+.lore-conn-source .lore-source-btn { padding: 3px 8px; font-size: 0.65rem; }
+
+.lore-comic-credits { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 0.78rem; color: var(--grey-1); }
+.lore-comic-credits b { color: var(--gold-2); font-weight: 600; }
+.lore-article-body p { margin: 0 0 12px; }
+.lore-article-body p:last-of-type { margin-bottom: 0; }
+#loreStoriesGrid, #loreConnGrid { margin-top: 16px; }
+#loreStoryText hr { border: 0; border-top: 1px solid rgba(200, 170, 110, 0.25); margin: 26px auto; width: 40%; }
+.lore-comic-cover { background-position: center top; }
+.lore-comic-reader-hero { background-position: center top !important; background-size: cover !important; }
+.lore-comic-reader-hero .lore-comic-tag { position: static; align-self: flex-start; width: fit-content; }
+
+/* Connections: two columns, each pair on one line */
+#loreConnGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+.lore-conn-card { display: flex; flex-direction: column; padding: 16px 18px; }
+.lore-conn-card .lore-rivalry-pair { display: flex; align-items: center; justify-content: flex-start; gap: 12px; }
+.lore-conn-card .lore-rival-champ { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
+.lore-conn-card .lore-rival-champ img { width: 40px; height: 40px; flex-shrink: 0; }
+.lore-conn-card .lore-rival-name { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lore-conn-card .lore-rival-vs { flex-shrink: 0; }
+.lore-conn-card .lore-conn-quote { flex: 1; }
+/* Keep the lore menu in view while the content scrolls */
+.lore-sidebar { position: sticky; top: 0; align-self: flex-start; height: calc(100vh - 82px); overflow-y: auto; }
+
+/* Riot titles are lower case ("the Darkin Blade"): raise only the first letter, never "Of" or "The" mid-title */
+.wiki-champ-title::first-letter { text-transform: uppercase; }
+.wiki-hero-title { display: inline-block; }
+.wiki-hero-title::first-letter { text-transform: uppercase; }
+/* Universe splash used as an icon for a champion Data Dragon does not have yet */
+.lore-page-layout img[src*="cmsassets.rgpub.io"], .lore-modal-card img[src*="cmsassets.rgpub.io"] { object-fit: cover; object-position: 60% 35%; }
+.lore-gallery-item img[src*="cmsassets.rgpub.io"] { object-position: center; }

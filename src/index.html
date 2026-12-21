@@ -2256,11 +2256,11 @@
                   </svg>
                 </div>
                 <div class="lore-sidebar-brand-text">
-                  <span class="lore-sidebar-title">RUNETERRA</span>
-                  <span class="lore-sidebar-sub">Universe Archive</span>
+                  <span class="lore-sidebar-title">LORE</span>
+                  <span class="lore-sidebar-sub">Runeterra</span>
                 </div>
               </div>
-              <span class="lore-sidebar-badge">CANON</span>
+              <span class="lore-sidebar-badge">OFFICIAL</span>
             </div>
 
             <!-- Vertical Navigation List -->
@@ -2270,9 +2270,9 @@
             <div class="lore-sidebar-footer">
               <div class="lore-status-pill">
                 <span class="lore-status-dot"></span>
-                <span>173 Biographies Offline</span>
+                <span>Source: Riot Games</span>
               </div>
-              <div class="lore-status-meta">14 Regions &bull; 14 Comics &bull; 15 Sagas</div>
+              <div class="lore-status-meta">universe.leagueoflegends.com</div>
             </div>
           </aside>
 
@@ -2281,46 +2281,30 @@
             <header class="lore-content-topbar">
               <div class="lore-topbar-header-row">
                 <div class="lore-topbar-breadcrumb">
-                  <span class="lore-breadcrumb-root">ARCHIVE</span>
+                  <span class="lore-breadcrumb-root">LORE</span>
                   <span class="lore-breadcrumb-sep">/</span>
-                  <span class="lore-breadcrumb-active" id="loreActiveBreadcrumb">Overview Hub</span>
+                  <span class="lore-breadcrumb-active" id="loreActiveBreadcrumb">Overview</span>
                 </div>
-                <span class="lore-topbar-badge" id="loreHeaderBadge">OVERVIEW HUB</span>
+                <span class="lore-topbar-badge" id="loreHeaderBadge">OFFICIAL LORE</span>
               </div>
-              <div class="lore-topbar-sub" id="loreHeaderSub">The Grand Canonical Archive of Runeterra: Overview Hub, Regions, 173 Full Champion Biographies, Sagas, Graphic Novels &amp; Map.</div>
+              <div class="lore-topbar-sub" id="loreHeaderSub">Official lore from the League of Legends Universe.</div>
             </header>
 
-            <!-- View 0: Runeterra Universe Overview Hub (Main Page) -->
             <div id="loreViewHub" class="lore-view-pane active"></div>
 
-            <!-- View 1: 14 Regions Grid -->
             <div id="loreViewRegions" class="lore-view-pane" style="display:none;">
               <div id="loreRegionsGrid" class="lore-regions-grid"></div>
             </div>
 
-            <!-- View 2: Interactive World Map (2048x2048 Cartography) -->
             <div id="loreViewMap" class="lore-view-pane" style="display:none;"></div>
 
-            <!-- View 3: Champion Biographies Archive (All 173 Champions) -->
             <div id="loreViewChampions" class="lore-view-pane" style="display:none;"></div>
 
-            <!-- View 4: Epic Lore Sagas -->
-            <div id="loreViewSagas" class="lore-view-pane" style="display:none;">
-              <div id="loreSagasList" class="lore-sagas-grid"></div>
-            </div>
+            <div id="loreViewStories" class="lore-view-pane" style="display:none;"></div>
 
-            <!-- View 5: Official Comics & Graphic Novels -->
             <div id="loreViewComics" class="lore-view-pane" style="display:none;"></div>
 
-            <!-- View 6: Timeline of the Ages -->
-            <div id="loreViewTimeline" class="lore-view-pane" style="display:none;">
-              <div id="loreTimelineContainer" class="lore-timeline-wrap"></div>
-            </div>
-
-            <!-- View 7: AI Lore Oracle & Rivalries -->
-            <div id="loreViewOracle" class="lore-view-pane" style="display:none;">
-              <div id="loreOracleContainer" class="lore-oracle-wrap"></div>
-            </div>
+            <div id="loreViewConnections" class="lore-view-pane" style="display:none;"></div>
           </main>
         </div>
       </div>
@@ -2482,8 +2466,6 @@
 
       <!-- Active Match Content Area -->
       <div id="lobbyContentArea" class="lobby-content-area" style="display:none;">
-        <!-- Tactical AI Match Advisor -->
-        <div id="lobbyAiAdvisorContainer" class="lobby-ai-advisor-wrap" style="display:none;"></div>
 
         <!-- Two-Column Arena Grid: Blue Team (Allies) vs Red Team (Enemies) -->
         <div class="lobby-arena-grid">
@@ -3150,6 +3132,7 @@
   <script src="js/post_game.js"></script>
   <script src="js/overlay.js"></script>
   <script src="js/champion_lore_data.js"></script>
+  <script src="js/lore_official_data.js"></script>
   <script src="js/comic_data.js"></script>
   <script src="js/lore.js"></script>
   <script src="js/cache_manager.js"></script>

@@ -1060,6 +1060,10 @@ namespace LoLRandomizer
                         PostToWeb(json);
                     });
                 }
+                else if (msg.StartsWith("get-universe-story:"))
+                {
+                    HandleUniverseStoryRequest(msg.Substring("get-universe-story:".Length));
+                }
                 else if (msg.StartsWith("get-patch-detail:"))
                 {
                     string articleUrl = msg.Substring("get-patch-detail:".Length);

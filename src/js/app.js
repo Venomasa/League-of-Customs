@@ -130,6 +130,8 @@ if (window.chrome && window.chrome.webview) {
       const data = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (data && data.lcuEvent) {
         if (typeof handleLcuEvent === "function") handleLcuEvent(data);
+      } else if (data && data.universeStoryType) {
+        if (typeof handleUniverseStory === "function") handleUniverseStory(data);
       } else if (data && data.postGameType) {
         if (typeof handlePostGameMessage === "function") handlePostGameMessage(data);
       } else if (data && data.scoutType) {

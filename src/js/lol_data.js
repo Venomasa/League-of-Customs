@@ -961,6 +961,11 @@ const CHAMPION_FACTIONS = {
 };
 
 function getChampionFaction(champId, champName) {
+  // Official region from the Universe data (lore tab) wins over the built-in table.
+  if (typeof CHAMPION_LORE_DATABASE !== 'undefined' && champId && CHAMPION_LORE_DATABASE[champId]) {
+    const f = CHAMPION_LORE_DATABASE[champId].faction;
+    if (f) return f === 'unaffiliated' ? 'runeterra' : f;
+  }
   if (typeof CHAMPION_FACTIONS !== 'undefined') {
     if (champId && CHAMPION_FACTIONS[champId]) return CHAMPION_FACTIONS[champId];
     if (champName && CHAMPION_FACTIONS[champName]) return CHAMPION_FACTIONS[champName];
