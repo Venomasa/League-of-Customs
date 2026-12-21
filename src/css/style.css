@@ -12298,3 +12298,33 @@ button.lore-saga-btn:hover {
 .bi-skill b { color: var(--gold-1); }
 .bi-empty { margin-top: 10px; font-size: .82rem; color: var(--grey-1); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bi-error { color: #e06c75; }
+
+/* ==========================================================================
+   Player scouting row (Current Lobby cards)
+   ========================================================================== */
+.player-scout-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font-size: .72rem; color: var(--grey-1); min-height: 18px; }
+.scout-stat b { color: var(--gold-1); font-weight: 800; }
+.scout-stat b.good { color: #3ddc97; }
+.scout-stat b.bad { color: #e06c75; }
+.scout-loading, .scout-muted { font-style: italic; color: var(--grey-2); }
+.scout-loading::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--gold-2); animation: scoutPulse 1s ease-in-out infinite; vertical-align: middle; }
+@keyframes scoutPulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.scout-tag { font-size: .62rem; font-weight: 900; letter-spacing: .8px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 2px; white-space: nowrap; }
+.scout-tag.otp { color: #c792ea; }
+.scout-tag.main { color: var(--gold-1); }
+.scout-tag.first { color: #f2a65a; }
+.scout-tag.hot { color: #3ddc97; }
+.scout-tag.cold { color: #e06c75; }
+.scout-tag.inactive { color: var(--grey-1); }
+.scout-tag.premade { color: #01090f; border-color: transparent; }
+.scout-tag.premade-1 { background: #4fc3f7; }
+.scout-tag.premade-2 { background: #ffb74d; }
+.scout-tag.premade-3 { background: #ba68c8; }
+.scout-tag.premade-4 { background: #81c784; }
+.scout-form { display: inline-flex; gap: 2px; }
+.scout-form i { width: 6px; height: 12px; border-radius: 1px; display: inline-block; }
+.scout-form i.w { background: #3ddc97; }
+.scout-form i.l { background: #e06c75; }
+
+/* Lobby header buttons never wrap their labels */
+.auto-refresh-label, .lobby-intel-header button span { white-space: nowrap; }

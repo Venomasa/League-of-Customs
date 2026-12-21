@@ -433,6 +433,12 @@ function renderCurrentLobbyView(data) {
       ? enemies.map(p => renderPlayerCard(p, "enemy", isLiveMatch)).join("")
       : `<div class="lobby-player-empty">No opponents detected (Solo party or lobby searching...)</div>`;
   }
+
+  // Scout every player's recent games in the background; cards fill in as results arrive.
+  if (typeof requestScouting === "function") {
+    requestScouting(data);
+    if (typeof applyScoutingToCards === "function") applyScoutingToCards();
+  }
 }
 
 // ============================================================================
@@ -661,7 +667,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
   const safeTag = escapeHtml(tagLine);
 
   return `
-    <div class="${cardClass}">
+    <div class="${cardClass}" data-puuid="${escapeHtml(p.puuid || "")}">
       <div class="player-avatar-frame" title="${escapeHtml(championName)}">
         <img class="player-champ-icon" src="${champIcon}" alt="${escapeHtml(championName)}" onerror="this.src='assets/app.png'">
         ${roleIconSrc ? `<img class="player-role-badge-icon" src="${roleIconSrc}" alt="${escapeHtml(roleName)}" title="Role: ${escapeHtml(roleName)}">` : ''}
@@ -690,13 +696,15 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
           ${wrHtml}
           ${flexRank ? `<span class="player-flex-badge" title="Ranked Flex">Flex: ${escapeHtml(flexRank)}</span>` : ''}
         </div>
+        ${(!p.isBot && p.puuid && typeof renderScoutRowHtml === "function") ? `<div class="player-scout-row" data-puuid="${escapeHtml(p.puuid)}">${renderScoutRowHtml(p.puuid)}</div>` : ''}
       </div>
 
       <div class="player-card-actions">
         ${liveStatsHtml}
         ${!p.isBot ? `
-          <button type="button" class="btn-inspect-profile" 
-            onclick="inspectPlayerProfile('${safeSummoner}', '${safeTag}', 'eune')"
+          <button type="button" class="btn-inspect-profile" data-region-auto
+            data-name="${safeSummoner}" data-tag="${safeTag}" data-region="${typeof scoutCurrentRegion === "function" ? scoutCurrentRegion() : "eune"}"
+            onclick="inspectPlayerProfile(this.dataset.name, this.dataset.tag, this.dataset.region)"
             title="Inspect full match history and stats for ${safeSummoner}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
             <span>PROFILE</span>

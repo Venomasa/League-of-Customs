@@ -4,6 +4,16 @@ All notable changes to **League of Customs** are documented here.
 
 ## [Unreleased]
 
+### Player Scouting (champ select, loading screen and live game)
+- Every player card in Current Lobby now shows a scouting row built from that player's last 20 games, read from the League client's own match history. No external API is used and there is no rate limit.
+- **Champion stats:** win rate, games and KDA on the champion they picked.
+- **Recent form:** overall recent win rate plus a 10-game W/L strip (remakes excluded). Mastery points are shown when the client exposes them.
+- **Tags:** `OTP`, `MAIN`, `FIRST TIME?`, `3W+ STREAK` / `3L+ STREAK` and `INACTIVE` (no game in 3+ weeks).
+- **Premade detection:** players on the same side who shared a team in 2+ recent games get a colored `PREMADE n` tag.
+- All 10 players are scouted in parallel and cached for 3 minutes. Cards fill in without blocking the lobby view.
+- PROFILE buttons now open the player's real server (detected from the client) instead of always EUNE. Names are passed through data attributes instead of inline JS.
+- Lobby header labels no longer wrap.
+
 ### Champion Select Build Import (OP.GG)
 - New **Recommended Build** card in Current Lobby during champion select: win/pick rate, games played, full rune page, summoner spells, starting items, skill max order, core build and situational items for your champion and assigned lane (ARAM and URF supported).
 - **Auto-import on lock-in**: runes (dedicated "LoC" page), summoner spells and an item set titled "LoC: <Champion> <Lane> (OP.GG)" are pushed to the client as soon as you lock in. Hovering only previews.

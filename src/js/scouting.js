@@ -1,0 +1,295 @@
+// ============================================================================
+// League of Customs - Player Scouting (Porofessor-style)
+// For every player in champ select / loading screen / live game:
+// win rate on the champion they picked, main / OTP / first-time tags,
+// win or loss streak, recent form, mastery and premade (duo) detection.
+// Data: each player's last 20 games from the League client's own match history.
+// ============================================================================
+
+const SCOUT_STATE = {
+  data: {}, // puuid -> { games: [...], platformId, mastery, fetchedAt, error }
+  champOf: {}, // puuid -> championId currently picked
+  teamOf: {}, // puuid -> "ally" | "enemy"
+  premadeOf: {}, // puuid -> group number (1, 2, ...)
+  requestId: 0,
+  pending: new Set(),
+  timer: null,
+};
+
+const SCOUT_TTL_MS = 3 * 60 * 1000;
+const REMAKE_SECONDS = 300;
+
+// Platform (EUW1, NA1...) -> region code used by the Profile page selector.
+const PLATFORM_TO_REGION = {
+  EUN1: "eune", EUW1: "euw", NA1: "na", KR: "kr", LA1: "lan", LA2: "las",
+  OC1: "oce", TR1: "tr", RU: "ru", BR1: "br", JP1: "jp",
+};
+
+function scoutRegionFromPlatform(platformId) {
+  return PLATFORM_TO_REGION[(platformId || "").toUpperCase()] || null;
+}
+
+// Best known region for this user: any scouted player's platform, else the Profile page selection.
+function scoutCurrentRegion() {
+  for (const k of Object.keys(SCOUT_STATE.data)) {
+    const r = scoutRegionFromPlatform(SCOUT_STATE.data[k].platformId);
+    if (r) return r;
+  }
+  if (typeof document !== "undefined") {
+    const sel = document.getElementById("profRegionSelect");
+    if (sel && sel.value) return sel.value;
+  }
+  return "eune";
+}
+
+// ---------------------------------------------------------------------------
+// Analysis (pure functions; unit-tested with node)
+// ---------------------------------------------------------------------------
+function analyzeScout(games, championId, mastery) {
+  const valid = (games || []).filter((g) => Number(g.d) >= REMAKE_SECONDS).sort((a, b) => Number(b.t) - Number(a.t));
+  const n = valid.length;
+  const out = {
+    games: n,
+    wins: 0,
+    winRate: null,
+    streak: null,
+    champGames: 0,
+    champWins: 0,
+    champWinRate: null,
+    champKda: null,
+    topChamps: [],
+    mainShare: 0,
+    isOtp: false,
+    isMain: false,
+    firstTime: false,
+    daysSinceLast: null,
+    masteryPoints: null,
+  };
+  if (mastery && championId && mastery[String(championId)] !== undefined) {
+    out.masteryPoints = Number(mastery[String(championId)]) || 0;
+  }
+  if (!n) return out;
+
+  out.wins = valid.filter((g) => g.w).length;
+  out.winRate = out.wins / n;
+
+  // Streak counted from the most recent game.
+  const first = !!valid[0].w;
+  let count = 0;
+  for (const g of valid) {
+    if (!!g.w === first) count++;
+    else break;
+  }
+  out.streak = { win: first, count };
+
+  const counts = {};
+  valid.forEach((g) => (counts[g.c] = (counts[g.c] || 0) + 1));
+  out.topChamps = Object.keys(counts)
+    .map((c) => ({ c: Number(c), n: counts[c] }))
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 3);
+  out.mainShare = out.topChamps.length ? out.topChamps[0].n / n : 0;
+
+  if (championId) {
+    const onChamp = valid.filter((g) => Number(g.c) === Number(championId));
+    out.champGames = onChamp.length;
+    out.champWins = onChamp.filter((g) => g.w).length;
+    if (onChamp.length) {
+      out.champWinRate = out.champWins / onChamp.length;
+      const k = onChamp.reduce((s, g) => s + Number(g.k || 0), 0);
+      const d = onChamp.reduce((s, g) => s + Number(g.de || 0), 0);
+      const a = onChamp.reduce((s, g) => s + Number(g.a || 0), 0);
+      out.champKda = d === 0 ? k + a : (k + a) / d;
+    }
+    const top = out.topChamps[0];
+    out.isOtp = !!top && top.c === Number(championId) && out.mainShare >= 0.6 && n >= 8;
+    out.isMain = !out.isOtp && out.champGames >= Math.max(3, Math.ceil(n * 0.3));
+    // "First time" only when we have a real sample and no mastery says otherwise.
+    out.firstTime = n >= 10 && out.champGames === 0 && (out.masteryPoints === null || out.masteryPoints < 10000);
+  }
+
+  out.daysSinceLast = (Date.now() - Number(valid[0].t)) / 86400000;
+  return out;
+}
+
+// Players on the same side who were on the same team in >= 2 of their recent games
+// are almost certainly queuing together.
+function detectPremades(teams, gamesByPuuid) {
+  const groupOf = {};
+  let nextGroup = 1;
+  for (const team of teams) {
+    const members = team.filter((pu) => gamesByPuuid[pu] && gamesByPuuid[pu].length);
+    const parent = {};
+    members.forEach((pu) => (parent[pu] = pu));
+    const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+    const sideOf = {};
+    members.forEach((pu) => {
+      sideOf[pu] = {};
+      gamesByPuuid[pu].forEach((g) => (sideOf[pu][String(g.id)] = g.tm));
+    });
+    for (let i = 0; i < members.length; i++) {
+      for (let j = i + 1; j < members.length; j++) {
+        const a = members[i], b = members[j];
+        let together = 0;
+        for (const id of Object.keys(sideOf[a])) {
+          if (sideOf[b][id] !== undefined && sideOf[b][id] === sideOf[a][id]) together++;
+        }
+        if (together >= 2) parent[find(a)] = find(b);
+      }
+    }
+    const roots = {};
+    members.forEach((pu) => {
+      const r = find(pu);
+      roots[r] = roots[r] || [];
+      roots[r].push(pu);
+    });
+    Object.values(roots).forEach((grp) => {
+      if (grp.length < 2) return;
+      const id = nextGroup++;
+      grp.forEach((pu) => (groupOf[pu] = id));
+    });
+  }
+  return groupOf;
+}
+
+function scoutTags(a) {
+  const tags = [];
+  if (!a || !a.games) return tags;
+  if (a.isOtp) tags.push({ cls: "otp", label: "OTP", title: `Played this champion in ${Math.round(a.mainShare * 100)}% of the last ${a.games} games` });
+  else if (a.isMain) tags.push({ cls: "main", label: "MAIN", title: `${a.champGames} of the last ${a.games} games on this champion` });
+  if (a.firstTime) tags.push({ cls: "first", label: "FIRST TIME?", title: `Not played in the last ${a.games} games` });
+  if (a.streak && a.streak.count >= 3) {
+    tags.push(
+      a.streak.win
+        ? { cls: "hot", label: `${a.streak.count}W STREAK`, title: `Won the last ${a.streak.count} games` }
+        : { cls: "cold", label: `${a.streak.count}L STREAK`, title: `Lost the last ${a.streak.count} games` },
+    );
+  }
+  if (a.daysSinceLast !== null && a.daysSinceLast > 21) {
+    tags.push({ cls: "inactive", label: "INACTIVE", title: `Last game ${Math.round(a.daysSinceLast)} days ago` });
+  }
+  return tags;
+}
+
+// ---------------------------------------------------------------------------
+// Requests
+// ---------------------------------------------------------------------------
+function requestScouting(lobbyData) {
+  if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
+  if (!lobbyData) return;
+  const allies = lobbyData.allies || [];
+  const enemies = lobbyData.enemies || [];
+  const now = Date.now();
+  const want = [];
+  const remember = (p, side) => {
+    if (!p || p.isBot || !p.puuid) return;
+    SCOUT_STATE.champOf[p.puuid] = Number(p.championId) || 0;
+    SCOUT_STATE.teamOf[p.puuid] = side;
+    const cached = SCOUT_STATE.data[p.puuid];
+    if ((!cached || now - cached.fetchedAt > SCOUT_TTL_MS) && !SCOUT_STATE.pending.has(p.puuid)) want.push(p.puuid);
+  };
+  allies.forEach((p) => remember(p, "ally"));
+  enemies.forEach((p) => remember(p, "enemy"));
+  recomputePremades();
+  if (!want.length) return;
+  want.forEach((pu) => SCOUT_STATE.pending.add(pu));
+  SCOUT_STATE.requestId++;
+  try {
+    window.chrome.webview.postMessage("scout-players:" + JSON.stringify({ requestId: SCOUT_STATE.requestId, puuids: want }));
+  } catch (e) {
+    want.forEach((pu) => SCOUT_STATE.pending.delete(pu));
+  }
+}
+
+function recomputePremades() {
+  const allies = [], enemies = [], games = {};
+  Object.keys(SCOUT_STATE.teamOf).forEach((pu) => {
+    (SCOUT_STATE.teamOf[pu] === "ally" ? allies : enemies).push(pu);
+    if (SCOUT_STATE.data[pu]) games[pu] = SCOUT_STATE.data[pu].games || [];
+  });
+  SCOUT_STATE.premadeOf = detectPremades([allies, enemies], games);
+}
+
+function handleScoutMessage(data) {
+  if (!data || data.scoutType !== "players") return;
+  const now = Date.now();
+  (data.players || []).forEach((p) => {
+    if (!p || !p.puuid) return;
+    SCOUT_STATE.pending.delete(p.puuid);
+    SCOUT_STATE.data[p.puuid] = {
+      games: p.games || [],
+      platformId: p.platformId || null,
+      mastery: p.mastery || null,
+      error: p.error || null,
+      fetchedAt: now,
+    };
+  });
+  recomputePremades();
+  applyScoutingToCards();
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+function pctScout(v) {
+  return v === null || v === undefined ? "-" : Math.round(v * 100) + "%";
+}
+
+function renderScoutRowHtml(puuid) {
+  if (!puuid) return "";
+  const d = SCOUT_STATE.data[puuid];
+  if (!d) {
+    return SCOUT_STATE.pending.has(puuid) ? `<span class="scout-loading">Scouting recent games...</span>` : "";
+  }
+  if (d.error && !(d.games || []).length) return `<span class="scout-muted">No recent games</span>`;
+  const champId = SCOUT_STATE.champOf[puuid] || 0;
+  const a = analyzeScout(d.games, champId, d.mastery);
+  if (!a.games) return `<span class="scout-muted">No recent games</span>`;
+
+  const parts = [];
+  if (champId) {
+    parts.push(
+      a.champGames
+        ? `<span class="scout-stat" title="Last ${a.games} games on this champion">Champ: <b class="${a.champWinRate >= 0.5 ? "good" : "bad"}">${pctScout(a.champWinRate)}</b> (${a.champGames}G${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""})</span>`
+        : `<span class="scout-stat" title="Last ${a.games} games">Champ: <b>0 games</b></span>`,
+    );
+  }
+  parts.push(`<span class="scout-stat" title="Last ${a.games} games, remakes excluded">Recent: <b class="${a.winRate >= 0.5 ? "good" : "bad"}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
+  if (a.masteryPoints) parts.push(`<span class="scout-stat" title="Champion mastery points">${(a.masteryPoints / 1000).toFixed(a.masteryPoints >= 100000 ? 0 : 1)}k pts</span>`);
+
+  const group = SCOUT_STATE.premadeOf[puuid];
+  const tags = scoutTags(a);
+  if (group) tags.unshift({ cls: `premade premade-${((group - 1) % 4) + 1}`, label: `PREMADE ${group}`, title: "Played on the same team in 2+ recent games with another player here" });
+  const tagHtml = tags.map((t) => `<span class="scout-tag ${t.cls}" title="${escapeHtml(t.title)}">${escapeHtml(t.label)}</span>`).join("");
+
+  const recent = (d.games || [])
+    .filter((g) => Number(g.d) >= REMAKE_SECONDS)
+    .sort((x, y) => Number(y.t) - Number(x.t))
+    .slice(0, 10)
+    .map((g) => `<i class="${g.w ? "w" : "l"}"></i>`)
+    .join("");
+
+  return `${tagHtml}${parts.join("")}<span class="scout-form" title="Last 10 games (newest first)">${recent}</span>`;
+}
+
+function applyScoutingToCards() {
+  if (typeof document === "undefined") return;
+  document.querySelectorAll(".player-scout-row[data-puuid]").forEach((el) => {
+    el.innerHTML = renderScoutRowHtml(el.getAttribute("data-puuid"));
+  });
+  // Point profile buttons at the player's real server once we know it.
+  const region = scoutCurrentRegion();
+  document.querySelectorAll(".btn-inspect-profile[data-region-auto]").forEach((btn) => btn.setAttribute("data-region", region));
+}
+
+if (typeof window !== "undefined") {
+  window.requestScouting = requestScouting;
+  window.handleScoutMessage = handleScoutMessage;
+  window.renderScoutRowHtml = renderScoutRowHtml;
+  window.applyScoutingToCards = applyScoutingToCards;
+  window.scoutCurrentRegion = scoutCurrentRegion;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform };
+}

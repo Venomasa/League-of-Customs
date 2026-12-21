@@ -83,6 +83,8 @@ if (window.chrome && window.chrome.webview) {
       const data = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (data && data.lcuEvent) {
         if (typeof handleLcuEvent === "function") handleLcuEvent(data);
+      } else if (data && data.scoutType) {
+        if (typeof handleScoutMessage === "function") handleScoutMessage(data);
       } else if (data && data.buildType) {
         if (typeof handleBuildImportMessage === "function") handleBuildImportMessage(data);
       } else if (data && data.injectType === "build-import") {
