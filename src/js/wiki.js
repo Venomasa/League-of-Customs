@@ -2509,10 +2509,8 @@ function formatRiotMarkup(text) {
   return t;
 }
 
-function escapeHtml(str) {
-  if (!str) return '';
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+// escapeHtml() is defined once in lol_data.js (loaded first). A second copy here used to
+// override it and crashed on numbers and dropped the value 0.
 
 // Global keyboard shortcut: Escape to close active wiki modal
 window.addEventListener('keydown', function(e) {

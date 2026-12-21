@@ -97,11 +97,63 @@ namespace LoLRandomizer
         private static bool _useProxy = true;
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
         private static string _latestVerifiedLeaguePatch = "16.20.1";
+        private const int FALLBACK_HTTP_PORT = 9137;
+        private static readonly object _userDataLock = new object();
+
+        public static string AppVersionTag
+        {
+            get
+            {
+                Version v = Assembly.GetExecutingAssembly().GetName().Version;
+                return "v" + v.Major + "." + v.Minor + "." + v.Build;
+            }
+        }
+
+        public static bool IsLoopbackHost(string host)
+        {
+            if (string.IsNullOrEmpty(host)) return false;
+            return host == "127.0.0.1" || host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "[::1]" || host == "::1";
+        }
+
+        // Only absolute http(s) URLs may be handed to the Windows shell; anything else
+        // (file:, UNC paths, exe paths, custom protocols) could launch programs.
+        public static bool IsSafeWebUrl(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return false;
+            Uri u;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out u)) return false;
+            return u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp;
+        }
+
+        // Posts a message to the page from any thread without throwing when the window is closing.
+        private void PostToWeb(string json)
+        {
+            if (json == null || !_isRunning || this.IsDisposed || this.Disposing || !this.IsHandleCreated) return;
+            try
+            {
+                this.BeginInvoke((Action)delegate
+                {
+                    try
+                    {
+                        if (_webView != null && _webView.CoreWebView2 != null) _webView.CoreWebView2.PostWebMessageAsString(json);
+                    }
+                    catch { }
+                });
+            }
+            catch (InvalidOperationException) { }
+        }
 
         public MainForm()
         {
             LoadProxySettings();
-            ServicePointManager.ServerCertificateValidationCallback = delegate { return true; };
+            // Only the local League client (self-signed cert on 127.0.0.1) may bypass TLS validation.
+            // Every remote host (GitHub updates, Riot, proxy, op.gg) keeps full certificate checks.
+            ServicePointManager.ServerCertificateValidationCallback = delegate (object sender, System.Security.Cryptography.X509Certificates.X509Certificate cert, System.Security.Cryptography.X509Certificates.X509Chain chain, System.Net.Security.SslPolicyErrors errors)
+            {
+                if (errors == System.Net.Security.SslPolicyErrors.None) return true;
+                HttpWebRequest hr = sender as HttpWebRequest;
+                return hr != null && IsLoopbackHost(hr.RequestUri.Host);
+            };
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             ServicePointManager.DefaultConnectionLimit = 64;
             ServicePointManager.Expect100Continue = false;
@@ -114,7 +166,7 @@ namespace LoLRandomizer
             }
             catch { }
 
-            this.Text = "League of Customs v0.7.1";
+            this.Text = "League of Customs " + AppVersionTag;
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Size = new Size(1260, 860);
@@ -263,13 +315,13 @@ namespace LoLRandomizer
                                 { "lightboxType", "open-image" },
                                 { "url", uri }
                             };
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(ser.Serialize(dict)); } catch { }
-                            });
+                            PostToWeb(ser.Serialize(dict));
                             return;
                         }
-                        Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                        if (IsSafeWebUrl(uri))
+                        {
+                            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                        }
                     }
                     catch { }
                 };
@@ -340,12 +392,15 @@ namespace LoLRandomizer
                 }
                 else if (msg.StartsWith("open-url:"))
                 {
-                    string url = msg.Substring("open-url:".Length);
-                    try
+                    string url = msg.Substring("open-url:".Length).Trim();
+                    if (IsSafeWebUrl(url))
                     {
-                        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                        try
+                        {
+                            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                        }
+                        catch { }
                     }
-                    catch { }
                 }
                 else if (msg.StartsWith("copy-clipboard:"))
                 {
@@ -377,6 +432,11 @@ namespace LoLRandomizer
                                 var parts = payload.Split(new char[] { '|' }, 2);
                                 url = parts[0];
                                 if (parts.Length > 1) filename = parts[1];
+                            }
+
+                            if (!IsSafeWebUrl(url))
+                            {
+                                throw new InvalidOperationException("Only http(s) image links can be downloaded.");
                             }
 
                             foreach (char c in Path.GetInvalidFileNameChars())
@@ -416,10 +476,7 @@ namespace LoLRandomizer
                                 { "filename", Path.GetFileName(savePath) }
                             };
                             var serializer = new JavaScriptSerializer();
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(serializer.Serialize(resDict)); } catch { }
-                            });
+                            PostToWeb(serializer.Serialize(resDict));
                         }
                         catch (Exception ex)
                         {
@@ -430,10 +487,7 @@ namespace LoLRandomizer
                                 { "error", ex.Message }
                             };
                             var serializer = new JavaScriptSerializer();
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(serializer.Serialize(resDict)); } catch { }
-                            });
+                            PostToWeb(serializer.Serialize(resDict));
                         }
                     });
                 }
@@ -472,7 +526,15 @@ namespace LoLRandomizer
                             string locFolder = Path.Combine(appData, "LeagueOfCustoms");
                             if (!Directory.Exists(locFolder)) Directory.CreateDirectory(locFolder);
                             string filePath = Path.Combine(locFolder, "user_data.json");
-                            File.WriteAllText(filePath, jsonPayload, Encoding.UTF8);
+                            // Saves can overlap (several quick setting changes): serialize them and write
+                            // through a temp file so a crash never leaves a half-written user_data.json.
+                            lock (_userDataLock)
+                            {
+                                string tmpPath = filePath + ".tmp";
+                                File.WriteAllText(tmpPath, jsonPayload, Encoding.UTF8);
+                                if (File.Exists(filePath)) File.Replace(tmpPath, filePath, null);
+                                else File.Move(tmpPath, filePath);
+                            }
                         }
                         catch { }
                     });
@@ -493,10 +555,7 @@ namespace LoLRandomizer
                             };
                             var ser = new JavaScriptSerializer();
                             string responseMsg = ser.Serialize(resDict);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(responseMsg); } catch { }
-                            });
+                            PostToWeb(responseMsg);
                         }
                         catch { }
                     });
@@ -672,10 +731,7 @@ namespace LoLRandomizer
                             }
 
                             string json = ser.Serialize(result);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                            });
+                            PostToWeb(json);
                         }
                         catch (Exception ex)
                         {
@@ -688,10 +744,7 @@ namespace LoLRandomizer
                             };
                             var ser = new JavaScriptSerializer();
                             string errJson = ser.Serialize(errResult);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(errJson); } catch { }
-                            });
+                            PostToWeb(errJson);
                         }
                     });
                 }
@@ -716,7 +769,7 @@ namespace LoLRandomizer
                             var ser = new JavaScriptSerializer();
                             var dict = ser.Deserialize<Dictionary<string, object>>(respText);
                             string tagName = dict.ContainsKey("tag_name") ? dict["tag_name"].ToString() : "";
-                            string currentAppVersion = "v0.7.1";
+                            string currentAppVersion = AppVersionTag;
 
                             bool hasNewer = IsNewerVersion(tagName, currentAppVersion);
                             if (!hasNewer)
@@ -729,10 +782,7 @@ namespace LoLRandomizer
                                     { "latestTag", tagName }
                                 };
                                 string json = ser.Serialize(upToDateRes);
-                                this.Invoke((Action)delegate
-                                {
-                                    try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                                });
+                                PostToWeb(json);
                                 return;
                             }
 
@@ -740,6 +790,7 @@ namespace LoLRandomizer
                             string downloadUrl = "";
                             string assetName = "";
                             long assetSize = 0;
+                            string assetDigest = "";
 
                             if (dict.ContainsKey("assets") && dict["assets"] is System.Collections.IEnumerable)
                             {
@@ -755,10 +806,21 @@ namespace LoLRandomizer
                                             assetName = name;
                                             downloadUrl = assetDict.ContainsKey("browser_download_url") ? assetDict["browser_download_url"].ToString() : "";
                                             if (assetDict.ContainsKey("size")) long.TryParse(assetDict["size"].ToString(), out assetSize);
+                                            if (assetDict.ContainsKey("digest") && assetDict["digest"] != null) assetDigest = assetDict["digest"].ToString();
                                             break;
                                         }
                                     }
                                 }
+                            }
+
+                            // Only accept installers served over HTTPS straight from this repository's GitHub releases.
+                            Uri dlUri;
+                            if (!string.IsNullOrEmpty(downloadUrl) &&
+                                (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out dlUri) || dlUri.Scheme != Uri.UriSchemeHttps ||
+                                 !dlUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
+                                 !dlUri.AbsolutePath.StartsWith("/Venomasa/League-of-Customs/releases/download/", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                downloadUrl = "";
                             }
 
                             if (string.IsNullOrEmpty(downloadUrl))
@@ -770,10 +832,7 @@ namespace LoLRandomizer
                                     { "latestTag", tagName }
                                 };
                                 string json = ser.Serialize(noExeRes);
-                                this.Invoke((Action)delegate
-                                {
-                                    try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                                });
+                                PostToWeb(json);
                                 return;
                             }
 
@@ -787,10 +846,7 @@ namespace LoLRandomizer
                                 { "size", assetSize }
                             };
                             string foundJson = ser.Serialize(foundRes);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(foundJson); } catch { }
-                            });
+                            PostToWeb(foundJson);
 
                             // Begin streaming download to temp file
                             string tempSetupPath = Path.Combine(Path.GetTempPath(), "LoC_Update_" + tagName + "_" + (string.IsNullOrEmpty(assetName) ? "Setup.exe" : assetName));
@@ -808,10 +864,7 @@ namespace LoLRandomizer
                                     { "totalBytes", ev.TotalBytesToReceive }
                                 };
                                 string progJson = ser.Serialize(progRes);
-                                this.Invoke((Action)delegate
-                                {
-                                    try { _webView.CoreWebView2.PostWebMessageAsString(progJson); } catch { }
-                                });
+                                PostToWeb(progJson);
                             };
 
                             wc.DownloadFileCompleted += (s, ev) =>
@@ -827,10 +880,22 @@ namespace LoLRandomizer
                                             { "error", ev.Error.Message }
                                         };
                                         string errJson = ser.Serialize(errRes);
-                                        this.Invoke((Action)delegate
+                                        PostToWeb(errJson);
+                                        return;
+                                    }
+
+                                    // Verify the download before running it: size must match, and SHA-256 must
+                                    // match GitHub's published asset digest whenever GitHub provides one.
+                                    string verifyError = VerifyDownloadedInstaller(tempSetupPath, assetSize, assetDigest);
+                                    if (verifyError != null)
+                                    {
+                                        try { File.Delete(tempSetupPath); } catch { }
+                                        PostToWeb(ser.Serialize(new Dictionary<string, object>
                                         {
-                                            try { _webView.CoreWebView2.PostWebMessageAsString(errJson); } catch { }
-                                        });
+                                            { "autoUpdate", false },
+                                            { "status", "error" },
+                                            { "error", verifyError }
+                                        }));
                                         return;
                                     }
 
@@ -842,10 +907,7 @@ namespace LoLRandomizer
                                         { "version", tagName }
                                     };
                                     string readyJson = ser.Serialize(readyRes);
-                                    this.Invoke((Action)delegate
-                                    {
-                                        try { _webView.CoreWebView2.PostWebMessageAsString(readyJson); } catch { }
-                                    });
+                                    PostToWeb(readyJson);
 
                                     // Launch downloaded setup in silent mode, pointing to current application base directory
                                     try
@@ -871,10 +933,7 @@ namespace LoLRandomizer
                                             { "error", "Failed to launch installer: " + launchEx.Message }
                                         };
                                         string lErrJson = ser.Serialize(lErrRes);
-                                        this.Invoke((Action)delegate
-                                        {
-                                            try { _webView.CoreWebView2.PostWebMessageAsString(lErrJson); } catch { }
-                                        });
+                                        PostToWeb(lErrJson);
                                     }
                                 }
                                 finally
@@ -894,10 +953,7 @@ namespace LoLRandomizer
                                 { "status", "error" },
                                 { "error", ex.Message }
                             });
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(jsonRes); } catch { }
-                            });
+                            PostToWeb(jsonRes);
                         }
                     });
                 }
@@ -907,10 +963,7 @@ namespace LoLRandomizer
                     Task.Run(() =>
                     {
                         string res = TestProxyConnection(testUrl);
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(res); } catch { }
-                        });
+                        PostToWeb(res);
                     });
                 }
                 else if (msg.StartsWith("get-lobby-ranks:"))
@@ -919,10 +972,7 @@ namespace LoLRandomizer
                     Task.Run(() =>
                     {
                         string res = FetchProxyLobbyRanks(payload);
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(res); } catch { }
-                        });
+                        PostToWeb(res);
                     });
                 }
                 else if (msg.StartsWith("get-profile:"))
@@ -939,14 +989,7 @@ namespace LoLRandomizer
                         {
                             json = FetchOpggProfileJson(paramStr);
                         }
-                        this.Invoke((Action)delegate
-                        {
-                            try
-                            {
-                                _webView.CoreWebView2.PostWebMessageAsString(json);
-                            }
-                            catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg.StartsWith("get-mastery:"))
@@ -963,14 +1006,7 @@ namespace LoLRandomizer
                         {
                             json = FetchMasteryJson(paramStr);
                         }
-                        this.Invoke((Action)delegate
-                        {
-                            try
-                            {
-                                _webView.CoreWebView2.PostWebMessageAsString(json);
-                            }
-                            catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg.StartsWith("get-game-detail:"))
@@ -987,14 +1023,7 @@ namespace LoLRandomizer
                         {
                             json = FetchGameDetailJson(paramStr);
                         }
-                        this.Invoke((Action)delegate
-                        {
-                            try
-                            {
-                                _webView.CoreWebView2.PostWebMessageAsString(json);
-                            }
-                            catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg.StartsWith("prefetch-game-detail:"))
@@ -1030,14 +1059,7 @@ namespace LoLRandomizer
                         {
                             json = FetchMoreMatchesJson(paramStr);
                         }
-                        this.Invoke((Action)delegate
-                        {
-                            try
-                            {
-                                _webView.CoreWebView2.PostWebMessageAsString(json);
-                            }
-                            catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg.StartsWith("inject-solo-loadout:"))
@@ -1046,14 +1068,7 @@ namespace LoLRandomizer
                     Task.Run(() =>
                     {
                         string json = InjectSoloLoadoutJson(payloadJson);
-                        this.Invoke((Action)delegate
-                        {
-                            try
-                            {
-                                _webView.CoreWebView2.PostWebMessageAsString(json);
-                            }
-                            catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg == "get-lobby")
@@ -1061,14 +1076,7 @@ namespace LoLRandomizer
                     Task.Run(() =>
                     {
                         string json = GetLobbyMembersJson();
-                        this.Invoke((Action)delegate
-                        {
-                            try
-                            {
-                                _webView.CoreWebView2.PostWebMessageAsString(json);
-                            }
-                            catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg == "get-current-lobby")
@@ -1076,10 +1084,7 @@ namespace LoLRandomizer
                     Task.Run(() =>
                     {
                         string json = GetCurrentLobbyJson();
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg == "get-cache-config")
@@ -1096,10 +1101,7 @@ namespace LoLRandomizer
                             { "config", _cacheSettings }
                         };
                         string json = ser.Serialize(dict);
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg.StartsWith("save-cache-config:"))
@@ -1176,10 +1178,7 @@ namespace LoLRandomizer
                                 { "success", true }
                             };
                             string json = ser.Serialize(dict);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                            });
+                            PostToWeb(json);
                         }
                         catch (Exception ex)
                         {
@@ -1191,10 +1190,7 @@ namespace LoLRandomizer
                                 { "error", ex.Message }
                             };
                             string json = ser.Serialize(dict);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                            });
+                            PostToWeb(json);
                         }
                     });
                 }
@@ -1214,10 +1210,7 @@ namespace LoLRandomizer
                             { "success", true }
                         };
                         string json = ser.Serialize(dict);
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg == "open-cache-dir")
@@ -1273,10 +1266,7 @@ namespace LoLRandomizer
 
                             var ser = new JavaScriptSerializer();
                             string json = ser.Serialize(res);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                            });
+                            PostToWeb(json);
                         }
                         catch { }
                     });
@@ -1301,10 +1291,7 @@ namespace LoLRandomizer
                                 { "success", true }
                             };
                             string json = ser.Serialize(dict);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                            });
+                            PostToWeb(json);
                         }
                         catch (Exception ex)
                         {
@@ -1317,10 +1304,7 @@ namespace LoLRandomizer
                                 { "error", ex.Message }
                             };
                             string json = ser.Serialize(dict);
-                            this.Invoke((Action)delegate
-                            {
-                                try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                            });
+                            PostToWeb(json);
                         }
                     });
                 }
@@ -1338,14 +1322,7 @@ namespace LoLRandomizer
                     Task.Run(() =>
                     {
                         string json = FetchPatchNotesListJson(force);
-                        this.Invoke((Action)delegate
-                        {
-                            try
-                            {
-                                _webView.CoreWebView2.PostWebMessageAsString(json);
-                            }
-                            catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg.StartsWith("get-patch-detail:"))
@@ -1354,14 +1331,7 @@ namespace LoLRandomizer
                     Task.Run(() =>
                     {
                         string json = FetchPatchDetailJson(articleUrl);
-                        this.Invoke((Action)delegate
-                        {
-                            try
-                            {
-                                _webView.CoreWebView2.PostWebMessageAsString(json);
-                            }
-                            catch { }
-                        });
+                        PostToWeb(json);
                     });
                 }
                 else if (msg.StartsWith("save-user-data:"))
@@ -1398,10 +1368,7 @@ namespace LoLRandomizer
                                     { "userDataType", "user-data-loaded" },
                                     { "data", data }
                                 });
-                                this.Invoke((Action)delegate
-                                {
-                                    try { _webView.CoreWebView2.PostWebMessageAsString(respJson); } catch { }
-                                });
+                                PostToWeb(respJson);
                             }
                         }
                         catch { }
@@ -1417,10 +1384,7 @@ namespace LoLRandomizer
                         string json = FetchWikiChampionsJson(patch);
                         bool ok = !string.IsNullOrEmpty(json) && json.Trim() != "{}" && json.Length > 20;
                         string response = "{\"wikiType\":\"champions\",\"success\":" + (ok ? "true" : "false") + ",\"patch\":\"" + patch + "\",\"data\":" + (ok ? json : "{}") + "}";
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(response); } catch { }
-                        });
+                        PostToWeb(response);
                     });
                 }
                 else if (msg.StartsWith("get-wiki-champion-detail:"))
@@ -1440,10 +1404,7 @@ namespace LoLRandomizer
                         string json = FetchWikiChampionDetailJson(champId, patch);
                         bool ok = !string.IsNullOrEmpty(json) && json.Trim() != "{}" && json.Length > 20;
                         string response = "{\"wikiType\":\"champion-detail\",\"success\":" + (ok ? "true" : "false") + ",\"champId\":\"" + champId + "\",\"data\":" + (ok ? json : "{}") + "}";
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(response); } catch { }
-                        });
+                        PostToWeb(response);
                     });
                 }
                 else if (msg.StartsWith("get-wiki-items"))
@@ -1456,10 +1417,7 @@ namespace LoLRandomizer
                         string json = FetchWikiItemsJson(patch);
                         bool ok = !string.IsNullOrEmpty(json) && json.Trim() != "{}" && json.Length > 20;
                         string response = "{\"wikiType\":\"items\",\"success\":" + (ok ? "true" : "false") + ",\"patch\":\"" + patch + "\",\"data\":" + (ok ? json : "{}") + "}";
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(response); } catch { }
-                        });
+                        PostToWeb(response);
                     });
                 }
                 else if (msg.StartsWith("get-wiki-runes"))
@@ -1472,10 +1430,7 @@ namespace LoLRandomizer
                         string json = FetchWikiRunesJson(patch);
                         bool ok = !string.IsNullOrEmpty(json) && json.Trim() != "[]" && json.Length > 20;
                         string response = "{\"wikiType\":\"runes\",\"success\":" + (ok ? "true" : "false") + ",\"patch\":\"" + patch + "\",\"data\":" + (ok ? json : "[]") + "}";
-                        this.Invoke((Action)delegate
-                        {
-                            try { _webView.CoreWebView2.PostWebMessageAsString(response); } catch { }
-                        });
+                        PostToWeb(response);
                     });
                 }
             }
@@ -1532,18 +1487,29 @@ namespace LoLRandomizer
                 var req = ctx.Request;
                 var res = ctx.Response;
 
-                res.Headers.Add("Access-Control-Allow-Origin", "*");
-                res.Headers.Add("Access-Control-Allow-Methods", "GET, OPTIONS, POST");
-                res.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
+                // No CORS: only the page this server itself serves may call it. Any other website
+                // open in the user's browser is refused, so it cannot read lobby members or inject runes.
+                string origin = req.Headers["Origin"];
+                string selfOrigin = "http://127.0.0.1:" + FALLBACK_HTTP_PORT;
+                bool sameOrigin = string.IsNullOrEmpty(origin) || origin.Equals(selfOrigin, StringComparison.OrdinalIgnoreCase);
+                string fetchSite = req.Headers["Sec-Fetch-Site"];
+                if (!string.IsNullOrEmpty(fetchSite) && fetchSite != "same-origin" && fetchSite != "none") sameOrigin = false;
 
-                if (req.HttpMethod == "OPTIONS")
+                if (req.HttpMethod == "OPTIONS" || !sameOrigin)
                 {
-                    res.StatusCode = 204;
+                    res.StatusCode = 403;
                     res.Close();
                     return;
                 }
 
                 string path = req.Url.AbsolutePath.ToLowerInvariant();
+
+                if (path == "/inject-solo-loadout" && req.HttpMethod != "POST")
+                {
+                    res.StatusCode = 405;
+                    res.Close();
+                    return;
+                }
 
                 if (path == "/lobby-members")
                 {
@@ -4045,6 +4011,32 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
             }
         }
 
+        private static string VerifyDownloadedInstaller(string path, long expectedSize, string digest)
+        {
+            try
+            {
+                FileInfo fi = new FileInfo(path);
+                if (!fi.Exists) return "Update file is missing after download.";
+                if (expectedSize > 0 && fi.Length != expectedSize) return "Update download is incomplete (size mismatch). Please try again.";
+                if (!string.IsNullOrEmpty(digest) && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string expected = digest.Substring(7).Trim().ToLowerInvariant();
+                    string actual;
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                    using (var fs = File.OpenRead(path))
+                    {
+                        actual = BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", "").ToLowerInvariant();
+                    }
+                    if (actual != expected) return "Update file failed its integrity check (SHA-256 mismatch) and was deleted.";
+                }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return "Could not verify update file: " + ex.Message;
+            }
+        }
+
         private static bool IsNewerVersion(string latestTag, string currentVersion)
         {
             if (string.IsNullOrEmpty(latestTag)) return false;
@@ -4604,10 +4596,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 };
                 var ser = new JavaScriptSerializer();
                 string json = ser.Serialize(d);
-                this.Invoke((Action)delegate
-                {
-                    try { _webView.CoreWebView2.PostWebMessageAsString(json); } catch { }
-                });
+                PostToWeb(json);
             }
             catch { }
         }
@@ -4747,10 +4736,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                         { "patch", patchVer }
                     };
                     string compJson = ser.Serialize(completeDict);
-                    this.Invoke((Action)delegate
-                    {
-                        try { _webView.CoreWebView2.PostWebMessageAsString(compJson); } catch { }
-                    });
+                    PostToWeb(compJson);
                 }
                 catch (Exception ex)
                 {
@@ -4761,10 +4747,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                         { "error", ex.Message }
                     };
                     string errJson = ser.Serialize(errDict);
-                    this.Invoke((Action)delegate
-                    {
-                        try { _webView.CoreWebView2.PostWebMessageAsString(errJson); } catch { }
-                    });
+                    PostToWeb(errJson);
                 }
                 finally
                 {

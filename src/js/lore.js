@@ -1078,13 +1078,13 @@ function renderLoreSubTabs() {
     {
       id: 'timeline',
       label: 'Cosmic Timeline',
-      badge: '15 Epochs',
+      badge: '15',
       icon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>`
     },
     {
       id: 'oracle',
       label: 'Oracle & Bonds',
-      badge: 'Bonds',
+      badge: '',
       icon: `<img src="assets/icons/runes/8200_sorcery.png" class="subtab-asset-ico" alt="Oracle">`
     }
   ];
@@ -1092,10 +1092,10 @@ function renderLoreSubTabs() {
   container.innerHTML = tabs.map(t => {
     const isActive = (_activeLoreSubTab === t.id);
     return `
-      <button class="lore-subtab-btn ${isActive ? 'active' : ''}" data-tab="${t.id}" onclick="switchLoreSubTab('${t.id}')">
+      <button class="lore-subtab-btn ${isActive ? 'active' : ''}" data-tab="${t.id}" title="${escapeHtml(t.label)}" onclick="switchLoreSubTab('${t.id}')">
         <span class="subtab-icon-wrap">${t.icon}</span>
         <span class="subtab-text">${t.label}</span>
-        <span class="subtab-badge">${t.badge}</span>
+        ${t.badge ? `<span class="subtab-badge">${t.badge}</span>` : ''}
       </button>
     `;
   }).join('');
@@ -1119,7 +1119,7 @@ function renderLoreHub() {
         <div class="lore-hub-hero-content">
           <div class="lore-hub-brand-pill">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
-            <span>RUNETERRA UNIVERSE COMPENDIUM &bull; v0.7.2</span>
+            <span>RUNETERRA UNIVERSE COMPENDIUM &bull; ${window.APP_VERSION || ""}</span>
           </div>
           <h1 class="lore-hub-hero-title">THE ARCHIVE OF RUNETERRA</h1>
           <p class="lore-hub-hero-desc">Immerse yourself in the living mythos of Runeterra: explore 14 sovereign regions, read 173 full canonical champion biographies, discover Marvel &amp; Riot graphic novels, and navigate 15 historical sagas.</p>

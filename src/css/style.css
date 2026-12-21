@@ -596,9 +596,9 @@
 
     /* GRID */
 
-    .main-grid{display:grid;grid-template-columns:330px 1fr 220px;gap:18px;align-items:start}
+    .main-grid{display:grid;grid-template-columns:330px minmax(0,1fr) 220px;gap:18px;align-items:start}
 
-    @media(max-width:1100px){.main-grid{grid-template-columns:300px 1fr 200px}}
+    @media(max-width:1100px){.main-grid{grid-template-columns:260px minmax(0,1fr) 200px;gap:12px}}
 
     @media(max-width:850px){.main-grid{grid-template-columns:1fr}}
 
@@ -836,11 +836,11 @@
 
     /* TEAMS */
 
-    .teams-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+    .teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
 
     @media(max-width:650px){.teams-grid{grid-template-columns:1fr}}
 
-    .team-card{background:var(--black-3);border:1px solid;position:relative;overflow:hidden}
+    .team-card{background:var(--black-3);border:1px solid;position:relative;overflow:hidden;min-width:0}
 
     .team-blue{border-color:var(--t-blue);box-shadow:0 0 20px rgba(10,200,185,.1)}
 
@@ -864,17 +864,17 @@
 
     /* TABLE SUB-HEADER */
 
-    .team-subhead{display:grid;grid-template-columns:126px 1fr;gap:12px;padding:6px 12px;font-family:'Cinzel',serif;font-size:.62rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--grey-2);border-bottom:1px solid rgba(255,255,255,.05);background:rgba(1,10,19,.4)}
+    .team-subhead{display:grid;grid-template-columns:minmax(84px,126px) minmax(0,1fr);gap:12px;padding:6px 12px;font-family:'Cinzel',serif;font-size:.62rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--grey-2);border-bottom:1px solid rgba(255,255,255,.05);background:rgba(1,10,19,.4)}
 
     /* SLOTS TABLE ROW */
 
-    .player-slot{display:grid;grid-template-columns:126px 1fr;align-items:center;gap:12px;padding:6px 10px;margin-bottom:4px;background:var(--black-1);border:1px solid rgba(255,255,255,.04);transition:all .15s ease}
+    .player-slot{display:grid;grid-template-columns:minmax(84px,126px) minmax(0,1fr);align-items:center;gap:12px;padding:6px 10px;margin-bottom:4px;background:var(--black-1);border:1px solid rgba(255,255,255,.04);transition:all .15s ease}
 
     .player-slot:hover{background:rgba(10,20,40,.55);border-color:rgba(200,155,60,.25)}
 
     .player-slot:last-child{margin-bottom:0}
 
-    .player-slot.disabled{opacity:.35}
+    .player-slot.disabled{opacity:.6}
 
     .player-slot.disabled:hover{background:var(--black-1);border-color:rgba(255,255,255,.04)}
 
@@ -882,7 +882,7 @@
 
     .slot-role{display:flex;align-items:center}
 
-    .role-badge{display:inline-flex;align-items:center;gap:8px;width:126px;min-width:126px;height:28px;padding:0 8px;font-family:'Cinzel',serif;font-size:.68rem;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;box-sizing:border-box;flex-shrink:0}
+    .role-badge{display:inline-flex;align-items:center;gap:8px;width:100%;max-width:126px;min-width:0;overflow:hidden;white-space:nowrap;height:28px;padding:0 8px;font-family:'Cinzel',serif;font-size:.68rem;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;box-sizing:border-box;flex-shrink:0}
 
     .role-icon{width:18px;height:18px;object-fit:contain;flex-shrink:0;display:block}
 
@@ -902,7 +902,7 @@
 
     .role-badge.bonus-badge .role-icon{filter:drop-shadow(0 0 3px rgba(16,185,129,.5))}
 
-    .role-badge.disabled-badge{background:transparent;color:var(--grey-2);border:1px solid var(--grey-3);opacity:.45}
+    .role-badge.disabled-badge{background:transparent;color:var(--grey-2);border:1px solid var(--grey-3);opacity:.7}
 
     .role-badge.disabled-badge .role-icon{opacity:.35;filter:grayscale(1)}
 
@@ -1124,7 +1124,7 @@
 
     .solo-item-img{width:36px;height:36px;border:1px solid var(--gold-3);border-radius:2px;object-fit:cover;background:#010a13;margin-bottom:3px}
 
-    .solo-item-name{font-size:.6rem;color:var(--grey-1);line-height:1.15;max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .solo-item-name{font-size:.6rem;color:var(--grey-1);line-height:1.15;max-width:68px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:break-word;min-height:2.3em}
 
     .solo-item-type-tag{font-size:.54rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--gold-2);margin-bottom:3px}
 
@@ -9039,7 +9039,8 @@
 .lore-sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .lore-sidebar-crest-wrap {
@@ -9057,14 +9058,18 @@
 .lore-sidebar-brand-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .lore-sidebar-title {
   font-family: 'Cinzel', serif;
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   font-weight: 900;
   color: var(--gold-1);
-  letter-spacing: 1.5px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.1;
 }
 
@@ -9152,12 +9157,14 @@
 
 .subtab-text {
   flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .subtab-badge {
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: #94a3b8;
@@ -12235,3 +12242,22 @@ button.lore-saga-btn:hover {
 
 
 
+
+/* ==========================================================================
+   v0.7.2 UI FIXES: team tables stack instead of clipping when the window is narrow
+   ========================================================================== */
+@media (max-width: 1180px) {
+  .teams-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Solo randomizer: never cut off item cards or spell buttons on narrow windows */
+.solo-grid > * { min-width: 0; }
+.solo-card-header { flex-wrap: wrap; row-gap: 6px; }
+.solo-reroll-actions { flex-wrap: wrap; }
+@media (max-width: 1280px) {
+  .solo-grid { grid-template-columns: 280px minmax(0, 1fr); }
+  .solo-equip-body { flex-wrap: wrap; justify-content: flex-start; }
+  .solo-items-grid { flex-wrap: wrap; }
+  .solo-equip-divider { display: none; }
+  .solo-spells-box { flex-direction: row; }
+}

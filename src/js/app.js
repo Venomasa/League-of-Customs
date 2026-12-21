@@ -1,3 +1,7 @@
+// Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
+const APP_VERSION = "v0.7.1";
+window.APP_VERSION = APP_VERSION;
+
 (function () {
   window._splashDismissed = false;
 
@@ -693,10 +697,11 @@ function toOfficialLeaguePatch(ver) {
     const clean = ver.trim();
     const parts = clean.split(".");
     if (parts.length >= 2) {
-      let major = parts[0];
+      let major = parseInt(parts[0], 10);
       const minor = parts[1];
-      // Map Data Dragon internal version (16.x) to official League of Legends season patch (26.x)
-      if (major === "16") major = "26";
+      // Data Dragon numbers seasons 10 lower than the official patch name
+      // (15.x = 25.x in 2025, 16.x = 26.x in 2026, 17.x = 27.x in 2027 ...).
+      if (major >= 15 && major < 20) major += 10;
       return `${major}.${minor}`;
     }
     if (clean.startsWith("16.")) return "26." + clean.substring(3);
@@ -735,27 +740,27 @@ function updateDisplayedLeagueVersion(ver) {
     document.getElementById("titlebarVersion") ||
     document.querySelector(".titlebar-version .v-num");
   if (tbNum) {
-    tbNum.innerHTML = `v0.7.1 <span class="v-patch">(LoL ${finalVer})</span>`;
+    tbNum.innerHTML = `${APP_VERSION} <span class="v-patch">(LoL ${finalVer})</span>`;
   } else {
     const tbEl = document.querySelector(".titlebar-version");
     if (tbEl)
-      tbEl.innerHTML = `<span class="v-num">v0.7.1 <span class="v-patch">(LoL ${finalVer})</span></span>`;
+      tbEl.innerHTML = `<span class="v-num">${APP_VERSION} <span class="v-patch">(LoL ${finalVer})</span></span>`;
   }
 
   // Modal About Card
   const modalMetaEl = document.querySelector(".about-update-meta");
   if (modalMetaEl)
-    modalMetaEl.innerHTML = `Installed Version: <span class="meta-gold">v0.7.1</span> &bull; Game Patch: <span class="meta-blue">LoL ${finalVer}</span>`;
+    modalMetaEl.innerHTML = `Installed Version: <span class="meta-gold">${APP_VERSION}</span> &bull; Game Patch: <span class="meta-blue">LoL ${finalVer}</span>`;
 
   // Modal Footer
   const modalFooterVer = document.getElementById("modalFooterVersion");
   if (modalFooterVer)
-    modalFooterVer.innerHTML = `v0.7.1 <span class="v-patch">(LoL ${finalVer})</span>`;
+    modalFooterVer.innerHTML = `${APP_VERSION} <span class="v-patch">(LoL ${finalVer})</span>`;
 
   // Splash Tag
   const splashTag = document.getElementById("splashPatchTag");
   if (splashTag)
-    splashTag.textContent = `v0.7.1 (LoL ${finalVer}) • AUTONOMOUS LIVE ENGINE`;
+    splashTag.textContent = `${APP_VERSION} (LoL ${finalVer}) • AUTONOMOUS LIVE ENGINE`;
 
   // Items Page Shop Badges
   const lolShopSidebarPatch = document.getElementById("lolShopSidebarPatch");

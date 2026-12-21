@@ -7,3 +7,13 @@ compatibility_date = "2024-09-01"
 #
 # To deploy via CLI:
 # npx wrangler deploy
+
+# Per-IP rate limit for /api/* (protects the Riot API key quota).
+# The Worker skips the check if this binding is missing.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60

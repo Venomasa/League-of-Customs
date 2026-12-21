@@ -11,35 +11,16 @@ function initPatchNotes() {
   loadPatchNotesList();
 }
 
-const OFFLINE_FALLBACK_PATCHES = [
-  {
-    title: "League of Legends Patch 26.20 Notes",
-    patch: "26.20",
-    date: "2026-10-08T18:00:00.000Z",
-    desc: "Patch 26.20 features comprehensive balance adjustments for the upcoming World Championship stage, champion tuning, and item refinements.",
-    image:
-      "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/b8f9e6a2b8e8f8f8b8f8e8f8b8f8e8f8b8f8e8f8-1920x1080.jpg",
-    url: "/en-us/news/game-updates/league-of-legends-patch-26-20-notes",
-  },
-  {
-    title: "League of Legends Patch 26.19 Notes",
-    patch: "26.19",
-    date: "2026-09-24T18:00:00.000Z",
-    desc: "Season 2026 updates with targeted adjustments across mid lane and jungle champions.",
-    image:
-      "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/a7e8d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8-1920x1080.jpg",
-    url: "/en-us/news/game-updates/league-of-legends-patch-26-19-notes",
-  },
-  {
-    title: "League of Legends Patch 26.18 Notes",
-    patch: "26.18",
-    date: "2026-09-10T18:00:00.000Z",
-    desc: "Season 2026 continues with major item system balancing, Hubris tuning, fighter durability adjustments, and hextech visual updates.",
-    image:
-      "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9e0-1920x1080.jpg",
-    url: "/en-us/news/game-updates/league-of-legends-patch-26-18-notes",
-  },
-];
+// Shown only when the patch list cannot be downloaded. These are links to the real
+// articles with no invented summaries or images; the article body is never faked.
+const OFFLINE_FALLBACK_PATCHES = ["26.20", "26.19", "26.18"].map((patch) => ({
+  title: `League of Legends Patch ${patch} Notes`,
+  patch: patch,
+  date: "",
+  desc: "Offline: open the official article on leagueoflegends.com to read these notes.",
+  image: "",
+  url: `/en-us/news/game-updates/league-of-legends-patch-${patch.replace(".", "-")}-notes`,
+}));
 
 function loadPatchNotesList(force = false) {
   const loadingState = document.getElementById("patchLoadingState");
@@ -378,35 +359,22 @@ function selectPatch(url) {
       })
       .catch(() => {
         const meta = _patchesList.find((p) => isSamePatchUrl(p.url, url)) || {};
-        const fallbackTitle =
-          meta.title || "League of Legends Patch 26.18 Notes";
-        const fallbackHero =
-          "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/b8f9e6a2b8e8f8f8b8f8e8f8b8f8e8f8b8f8e8f8-1920x1080.jpg";
+        const fallbackTitle = meta.title || "League of Legends Patch Notes";
+        const officialUrl = url.startsWith("http")
+          ? url
+          : "https://www.leagueoflegends.com" + url;
         const fallbackBody = `
-          <h2>Season 2026 - Item System &amp; Champion Balance</h2>
-          <p>Welcome to Patch 26.18! In this update, we continue refining Season 2026's gameplay systems, featuring updated lethality and durability curves, Hubris tuning, and high-clarity shop tooltips.</p>
-          <hr/>
-          <div class="patch-change-block">
-            <h3 class="change-title">Hubris</h3>
-            <p><strong>Eminence Statue Duration:</strong> Normalized to 90 seconds on Summoner's Rift.</p>
-            <p><strong>Attack Damage:</strong> 60 ⇒ 65.</p>
-          </div>
-          <div class="patch-change-block">
-            <h3 class="change-title">Ravenous Hydra</h3>
-            <p><strong>Passive - Cleave:</strong> Physical damage scaling adjusted to 40% AD (melee) / 20% AD (ranged).</p>
-            <p><strong>Active - Ravenous Crescent:</strong> Deals 80% total AD physical damage with full 100% Life Steal application.</p>
-          </div>
-          <div class="patch-change-block">
-            <h3 class="change-title">Sundered Sky</h3>
-            <p><strong>Passive - Lightshield Strike:</strong> Guaranteed critical strike damage bonus and healing unified for all fighter loadouts.</p>
-          </div>
+          <h2>Patch notes unavailable offline</h2>
+          <p>League of Customs could not download this article and has no saved copy of it yet.
+          Check your internet connection and press refresh, or read it on the official site:</p>
+          <p><a href="#" onclick="openExternalUrl(event, '${officialUrl.replace(/'/g, "%27")}')">${escapeHtml(officialUrl)}</a></p>
         `;
         handlePatchNotesMessage({
           patchNotesType: "patch-detail",
           success: true,
           url: url,
           title: fallbackTitle,
-          heroImage: fallbackHero,
+          heroImage: "",
           bodyHtml: fallbackBody,
         });
       });

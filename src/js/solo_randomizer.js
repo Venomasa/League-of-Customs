@@ -965,7 +965,7 @@ function renderSoloChallenge() {
 
         <img class="solo-item-img" src="https://ddragon.leagueoflegends.com/cdn/${dVer}/img/item/${it.starter.id}.png" alt="${escapeHtml(it.starter.name)}"/>
 
-        <span class="solo-item-name">${escapeHtml(it.starter.name)}</span>
+        <span class="solo-item-name" title="${escapeHtml(it.starter.name)}">${escapeHtml(it.starter.name)}</span>
 
       </div>
 
@@ -975,7 +975,7 @@ function renderSoloChallenge() {
 
         <img class="solo-item-img" src="https://ddragon.leagueoflegends.com/cdn/${dVer}/img/item/${it.boots.id}.png" alt="${escapeHtml(it.boots.name)}"/>
 
-        <span class="solo-item-name">${escapeHtml(it.boots.name)}</span>
+        <span class="solo-item-name" title="${escapeHtml(it.boots.name)}">${escapeHtml(it.boots.name)}</span>
 
       </div>
 
@@ -990,7 +990,7 @@ function renderSoloChallenge() {
 
           <img class="solo-item-img" src="https://ddragon.leagueoflegends.com/cdn/${dVer}/img/item/${item.id}.png" alt="${escapeHtml(item.name)}"/>
 
-          <span class="solo-item-name">${escapeHtml(item.name)}</span>
+          <span class="solo-item-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
 
         </div>
 

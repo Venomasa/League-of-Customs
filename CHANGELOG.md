@@ -2,6 +2,27 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [Unreleased]
+
+### Security
+- TLS certificate checks are back on for every remote host (GitHub, Riot, proxy, op.gg); only the local League client on 127.0.0.1 may use its self-signed certificate.
+- Auto-updater only accepts installers from this repository's GitHub releases, checks the file size, and verifies GitHub's SHA-256 digest before running the setup.
+- `open-url`, new-window links and image downloads accept only `http(s)` URLs, so page content can no longer launch local programs.
+- Local fallback server (port 9137) no longer allows other websites (CORS `*` removed, cross-origin requests get 403).
+- Cloudflare Worker: health check no longer exposes part of the Riot API key; CORS closed; Riot responses cached at the edge; optional per-IP rate limit.
+
+### Fixes
+- Patch notes no longer show invented placeholder notes when offline; an honest offline message with the official link is shown instead.
+- Single `escapeHtml` implementation (the duplicate in `wiki.js` crashed on numbers and hid `0`).
+- Background threads post to the page through a safe helper, so closing the app mid-request no longer throws.
+- `user_data.json` saves are serialized and written atomically.
+- App version comes from one place; Data Dragon to official patch mapping works for future seasons (17.x = 27.x).
+
+### UI
+- Custom randomizer team tables no longer clip the Summoner column; they stack on narrow windows and empty slots are readable.
+- Solo randomizer item names wrap to two lines with full-name tooltips; items and spell buttons wrap instead of being cut off.
+- Lore sidebar labels and header no longer truncate or overlap.
+
 ## [v0.7.1] — 2026-10-18
 
 ### Local Persistent Cache & Offline Architecture

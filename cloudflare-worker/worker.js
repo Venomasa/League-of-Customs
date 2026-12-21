@@ -89,14 +89,49 @@ const DIVISION_VALUES = {
   "1": 300
 };
 
+// NOTE: this token ships inside a public desktop app, so it is NOT a secret. It only keeps
+// casual traffic out. Real protection comes from the per-IP rate limiter and the edge cache below.
+// Set CLIENT_SECRET_TOKEN as a Worker secret to rotate it without editing code.
 const CLIENT_SECRET_TOKEN = "loc_secure_tok_9b2f41d7e8";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Customs-Client, X-Customs-Token, X-Customs-Secret",
-  "Access-Control-Max-Age": "86400"
+// The desktop app calls this Worker from native code, so browsers never need CORS access.
+// Leaving CORS closed stops random websites from spending the Riot API quota.
+const CORS_HEADERS = {};
+
+// Edge-cache lifetimes (seconds) for Riot responses. Finished matches never change.
+const RIOT_CACHE_TTL = {
+  match: 7 * 24 * 3600,
+  matchIds: 120,
+  account: 3600,
+  summoner: 600,
+  league: 120,
+  mastery: 600,
+  spectator: 15,
+  other: 60
 };
+
+function riotCacheTtl(endpointUrl) {
+  if (/\/lol\/match\/v5\/matches\/[A-Z0-9]+_\d+(\/timeline)?$/i.test(endpointUrl)) return RIOT_CACHE_TTL.match;
+  if (endpointUrl.includes("/matches/by-puuid/")) return RIOT_CACHE_TTL.matchIds;
+  if (endpointUrl.includes("/riot/account/")) return RIOT_CACHE_TTL.account;
+  if (endpointUrl.includes("/summoner/")) return RIOT_CACHE_TTL.summoner;
+  if (endpointUrl.includes("/league/")) return RIOT_CACHE_TTL.league;
+  if (endpointUrl.includes("champion-mastery")) return RIOT_CACHE_TTL.mastery;
+  if (endpointUrl.includes("/spectator/")) return RIOT_CACHE_TTL.spectator;
+  return RIOT_CACHE_TTL.other;
+}
+
+async function isRateLimited(request, env) {
+  // Optional Cloudflare rate-limit binding (see wrangler.toml). Skipped when not configured.
+  if (!env.RATE_LIMITER || typeof env.RATE_LIMITER.limit !== "function") return false;
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  try {
+    const { success } = await env.RATE_LIMITER.limit({ key: ip });
+    return !success;
+  } catch {
+    return false;
+  }
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -115,8 +150,7 @@ export default {
         service: "League of Customs Riot Proxy",
         version: "1.1.0",
         riotKeyConfigured: hasKey,
-        authRequired: true,
-        keyPrefix: hasKey ? env.RIOT_API_KEY.substring(0, 7) + "..." : "none"
+        authRequired: true
       });
     }
 
@@ -134,6 +168,9 @@ export default {
         return jsonResponse({
           error: "Unauthorized: Access restricted to authorized League of Customs clients."
         }, 403);
+      }
+      if (await isRateLimited(request, env)) {
+        return jsonResponse({ error: "Too many requests. Please wait a minute and try again." }, 429);
       }
     }
 
@@ -178,6 +215,27 @@ function resolveRoutes(regionRaw) {
 }
 
 async function riotFetch(endpointUrl, apiKey, retries = 2) {
+  // Serve from the Cloudflare edge cache first; the cache key is the Riot URL only (never the API key).
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKey = new Request(endpointUrl, { method: "GET" });
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return await hit.json();
+    } catch {}
+  }
+  const data = await riotFetchUncached(endpointUrl, apiKey, retries);
+  if (cache && data !== null && data !== undefined) {
+    try {
+      await cache.put(cacheKey, new Response(JSON.stringify(data), {
+        headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${riotCacheTtl(endpointUrl)}` }
+      }));
+    } catch {}
+  }
+  return data;
+}
+
+async function riotFetchUncached(endpointUrl, apiKey, retries = 2) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const resp = await fetch(endpointUrl, {
       headers: {
