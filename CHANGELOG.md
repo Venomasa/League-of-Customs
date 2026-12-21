@@ -4,6 +4,22 @@ All notable changes to **League of Customs** are documented here.
 
 ## [Unreleased]
 
+### Post-Game Analysis
+- When a game ends, Current Lobby opens a **post-game report**. It also opens any time from the new **LAST GAME** button.
+- **Your result:** Victory/Defeat, queue, duration, KDA, CS and damage, plus a grade from **S+ to D** with a 0-10 performance score and your rank out of 10.
+- **Performance score for all 10 players**, with **MVP** for the best player on the winning team and **ACE** for the best on the losing team. The score is role aware: supports are judged on vision and objectives instead of farm.
+- **Personal tips from your numbers:**
+  - CS/min against your role's target, with the gold you missed;
+  - deaths per 10 minutes;
+  - kill participation;
+  - damage share against gold share;
+  - vision and control wards;
+  - a direct comparison with your lane opponent (gold, CS, damage, vision).
+- **Full scoreboard** for both teams: KDA and KP, damage bars, CS/min, gold, vision and control wards, and items.
+- **Your trend:** the last 10 games analyzed on this PC (W/L, average score, CS/min), stored locally.
+- The report shows instantly from the end-of-game stats. It completes itself when the full match details reach the client's history. Remakes are not graded.
+- Fix: after a game ended, Current Lobby kept showing "LIVE MATCH (0:00)" with the old teams.
+
 ### Player Scouting (champ select, loading screen and live game)
 - Every player card in Current Lobby now shows a scouting row built from that player's last 20 games, read from the League client's own match history. No external API is used and there is no rate limit.
 - **Champion stats:** win rate, games and KDA on the champion they picked.

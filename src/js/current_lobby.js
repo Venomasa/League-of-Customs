@@ -63,16 +63,21 @@ function handleLcuEvent(evt) {
     const phase = evt.value || "None";
     window._lcuPhase = phase;
     if (typeof onBuildImportPhase === "function") onBuildImportPhase(phase);
+    if (typeof onPostGamePhase === "function") onPostGamePhase(phase, prev);
 
     const enteredMatch =
       (phase === "ChampSelect" && prev !== "ChampSelect") ||
-      (phase === "InProgress" && prev !== "InProgress" && prev !== "GameStart");
+      (phase === "InProgress" && prev !== "InProgress" && prev !== "GameStart") ||
+      (phase === "EndOfGame" && prev !== "EndOfGame");
     const autoOpen = typeof APP_SETTINGS === "undefined" || APP_SETTINGS.autoOpenLobbyIntel !== false;
 
     if (enteredMatch && autoOpen && !isLobbyPageActive() && typeof switchAppTab === "function") {
       switchAppTab("currentlobby"); // switching tabs triggers its own scan
       if (typeof showToast === "function") {
-        showToast(phase === "ChampSelect" ? "Champion select started: scouting players..." : "Game started: loading live match intel...");
+        showToast(
+          phase === "ChampSelect" ? "Champion select started: scouting players..."
+          : phase === "EndOfGame" ? "Game over: analyzing your performance..."
+          : "Game started: loading live match intel...");
       }
       return;
     }

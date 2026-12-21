@@ -2415,6 +2415,11 @@
             <span class="auto-refresh-label">Live Sync</span>
           </label>
 
+          <button class="btn btn-secondary btn-sm" id="btnPostGame" onclick="requestPostGame(0)" title="Analyze your most recent game: score, grade, tips and full scoreboard">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg>
+            <span>LAST GAME</span>
+          </button>
+
           <button class="btn btn-secondary btn-sm" id="btnCopyLobbyDiscord" onclick="copyLobbyToDiscord()" title="Copy teams and ranks formatted for Discord">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
             <span>COPY INTEL</span>
@@ -2426,6 +2431,9 @@
           </button>
         </div>
       </div>
+
+      <!-- Post-game analysis (auto after each game, or LAST GAME button) -->
+      <div id="postGamePanel" class="post-game-panel" style="display:none;"></div>
 
       <!-- Champion select: recommended build (OP.GG) with one-click / automatic import -->
       <div id="buildImportPanel" class="build-import-panel" style="display:none;"></div>
@@ -3117,6 +3125,7 @@
   <script src="js/current_lobby.js"></script>
   <script src="js/build_import.js"></script>
   <script src="js/scouting.js"></script>
+  <script src="js/post_game.js"></script>
   <script src="js/champion_lore_data.js"></script>
   <script src="js/comic_data.js"></script>
   <script src="js/lore.js"></script>
