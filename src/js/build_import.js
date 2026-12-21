@@ -355,6 +355,7 @@ function fetchChampionBuild() {
 }
 
 function handleChampionBuild(data) {
+  setTimeout(() => typeof pushOverlayModel === "function" && pushOverlayModel(), 0);
   if (!data || Number(data.requestId) !== BUILD_STATE.requestId) return; // stale answer
   BUILD_STATE.loading = false;
   if (!data.ok) {

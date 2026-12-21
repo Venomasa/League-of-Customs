@@ -369,6 +369,23 @@
                 </div>
               </div>
 
+              <!-- In-game overlay -->
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">In-Game Overlay (Ctrl+Shift+Z)</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Shows scouting for all 10 players and your build over the game during the loading screen and first 3 minutes. Press Ctrl+Shift+Z to show or hide it any time. To follow Riot's rules it only shows information available before the game: no timers and no live enemy data. Works in Borderless or Windowed mode, not exclusive Fullscreen.</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="settingOverlayEnabled" onchange="onSettingChange('overlayEnabled', this.checked)" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
               <!-- Auto-import builds -->
               <div class="settings-row">
                 <div class="settings-row-left">
@@ -3126,6 +3143,7 @@
   <script src="js/build_import.js"></script>
   <script src="js/scouting.js"></script>
   <script src="js/post_game.js"></script>
+  <script src="js/overlay.js"></script>
   <script src="js/champion_lore_data.js"></script>
   <script src="js/comic_data.js"></script>
   <script src="js/lore.js"></script>

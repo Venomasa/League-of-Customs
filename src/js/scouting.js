@@ -226,6 +226,7 @@ function handleScoutMessage(data) {
   });
   recomputePremades();
   applyScoutingToCards();
+  if (typeof pushOverlayModel === "function") pushOverlayModel();
 }
 
 // ---------------------------------------------------------------------------

@@ -1548,6 +1548,7 @@ const DEFAULT_SETTINGS = {
   autoConnectLcu: true, // boolean
   autoOpenLobbyIntel: true, // boolean: jump to Current Lobby when champ select / a game starts
   autoImportBuilds: true, // boolean: import OP.GG runes/spells/items when the pick is locked in
+  overlayEnabled: true, // boolean: in-game overlay with pre-game scouting + build (Ctrl+Shift+Z)
 };
 
 let APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS);
@@ -1608,6 +1609,9 @@ function applyAppSettings() {
 
   const lcuAutoToggle = document.getElementById("settingLcuAuto");
   if (lcuAutoToggle) lcuAutoToggle.checked = !!APP_SETTINGS.autoConnectLcu;
+  const overlayToggle = document.getElementById("settingOverlayEnabled");
+  if (overlayToggle) overlayToggle.checked = APP_SETTINGS.overlayEnabled !== false;
+  if (typeof syncOverlayEnabled === "function") syncOverlayEnabled();
   const autoImportToggle = document.getElementById("settingAutoImportBuilds");
   if (autoImportToggle) autoImportToggle.checked = APP_SETTINGS.autoImportBuilds !== false;
   const autoOpenToggle = document.getElementById("settingAutoOpenLobby");

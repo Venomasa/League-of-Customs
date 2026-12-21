@@ -444,6 +444,7 @@ function renderCurrentLobbyView(data) {
     requestScouting(data);
     if (typeof applyScoutingToCards === "function") applyScoutingToCards();
   }
+  if (typeof pushOverlayModel === "function") pushOverlayModel();
 }
 
 // ============================================================================
@@ -706,7 +707,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
 
       <div class="player-card-actions">
         ${liveStatsHtml}
-        ${!p.isBot ? `
+        ${p.hiddenByGame ? `<span class="bot-label-action" title="Riot hides teammates' names in ranked champion select">HIDDEN</span>` : !p.isBot ? `
           <button type="button" class="btn-inspect-profile" data-region-auto
             data-name="${safeSummoner}" data-tag="${safeTag}" data-region="${typeof scoutCurrentRegion === "function" ? scoutCurrentRegion() : "eune"}"
             onclick="inspectPlayerProfile(this.dataset.name, this.dataset.tag, this.dataset.region)"

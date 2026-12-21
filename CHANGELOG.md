@@ -4,6 +4,16 @@ All notable changes to **League of Customs** are documented here.
 
 ## [Unreleased]
 
+### In-Game Overlay
+- New overlay on top of the game with pre-game intel for all 10 players: champion, rank, win rate on that champion, recent win rate and tags (OTP, 1ST TIME, streaks, INACTIVE, DUO groups). Your OP.GG build line is included: skill max order, core items and boots.
+- Shown automatically on the loading screen and for the first 3 minutes. **Ctrl+Shift+Z** shows or hides it at any time.
+- Click-through and never takes keyboard focus. Only visible while the League game window is in front. Works in Borderless and Windowed modes; exclusive Fullscreen cannot show overlays.
+- Setting "In-Game Overlay" to turn it off.
+- **Riot policy:** the overlay only shows static data that was available before the game ("Game overlays that provide static data that is available prior to the game"). It shows no timers, no cooldown tracking and no live enemy information.
+
+### Riot Policy Compliance
+- Ranked champion select: players whose names the game hides (`nameVisibilityType: HIDDEN`) are no longer looked up, ranked or scouted. They show as "Hidden by Riot" with no profile button, as Riot's rule against identifying deliberately hidden players requires.
+
 ### Post-Game Analysis
 - When a game ends, Current Lobby opens a **post-game report**. It also opens any time from the new **LAST GAME** button.
 - **Your result:** Victory/Defeat, queue, duration, KDA, CS and damage, plus a grade from **S+ to D** with a 0-10 performance score and your rank out of 10.
