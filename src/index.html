@@ -369,6 +369,23 @@
                 </div>
               </div>
 
+              <!-- Auto-open lobby intel -->
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-row-label">Open Lobby Intel Automatically</span>
+                  <span class="settings-tooltip-wrap">
+                    <span class="settings-help-btn" tabindex="0">?</span>
+                    <span class="settings-tooltip-box">Jump to the Current Lobby tab and scout every player as soon as champion select or a game starts. The taskbar button flashes if the app is in the background.</span>
+                  </span>
+                </div>
+                <div class="settings-row-right">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="settingAutoOpenLobby" onchange="onSettingChange('autoOpenLobbyIntel', this.checked)" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
               <!-- LCU Check Connection -->
               <div class="settings-row" style="flex-direction:column; align-items:flex-start; gap:8px; border-bottom:none;">
                 <div style="display:flex; width:100%; justify-content:space-between; align-items:center;">
@@ -2376,9 +2393,9 @@
         </div>
 
         <div class="lobby-intel-controls">
-          <label class="lobby-auto-refresh-toggle" title="Automatically scan active game every 5 seconds">
-            <input type="checkbox" id="chkLobbyAutoRefresh" onchange="toggleLobbyAutoRefresh(this.checked)" />
-            <span class="auto-refresh-label">Auto-Refresh</span>
+          <label class="lobby-auto-refresh-toggle" title="Update instantly when the lobby, champion select or game changes in the League client">
+            <input type="checkbox" id="chkLobbyAutoRefresh" checked onchange="toggleLobbyAutoRefresh(this.checked)" />
+            <span class="auto-refresh-label">Live Sync</span>
           </label>
 
           <button class="btn btn-secondary btn-sm" id="btnCopyLobbyDiscord" onclick="copyLobbyToDiscord()" title="Copy teams and ranks formatted for Discord">

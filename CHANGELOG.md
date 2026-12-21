@@ -4,6 +4,14 @@ All notable changes to **League of Customs** are documented here.
 
 ## [Unreleased]
 
+### Live League Client Events (LCU WebSocket)
+- The app now keeps a live connection to the League client's event socket and reacts instantly to lobby, queue, champion select and game start instead of polling every 5 seconds.
+- **Auto-open Lobby Intel**: when champion select or a game starts, the app jumps to Current Lobby and scouts every player; the taskbar button flashes if the app is in the background. Toggle in Settings ("Open Lobby Intel Automatically").
+- Current Lobby badge shows the real client phase (In Lobby, In Queue, Champion Select, In Game, Post Game...) and flips to "Disconnected" the moment the client closes.
+- "Auto-Refresh" is now "Live Sync" and is on by default.
+- Lockfile lookup no longer scans every drive while League is closed (that ran on every lobby refresh).
+- Developer switches: `LOC_DEBUG_LCU=1` writes socket diagnostics to `%TEMP%\loc_lcu_events.log`; `LOC_REMOTE_DEBUG_PORT` exposes WebView DevTools on 127.0.0.1 for UI tests.
+
 ### Security
 - TLS certificate checks are back on for every remote host (GitHub, Riot, proxy, op.gg); only the local League client on 127.0.0.1 may use its self-signed certificate.
 - Auto-updater only accepts installers from this repository's GitHub releases, checks the file size, and verifies GitHub's SHA-256 digest before running the setup.

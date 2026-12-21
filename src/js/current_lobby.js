@@ -3,8 +3,88 @@
 // ============================================================================
 
 let _currentLobbyData = null;
-let _isLobbyAutoRefresh = false;
+let _isLobbyAutoRefresh = true;
 let _lobbyPollInterval = null;
+
+// ----------------------------------------------------------------------------
+// Live LCU events (pushed by the desktop host over the client's WebSocket)
+// ----------------------------------------------------------------------------
+window._lcuLive = false;        // true while the event socket is connected to the client
+window._lcuPhase = "None";      // last gameflow phase (Lobby, ChampSelect, InProgress, ...)
+let _lcuRefreshTimer = null;
+
+const LCU_PHASES_WITH_PLAYERS = ["Lobby", "Matchmaking", "ReadyCheck", "ChampSelect", "GameStart", "InProgress", "Reconnect"];
+const LCU_PHASE_LABELS = {
+  None: "In Menu",
+  Lobby: "In Lobby",
+  Matchmaking: "In Queue",
+  ReadyCheck: "Match Found",
+  ChampSelect: "Champion Select",
+  GameStart: "Loading Game",
+  InProgress: "In Game",
+  Reconnect: "Reconnecting",
+  WaitingForStats: "Waiting for Stats",
+  PreEndOfGame: "Game Ending",
+  EndOfGame: "Post Game",
+};
+
+function isLobbyPageActive() {
+  const page = document.getElementById("pageCurrentLobby");
+  return !!(page && page.classList.contains("active"));
+}
+
+// Coalesce bursts of events into one scan (scans look up every player's rank).
+function scheduleLobbyRefresh(delayMs) {
+  if (!_isLobbyAutoRefresh || !isLobbyPageActive()) return;
+  if (_lcuRefreshTimer) clearTimeout(_lcuRefreshTimer);
+  _lcuRefreshTimer = setTimeout(() => {
+    _lcuRefreshTimer = null;
+    fetchCurrentLobby(false);
+  }, delayMs);
+}
+
+function handleLcuEvent(evt) {
+  if (!evt || !evt.lcuEvent) return;
+
+  if (evt.lcuEvent === "connection") {
+    window._lcuLive = !!evt.connected;
+    if (!evt.connected) {
+      window._lcuPhase = "None";
+      if (isLobbyPageActive()) renderCurrentLobbyView({ status: "not_running" });
+    } else {
+      scheduleLobbyRefresh(300);
+    }
+    return;
+  }
+
+  if (evt.lcuEvent === "gameflow-phase") {
+    const prev = window._lcuPhase;
+    const phase = evt.value || "None";
+    window._lcuPhase = phase;
+
+    const enteredMatch =
+      (phase === "ChampSelect" && prev !== "ChampSelect") ||
+      (phase === "InProgress" && prev !== "InProgress" && prev !== "GameStart");
+    const autoOpen = typeof APP_SETTINGS === "undefined" || APP_SETTINGS.autoOpenLobbyIntel !== false;
+
+    if (enteredMatch && autoOpen && !isLobbyPageActive() && typeof switchAppTab === "function") {
+      switchAppTab("currentlobby"); // switching tabs triggers its own scan
+      if (typeof showToast === "function") {
+        showToast(phase === "ChampSelect" ? "Champion select started: scouting players..." : "Game started: loading live match intel...");
+      }
+      return;
+    }
+
+    // Live game data needs a moment to appear after loading starts.
+    scheduleLobbyRefresh(phase === "InProgress" || phase === "GameStart" ? 2500 : 400);
+    return;
+  }
+
+  if (evt.lcuEvent === "champ-select-update" || evt.lcuEvent === "lobby-update" || evt.lcuEvent === "champ-select-ended") {
+    scheduleLobbyRefresh(1200);
+  }
+}
+window.handleLcuEvent = handleLcuEvent;
 
 // Map champion name / id to local or CDN square icon
 function getChampionIconUrl(champName, champId) {
@@ -255,7 +335,7 @@ function renderCurrentLobbyView(data) {
   }
 
   if (data.status === "idle") {
-    if (statusBadge) statusBadge.innerHTML = `<span class="lobby-badge status-idle"><span class="pulse-dot"></span>Connected • In Menu</span>`;
+    if (statusBadge) statusBadge.innerHTML = `<span class="lobby-badge status-idle"><span class="pulse-dot"></span>Connected • ${LCU_PHASE_LABELS[window._lcuPhase] || "In Menu"}</span>`;
     if (modeBadge) modeBadge.style.display = "none";
     contentArea.style.display = "none";
     if (emptyState) {
@@ -657,15 +737,18 @@ function toggleLobbyAutoRefresh(enable) {
   }
 
   if (enable) {
-    if (typeof showToast === "function") showToast("Auto-refresh enabled (every 5 seconds)");
+    if (typeof showToast === "function") showToast("Live Sync on: updates as soon as the League client changes");
+    // Inside the desktop app, refreshes are driven by live client events (handleLcuEvent).
+    // Timed polling is kept only for the standalone browser fallback.
     _lobbyPollInterval = setInterval(() => {
+      if (window.chrome && window.chrome.webview) return;
       const page = document.getElementById("pageCurrentLobby");
       if (page && page.classList.contains("active")) {
         fetchCurrentLobby(false);
       }
     }, 5000);
   } else {
-    if (typeof showToast === "function") showToast("Auto-refresh paused");
+    if (typeof showToast === "function") showToast("Live Sync paused");
   }
 }
 

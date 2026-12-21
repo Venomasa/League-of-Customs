@@ -81,7 +81,9 @@ if (window.chrome && window.chrome.webview) {
         }
       }
       const data = typeof raw === "string" ? JSON.parse(raw) : raw;
-      if (data && data.injectType === "solo-loadout") {
+      if (data && data.lcuEvent) {
+        if (typeof handleLcuEvent === "function") handleLcuEvent(data);
+      } else if (data && data.injectType === "solo-loadout") {
         handleInjectResult(data);
       } else if (data && data.lobbyType === "current-lobby-data") {
         if (typeof handleCurrentLobbyResult === "function") {
@@ -1536,6 +1538,7 @@ const DEFAULT_SETTINGS = {
   rollAnimation: "normal", // "normal" | "instant"
   soundEnabled: true, // boolean
   autoConnectLcu: true, // boolean
+  autoOpenLobbyIntel: true, // boolean: jump to Current Lobby when champ select / a game starts
 };
 
 let APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS);
@@ -1596,6 +1599,8 @@ function applyAppSettings() {
 
   const lcuAutoToggle = document.getElementById("settingLcuAuto");
   if (lcuAutoToggle) lcuAutoToggle.checked = !!APP_SETTINGS.autoConnectLcu;
+  const autoOpenToggle = document.getElementById("settingAutoOpenLobby");
+  if (autoOpenToggle) autoOpenToggle.checked = APP_SETTINGS.autoOpenLobbyIntel !== false;
 
   // 5. Cloudflare Proxy
   const proxyToggle = document.getElementById("settingUseProxy");
@@ -1934,6 +1939,8 @@ function initApp() {
   if (window.chrome && window.chrome.webview) {
     try {
       window.chrome.webview.postMessage("load-user-data");
+      // Live League client events (gameflow, lobby, champ select) over the LCU WebSocket.
+      window.chrome.webview.postMessage("lcu-events-subscribe");
     } catch (e) {}
   }
 

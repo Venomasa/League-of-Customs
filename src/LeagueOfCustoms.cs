@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Venomasa")]
 [assembly: AssemblyProduct("League of Customs")]
-[assembly: AssemblyCopyright("Copyright © Venomasa 2026")]
+[assembly: AssemblyCopyright("Copyright آ© Venomasa 2026")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
@@ -99,6 +99,50 @@ namespace LoLRandomizer
         private static string _latestVerifiedLeaguePatch = "16.20.1";
         private const int FALLBACK_HTTP_PORT = 9137;
         private static readonly object _userDataLock = new object();
+        private LcuEventSocket _lcuEvents;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FLASHWINFO
+        {
+            public uint cbSize;
+            public IntPtr hwnd;
+            public uint dwFlags;
+            public uint uCount;
+            public uint dwTimeout;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        // Flash the taskbar button (until the window is focused) when champ select starts,
+        // so the lobby intel is one click away, like Porofessor's pop-up.
+        private void OnLcuPhaseChanged(string phase)
+        {
+            if (phase != "ChampSelect") return;
+            if (!_isRunning || this.IsDisposed || !this.IsHandleCreated) return;
+            try
+            {
+                this.BeginInvoke((Action)delegate
+                {
+                    try
+                    {
+                        if (GetForegroundWindow() == this.Handle) return;
+                        var fi = new FLASHWINFO();
+                        fi.cbSize = (uint)Marshal.SizeOf(typeof(FLASHWINFO));
+                        fi.hwnd = this.Handle;
+                        fi.dwFlags = 0x3 | 0xC; // FLASHW_ALL | FLASHW_TIMERNOFG
+                        fi.uCount = 5;
+                        fi.dwTimeout = 0;
+                        FlashWindowEx(ref fi);
+                    }
+                    catch { }
+                });
+            }
+            catch (InvalidOperationException) { }
+        }
 
         public static string AppVersionTag
         {
@@ -274,6 +318,13 @@ namespace LoLRandomizer
 
                 var options = new CoreWebView2EnvironmentOptions();
                 options.AdditionalBrowserArguments = "--disable-background-timer-throttling=false --disable-renderer-backgrounding=false";
+                // Developer-only: LOC_REMOTE_DEBUG_PORT=9333 exposes DevTools on 127.0.0.1 for automated UI tests.
+                string debugPort = Environment.GetEnvironmentVariable("LOC_REMOTE_DEBUG_PORT");
+                int dbgPort;
+                if (!string.IsNullOrEmpty(debugPort) && int.TryParse(debugPort, out dbgPort) && dbgPort > 1024 && dbgPort < 65536)
+                {
+                    options.AdditionalBrowserArguments += " --remote-debugging-address=127.0.0.1 --remote-debugging-port=" + dbgPort;
+                }
                 var env = await CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
                 await _webView.EnsureCoreWebView2Async(env);
 
@@ -376,7 +427,19 @@ namespace LoLRandomizer
                 string msg = e.TryGetWebMessageAsString();
                 if (string.IsNullOrEmpty(msg)) return;
 
-                if (msg == "minimize")
+                if (msg == "lcu-events-subscribe")
+                {
+                    if (_lcuEvents == null)
+                    {
+                        _lcuEvents = new LcuEventSocket(PostToWeb, OnLcuPhaseChanged);
+                        _lcuEvents.Start();
+                    }
+                    else
+                    {
+                        _lcuEvents.RepostState();
+                    }
+                }
+                else if (msg == "minimize")
                 {
                     this.WindowState = FormWindowState.Minimized;
                 }
@@ -1440,6 +1503,7 @@ namespace LoLRandomizer
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             _isRunning = false;
+            try { if (_lcuEvents != null) _lcuEvents.Stop(); } catch { }
             try
             {
                 if (_fallbackListener != null && _fallbackListener.IsListening)
@@ -1589,7 +1653,7 @@ namespace LoLRandomizer
                     return serializer.Serialize(new { error = "League Client lockfile not found. Make sure League is running and you are logged in." });
                 }
 
-                // Read lockfile with ReadWrite sharing — League Client holds it open
+                // Read lockfile with ReadWrite sharing â€” League Client holds it open
                 string lockContent;
                 using (var fs = new FileStream(lockfile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 using (var sr = new StreamReader(fs, Encoding.UTF8))
@@ -2592,7 +2656,37 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
             }
         }
 
-        private static string FindLockfile()
+        private static string _lastLockfilePath = null;
+
+        internal static bool IsLeagueClientRunning()
+        {
+            try
+            {
+                foreach (string n in new[] { "LeagueClientUx", "LeagueClient" })
+                {
+                    Process[] procs = Process.GetProcessesByName(n);
+                    bool any = procs.Length > 0;
+                    foreach (Process pr in procs) { try { pr.Dispose(); } catch { } }
+                    if (any) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        internal static string FindLockfile()
+        {
+            // The lockfile only exists while the client runs. Without this check every
+            // lobby refresh with League closed walked every fixed drive (slow, disk-heavy).
+            if (!IsLeagueClientRunning()) return null;
+            string cached = _lastLockfilePath;
+            if (cached != null && File.Exists(cached)) return cached;
+            string found = FindLockfileUncached();
+            if (found != null) _lastLockfilePath = found;
+            return found;
+        }
+
+        private static string FindLockfileUncached()
         {
             // 1. Ask the running LeagueClient process directly for its exe path.
             //    QueryFullProcessImageName only needs PROCESS_QUERY_LIMITED_INFORMATION
@@ -2605,7 +2699,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                     Process[] procs = Process.GetProcessesByName(procName);
                     if (procs.Length == 0) continue;
 
-                    // QueryFullProcessImageName — preferred, no admin required
+                    // QueryFullProcessImageName â€” preferred, no admin required
                     string exePath = GetProcessPath(procs[0].Id);
                     if (!string.IsNullOrEmpty(exePath))
                     {
@@ -2624,7 +2718,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 catch { }
             }
 
-            // 2. Registry — Riot writes the install Location here at install time
+            // 2. Registry â€” Riot writes the install Location here at install time
             try
             {
                 string[] regKeys = new string[]
@@ -2648,7 +2742,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
             }
             catch { }
 
-            // 3. True filesystem scan — no hardcoded sub-paths.
+            // 3. True filesystem scan â€” no hardcoded sub-paths.
             //    Walk every fixed drive, recursing into each top-level folder
             //    and any subfolder named "Riot*" or containing "Riot" in its name,
             //    looking for a directory named "League of Legends" that holds a lockfile.
@@ -4760,7 +4854,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
 
         #region Currently Lobby & Live Match Architecture (v0.7.1)
 
-        private static string LcuGet(string url, string authHeader, int timeoutMs = 3000)
+        internal static string LcuGet(string url, string authHeader, int timeoutMs = 3000)
         {
             try
             {
@@ -5849,5 +5943,242 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
         }
 
         #endregion
+    }
+    /// <summary>
+    /// Live connection to the League client's event WebSocket (wss://127.0.0.1:port/).
+    /// Pushes gameflow / lobby / champ-select changes to the page the moment they happen,
+    /// instead of the page polling every few seconds.
+    /// </summary>
+    internal class LcuEventSocket
+    {
+        private readonly Action<string> _post;
+        private readonly Action<string> _onPhase;
+        private volatile bool _running;
+        private Thread _thread;
+        private System.Net.WebSockets.ClientWebSocket _ws;
+        private readonly JavaScriptSerializer _ser = new JavaScriptSerializer();
+        private bool _lastConnected = false;
+        private string _lastPhase = null;
+        private DateTime _lastChampSelectPost = DateTime.MinValue;
+        private DateTime _lastLobbyPost = DateTime.MinValue;
+
+        private static readonly string[] Subscriptions = new[]
+        {
+            "OnJsonApiEvent_lol-gameflow_v1_gameflow-phase",
+            "OnJsonApiEvent_lol-champ-select_v1_session",
+            "OnJsonApiEvent_lol-lobby_v2_lobby"
+        };
+
+        public LcuEventSocket(Action<string> post, Action<string> onPhase)
+        {
+            _post = post;
+            _onPhase = onPhase;
+            _ser.MaxJsonLength = 20971520;
+        }
+
+        public bool IsConnected { get { return _lastConnected; } }
+
+        // Set LOC_DEBUG_LCU=1 to write connection diagnostics to %TEMP%\loc_lcu_events.log
+        private static readonly bool DebugLog = Environment.GetEnvironmentVariable("LOC_DEBUG_LCU") == "1";
+        private static void Log(string text)
+        {
+            if (!DebugLog) return;
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "loc_lcu_events.log"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + text + Environment.NewLine); } catch { }
+        }
+
+        public void Start()
+        {
+            if (_running) return;
+            _running = true;
+            _thread = new Thread(Run);
+            _thread.IsBackground = true;
+            _thread.Name = "LCU event socket";
+            _thread.Start();
+        }
+
+        public void Stop()
+        {
+            _running = false;
+            try
+            {
+                var ws = _ws;
+                if (ws != null) ws.Abort();
+            }
+            catch { }
+        }
+
+        public void RepostState()
+        {
+            PostConnection(_lastConnected, true);
+            if (_lastConnected && _lastPhase != null) PostEvent("gameflow-phase", _lastPhase);
+        }
+
+        private void Run()
+        {
+            while (_running)
+            {
+                try
+                {
+                    string lockfile = MainForm.FindLockfile();
+                    if (string.IsNullOrEmpty(lockfile))
+                    {
+                        PostConnection(false, false);
+                        SleepWhileRunning(3000);
+                        continue;
+                    }
+
+                    string lockContent;
+                    using (var fs = new FileStream(lockfile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    using (var sr = new StreamReader(fs, Encoding.UTF8))
+                    {
+                        lockContent = sr.ReadToEnd();
+                    }
+                    string[] parts = lockContent.Split(new char[] { ':' }, 5);
+                    int port;
+                    if (parts.Length < 4 || !int.TryParse(parts[2], out port))
+                    {
+                        SleepWhileRunning(2000);
+                        continue;
+                    }
+                    string password = parts[3];
+                    string authToken = Convert.ToBase64String(Encoding.ASCII.GetBytes("riot:" + password));
+
+                    RunSession(port, authToken);
+                }
+                catch (Exception ex) { Log("loop error: " + ex); }
+
+                PostConnection(false, false);
+                SleepWhileRunning(2000);
+            }
+        }
+
+        // authToken is the base64 "riot:password" value (LcuGet adds the "Basic " prefix itself).
+        private void RunSession(int port, string authToken)
+        {
+            string auth = "Basic " + authToken;
+            using (var ws = new System.Net.WebSockets.ClientWebSocket())
+            {
+                _ws = ws;
+                try
+                {
+                    ws.Options.SetRequestHeader("Authorization", auth);
+                    ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
+                    if (!ws.ConnectAsync(new Uri("wss://127.0.0.1:" + port + "/"), CancellationToken.None).Wait(6000)) return;
+                    if (ws.State != System.Net.WebSockets.WebSocketState.Open) return;
+
+                    foreach (string ev in Subscriptions)
+                    {
+                        byte[] sub = Encoding.UTF8.GetBytes("[5, \"" + ev + "\"]");
+                        ws.SendAsync(new ArraySegment<byte>(sub), System.Net.WebSockets.WebSocketMessageType.Text, true, CancellationToken.None).Wait(3000);
+                    }
+
+                    PostConnection(true, false);
+
+                    // Seed the current phase so the page is correct right after connecting.
+                    try
+                    {
+                        string phaseJson = MainForm.LcuGet("https://127.0.0.1:" + port + "/lol-gameflow/v1/gameflow-phase", authToken, 2500);
+                        if (!string.IsNullOrEmpty(phaseJson)) HandlePhase(phaseJson.Trim().Trim('"'));
+                    }
+                    catch { }
+
+                    var buffer = new byte[64 * 1024];
+                    var ms = new MemoryStream();
+                    while (_running && ws.State == System.Net.WebSockets.WebSocketState.Open)
+                    {
+                        var recv = ws.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                        recv.Wait();
+                        var res = recv.Result;
+                        if (res.MessageType == System.Net.WebSockets.WebSocketMessageType.Close) break;
+                        ms.Write(buffer, 0, res.Count);
+                        if (!res.EndOfMessage) continue;
+
+                        string text = Encoding.UTF8.GetString(ms.ToArray());
+                        ms.SetLength(0);
+                        if (text.Length > 0) HandleMessage(text);
+                    }
+                    Log("session ended, state=" + ws.State);
+                }
+                catch (Exception ex) { Log("session error: " + ex); }
+                finally
+                {
+                    _ws = null;
+                }
+            }
+        }
+
+        private void HandleMessage(string text)
+        {
+            object[] arr;
+            try { arr = _ser.Deserialize<object[]>(text); }
+            catch { return; }
+            if (arr == null || arr.Length < 3) return;
+            if (Convert.ToInt32(arr[0]) != 8) return;
+
+            string eventName = arr[1] as string ?? "";
+            var payload = arr[2] as Dictionary<string, object>;
+            if (payload == null) return;
+            object data = payload.ContainsKey("data") ? payload["data"] : null;
+            string eventType = payload.ContainsKey("eventType") ? Convert.ToString(payload["eventType"]) : "";
+
+            if (eventName.EndsWith("gameflow-phase"))
+            {
+                HandlePhase(eventType == "Delete" ? "None" : Convert.ToString(data));
+            }
+            else if (eventName.EndsWith("champ-select_v1_session"))
+            {
+                if (eventType == "Delete") { PostEvent("champ-select-ended", null); return; }
+                // Champ select fires many updates per second (hovers, timers): throttle.
+                if ((DateTime.UtcNow - _lastChampSelectPost).TotalMilliseconds < 900) return;
+                _lastChampSelectPost = DateTime.UtcNow;
+                PostEvent("champ-select-update", null);
+            }
+            else if (eventName.EndsWith("lobby_v2_lobby"))
+            {
+                if ((DateTime.UtcNow - _lastLobbyPost).TotalMilliseconds < 700) return;
+                _lastLobbyPost = DateTime.UtcNow;
+                PostEvent("lobby-update", eventType == "Delete" ? "deleted" : "updated");
+            }
+        }
+
+        private void HandlePhase(string phase)
+        {
+            if (string.IsNullOrEmpty(phase)) phase = "None";
+            if (phase == _lastPhase) return;
+            _lastPhase = phase;
+            PostEvent("gameflow-phase", phase);
+            try { if (_onPhase != null) _onPhase(phase); } catch { }
+        }
+
+        private void PostConnection(bool connected, bool force)
+        {
+            if (!force && connected == _lastConnected) return;
+            _lastConnected = connected;
+            if (!connected) _lastPhase = null;
+            _post(_ser.Serialize(new Dictionary<string, object>
+            {
+                { "lcuEvent", "connection" },
+                { "connected", connected }
+            }));
+        }
+
+        private void PostEvent(string name, string value)
+        {
+            _post(_ser.Serialize(new Dictionary<string, object>
+            {
+                { "lcuEvent", name },
+                { "value", value }
+            }));
+        }
+
+        private void SleepWhileRunning(int ms)
+        {
+            int waited = 0;
+            while (_running && waited < ms)
+            {
+                Thread.Sleep(200);
+                waited += 200;
+            }
+        }
     }
 }
