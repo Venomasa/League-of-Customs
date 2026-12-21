@@ -194,6 +194,17 @@ export default {
   }
 };
 
+// Values from the query string end up inside Riot API paths. Accept only the real
+// formats so nobody can walk to other Riot endpoints with this worker's API key.
+const PUUID_RE = /^[A-Za-z0-9_-]{40,100}$/;
+const MATCH_ID_RE = /^[A-Z0-9]{2,6}_\d{5,15}$/;
+
+function clampInt(raw, def, min, max) {
+  const n = parseInt(raw, 10);
+  if (!Number.isFinite(n)) return def;
+  return Math.max(min, Math.min(max, n));
+}
+
 function jsonResponse(data, status = 200, cacheSeconds = 0) {
   const headers = {
     ...CORS_HEADERS,
@@ -543,10 +554,11 @@ function formatMatch(match, puuid) {
 async function handleMatches(url, env, ctx) {
   const puuid = url.searchParams.get("puuid");
   const regionRaw = url.searchParams.get("region") || "eune";
-  const start = parseInt(url.searchParams.get("start") || "0", 10);
-  const count = Math.min(20, parseInt(url.searchParams.get("count") || "20", 10));
+  const start = clampInt(url.searchParams.get("start"), 0, 0, 1000);
+  const count = clampInt(url.searchParams.get("count"), 20, 1, 20);
 
   if (!puuid) return jsonResponse({ error: "Missing 'puuid' query parameter" }, 400);
+  if (!PUUID_RE.test(puuid)) return jsonResponse({ error: "Invalid 'puuid'" }, 400);
 
   const { regional } = resolveRoutes(regionRaw);
   const matchIds = await riotFetch(`https://${regional}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}`, env.RIOT_API_KEY);
@@ -578,6 +590,7 @@ async function handleMatchDetail(url, env, ctx) {
   const matchId = url.searchParams.get("matchId");
   const regionRaw = url.searchParams.get("region") || "eune";
   if (!matchId) return jsonResponse({ error: "Missing 'matchId' parameter" }, 400);
+  if (!MATCH_ID_RE.test(matchId)) return jsonResponse({ error: "Invalid 'matchId'" }, 400);
 
   const { regional } = resolveRoutes(regionRaw);
 
@@ -646,6 +659,7 @@ async function handleMastery(url, env, ctx) {
   const puuid = url.searchParams.get("puuid");
   const regionRaw = url.searchParams.get("region") || "eune";
   if (!puuid) return jsonResponse({ error: "Missing 'puuid' parameter" }, 400);
+  if (!PUUID_RE.test(puuid)) return jsonResponse({ error: "Invalid 'puuid'" }, 400);
 
   const { platform } = resolveRoutes(regionRaw);
   const masteries = await riotFetch(`https://${platform}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}/top?count=10`, env.RIOT_API_KEY);

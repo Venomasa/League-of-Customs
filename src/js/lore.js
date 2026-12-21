@@ -1258,9 +1258,9 @@ function renderLoreHub() {
 
         <!-- Card 6: Cosmic Timeline -->
         <div class="lore-portal-card" onclick="switchLoreSubTab('timeline')">
-          <div class="lore-portal-cover" style="background-image: url('assets/covers/targon.jpg');">
+          <div class="lore-portal-cover" style="background-image: url('assets/covers/mount-targon.jpg');">
             <span class="lore-portal-tag">15 COSMIC EPOCHS</span>
-            <img src="assets/icons/crests/targon.png" class="lore-portal-crest" alt="Timeline">
+            <img src="assets/icons/crests/mount-targon.png" class="lore-portal-crest" alt="Timeline">
           </div>
           <div class="lore-portal-body">
             <h3 class="lore-portal-title">Timeline of the Ages</h3>

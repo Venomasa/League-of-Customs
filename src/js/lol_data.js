@@ -243,6 +243,36 @@ function getRoleIcon(role){
 
 }
 
+// Removes anything that can run code from outside HTML (patch articles, cached pages):
+// script-like elements, on* handlers and javascript:/vbscript:/data: links.
+// Returns a DocumentFragment ready to append. <template> keeps the markup inert while cleaning.
+function sanitizeHtmlFragment(html){
+  const tpl = document.createElement("template");
+  tpl.innerHTML = String(html || "");
+  tpl.content.querySelectorAll("script,iframe,frame,frameset,object,embed,applet,form,base,meta,link,noscript,portal").forEach(function(el){ el.remove(); });
+  tpl.content.querySelectorAll("*").forEach(function(el){
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      const val = String(attr.value || "").replace(/[\u0000-\u0020]/g, "").toLowerCase();
+      if (name.startsWith("on") || name === "formaction" || name === "srcdoc") { el.removeAttribute(attr.name); continue; }
+      if ((name === "href" || name === "src" || name === "xlink:href" || name === "action" || name === "poster") &&
+          (val.startsWith("javascript:") || val.startsWith("vbscript:") || (val.startsWith("data:") && !val.startsWith("data:image/")))) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return tpl.content;
+}
+
+// localStorage.setItem that survives a full store: on QuotaExceeded it drops the
+// oldest cached player profiles (never favorites or the default) and retries once,
+// so settings, favorites and match history keep saving.
+function safeLocalStorageSet(key, value){
+  try { localStorage.setItem(key, value); return true; } catch (e) {}
+  try { if (typeof pruneProfileCache === "function") pruneProfileCache(0, key); } catch (e) {}
+  try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
+}
+
 function escapeHtml(s){
 
   if (s === null || s === undefined) return "";

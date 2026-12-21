@@ -346,7 +346,9 @@ namespace LoLRandomizer
                 await _webView.EnsureCoreWebView2Async(env);
 
                 _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
-                _webView.CoreWebView2.Settings.AreDevToolsEnabled = true;
+                // DevTools (F12) only for development: LOC_DEVTOOLS=1 or the remote debug port.
+                _webView.CoreWebView2.Settings.AreDevToolsEnabled =
+                    Environment.GetEnvironmentVariable("LOC_DEVTOOLS") == "1" || !string.IsNullOrEmpty(debugPort);
                 _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 _webView.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
 
@@ -395,6 +397,21 @@ namespace LoLRandomizer
                 };
 
                 _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+                ThreadPool.QueueUserWorkItem(delegate { TrimImageCache(); });
+
+                // The window only ever shows the app's own page. Any other navigation (a stray
+                // link, injected content, a redirect) opens in the default browser instead, so
+                // no outside page can load here and reach the native bridge.
+                _webView.CoreWebView2.NavigationStarting += delegate (object s, CoreWebView2NavigationStartingEventArgs args)
+                {
+                    string target = args.Uri ?? "";
+                    if (IsAppPageUri(target)) return;
+                    args.Cancel = true;
+                    if (IsSafeWebUrl(target))
+                    {
+                        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch { }
+                    }
+                };
 
                 string localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "src", "index.html");
                 if (!File.Exists(localPath))
@@ -419,15 +436,18 @@ namespace LoLRandomizer
 
                 if (File.Exists(localPath))
                 {
-                    _webView.CoreWebView2.Navigate(new Uri(localPath).AbsoluteUri);
+                    _appPageUri = new Uri(localPath).AbsoluteUri;
+                    _webView.CoreWebView2.Navigate(_appPageUri);
                 }
                 else if (_embeddedHtml != null && _embeddedHtml.Length > 0)
                 {
                     string html = Encoding.UTF8.GetString(_embeddedHtml);
+                    _appPageIsString = true;
                     _webView.CoreWebView2.NavigateToString(html);
                 }
                 else
                 {
+                    _appPageIsString = true;
                     _webView.CoreWebView2.NavigateToString("<html><body style='background:#010a13;color:#f0e6d3;font-family:sans-serif;'><h3>League of Customs: index.html not found.</h3></body></html>");
                 }
             }
@@ -437,10 +457,27 @@ namespace LoLRandomizer
             }
         }
 
+        // The app's own page: a file URI (without #fragment or ?query), or the in-memory page.
+        private string _appPageUri;
+        private bool _appPageIsString;
+
+        private bool IsAppPageUri(string uri)
+        {
+            if (string.IsNullOrEmpty(uri)) return false;
+            if (_appPageIsString && (uri == "about:blank" || uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase))) return true;
+            if (_appPageUri == null) return false;
+            string bare = uri;
+            int cut = bare.IndexOfAny(new[] { '#', '?' });
+            if (cut >= 0) bare = bare.Substring(0, cut);
+            return string.Equals(bare, _appPageUri, StringComparison.OrdinalIgnoreCase);
+        }
+
         private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             try
             {
+                // Only the app's own page may drive the native bridge.
+                if (!IsAppPageUri(e.Source)) return;
                 string msg = e.TryGetWebMessageAsString();
                 if (string.IsNullOrEmpty(msg)) return;
 
@@ -560,6 +597,12 @@ namespace LoLRandomizer
                                 filename = filename.Replace(c, '_');
                             }
                             if (string.IsNullOrWhiteSpace(filename)) filename = "image.png";
+                            // Only ever save images: never let the page drop an .exe/.bat/.lnk into Downloads.
+                            string wantExt = (Path.GetExtension(filename) ?? "").ToLowerInvariant();
+                            if (Array.IndexOf(new[] { ".png", ".jpg", ".jpeg", ".webp", ".gif" }, wantExt) < 0)
+                            {
+                                filename = Path.GetFileNameWithoutExtension(filename) + ".png";
+                            }
 
                             string downloadsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
                             if (!Directory.Exists(downloadsFolder))
@@ -4659,7 +4702,10 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
             Uri u = new Uri(uri);
             string cleanHost = u.Host.Replace('.', '_');
             string path = u.AbsolutePath.TrimStart('/');
-            string combined = Path.Combine(imgDir, cleanHost, path.Replace('/', Path.DirectorySeparatorChar));
+            string combined = Path.GetFullPath(Path.Combine(imgDir, cleanHost, path.Replace('/', Path.DirectorySeparatorChar)));
+            // Never read or write outside the image cache folder.
+            string root = Path.GetFullPath(imgDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!combined.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
             return combined;
         }
 
@@ -4696,30 +4742,44 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 if (string.IsNullOrEmpty(uri)) return;
 
                 string localFile = GetLocalImageCachePath(uri);
+                if (localFile == null) return;
                 if (File.Exists(localFile))
                 {
                     var fi = new FileInfo(localFile);
                     if (fi.Length > 0)
                     {
+                        // Read the file off the UI thread; build the response back on it.
                         var deferral = e.GetDeferral();
-                        try
+                        var args = e;
+                        ThreadPool.QueueUserWorkItem(delegate
                         {
-                            byte[] data = File.ReadAllBytes(localFile);
-                            var ms = new MemoryStream(data);
-                            string ext = Path.GetExtension(localFile).ToLowerInvariant();
-                            string mime = "image/png";
-                            if (ext == ".jpg" || ext == ".jpeg") mime = "image/jpeg";
-                            else if (ext == ".webp") mime = "image/webp";
-                            else if (ext == ".svg") mime = "image/svg+xml";
-                            else if (ext == ".gif") mime = "image/gif";
-
-                            e.Response = _webView.CoreWebView2.Environment.CreateWebResourceResponse(ms, 200, "OK", "Content-Type: " + mime + "\\r\\nAccess-Control-Allow-Origin: *\\r\\nCache-Control: public, max-age=31536000");
-                        }
-                        catch { }
-                        finally
-                        {
-                            deferral.Complete();
-                        }
+                            byte[] data = null;
+                            try { data = File.ReadAllBytes(localFile); } catch { }
+                            try
+                            {
+                                this.BeginInvoke((Action)delegate
+                                {
+                                    try
+                                    {
+                                        if (data != null && data.Length > 0 && _webView != null && _webView.CoreWebView2 != null)
+                                        {
+                                            string ext = Path.GetExtension(localFile).ToLowerInvariant();
+                                            string mime = "image/png";
+                                            if (ext == ".jpg" || ext == ".jpeg") mime = "image/jpeg";
+                                            else if (ext == ".webp") mime = "image/webp";
+                                            else if (ext == ".svg") mime = "image/svg+xml";
+                                            else if (ext == ".gif") mime = "image/gif";
+                                            args.Response = _webView.CoreWebView2.Environment.CreateWebResourceResponse(
+                                                new MemoryStream(data), 200, "OK",
+                                                "Content-Type: " + mime + "\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: public, max-age=31536000");
+                                        }
+                                    }
+                                    catch { }
+                                    finally { deferral.Complete(); }
+                                });
+                            }
+                            catch { try { deferral.Complete(); } catch { } }
+                        });
                         return;
                     }
                 }
@@ -4729,6 +4789,31 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 {
                     try { CacheImageLocally(uri, localFile); } catch { }
                 });
+            }
+            catch { }
+        }
+
+        // The image cache only grows as you browse (1,400+ files after a few sessions).
+        // Keep it under a cap by deleting the oldest downloads first; runs once per launch.
+        private const long ImageCacheMaxBytes = 300L * 1024 * 1024;
+
+        private static void TrimImageCache()
+        {
+            try
+            {
+                string dir = GetImagesCacheDir();
+                if (!Directory.Exists(dir)) return;
+                var files = new DirectoryInfo(dir).GetFiles("*", SearchOption.AllDirectories);
+                long total = 0;
+                foreach (var f in files) total += f.Length;
+                if (total <= ImageCacheMaxBytes) return;
+                Array.Sort(files, delegate (FileInfo a, FileInfo b) { return a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc); });
+                long target = ImageCacheMaxBytes * 8 / 10;
+                foreach (var f in files)
+                {
+                    if (total <= target) break;
+                    try { long len = f.Length; f.Delete(); total -= len; } catch { }
+                }
             }
             catch { }
         }
@@ -4901,7 +4986,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                             {
                                 string imgUrl = "https://ddragon.leagueoflegends.com/cdn/" + patchVer + "/img/champion/" + cid + ".png";
                                 string imgPath = GetLocalImageCachePath(imgUrl);
-                                if (!File.Exists(imgPath))
+                                if (imgPath != null && !File.Exists(imgPath))
                                 {
                                     CacheImageLocally(imgUrl, imgPath);
                                 }

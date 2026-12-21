@@ -89,7 +89,7 @@ namespace LoLRandomizer
             _timer = new System.Windows.Forms.Timer();
             _timer.Interval = 400;
             _timer.Tick += delegate { UpdateVisibility(); };
-            _timer.Start();
+            // Only polls the game window while a game is running (see SetPhase).
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -148,6 +148,7 @@ namespace LoLRandomizer
             }
             _phase = phase ?? "None";
             UpdateVisibility();
+            if (inGame) _timer.Start(); else _timer.Stop();
         }
 
         public void SetModel(string json)

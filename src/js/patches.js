@@ -490,7 +490,8 @@ function renderPatchDetail(detail) {
       '<img loading="lazy" decoding="async" ',
     );
 
-    bodyEl.innerHTML = cleanedHtml;
+    bodyEl.innerHTML = "";
+    bodyEl.appendChild(sanitizeHtmlFragment(cleanedHtml));
 
     // Format and structure patch DOM (group icons with titles, untrap abilities from quotes, style arrows)
     formatPatchContentDom(bodyEl);

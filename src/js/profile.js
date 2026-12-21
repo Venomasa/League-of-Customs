@@ -1,3 +1,39 @@
+// Each cached profile is ~50-60 KB and localStorage holds about 5 MB, so keep only the
+// most recent searches. Favorites and the default profile are never removed.
+const PROFILE_CACHE_MAX = 25;
+
+function pruneProfileCache(keep, exceptKey) {
+  const protectedKeys = new Set();
+  if (exceptKey) protectedKeys.add(exceptKey);
+  try {
+    const favs = typeof getFavoriteProfiles === "function" ? getFavoriteProfiles() : [];
+    const def = JSON.parse(localStorage.getItem("loc_default_profile") || "null");
+    for (const f of def ? favs.concat([def]) : favs) {
+      if (!f || !f.name || !f.tag) continue;
+      const reg = (f.region || "eune").toLowerCase();
+      protectedKeys.add(`loc_prof_${reg}:${f.name.toLowerCase()}#${f.tag.toLowerCase()}`);
+    }
+  } catch (e) {}
+  const entries = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith("loc_prof_") || protectedKeys.has(k)) continue;
+    const head = (localStorage.getItem(k) || "").slice(0, 40);
+    const m = head.match(/"timestamp":(\d+)/);
+    entries.push({ k: k, t: m ? +m[1] : 0 });
+  }
+  // keep = 0 means "the store is full": free the older half.
+  const limit = keep > 0 ? keep : Math.floor(entries.length / 2);
+  if (entries.length <= limit) return 0;
+  entries.sort((a, b) => b.t - a.t);
+  const drop = entries.slice(limit);
+  drop.forEach((e) => {
+    try { localStorage.removeItem(e.k); } catch (err) {}
+    if (typeof _cachedProfiles !== "undefined") delete _cachedProfiles[e.k.slice("loc_prof_".length)];
+  });
+  return drop.length;
+}
+
 function getProfileDDragonVersion() {
   return typeof LOL_DATA !== "undefined" && LOL_DATA.version
     ? LOL_DATA.version
@@ -144,12 +180,11 @@ function handleProfileResult(data) {
       timestamp: Date.now(),
       data: data,
     };
-    try {
-      localStorage.setItem(
-        "loc_prof_" + cacheKey,
-        JSON.stringify({ timestamp: Date.now(), data: data }),
-      );
-    } catch (e) {}
+    safeLocalStorageSet(
+      "loc_prof_" + cacheKey,
+      JSON.stringify({ timestamp: Date.now(), data: data }),
+    );
+    pruneProfileCache(PROFILE_CACHE_MAX, "loc_prof_" + cacheKey);
   }
 
   status.className = "profile-status-bar";

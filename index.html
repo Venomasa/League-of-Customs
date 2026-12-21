@@ -15826,6 +15826,36 @@ function getRoleIcon(role){
 
 }
 
+// Removes anything that can run code from outside HTML (patch articles, cached pages):
+// script-like elements, on* handlers and javascript:/vbscript:/data: links.
+// Returns a DocumentFragment ready to append. <template> keeps the markup inert while cleaning.
+function sanitizeHtmlFragment(html){
+  const tpl = document.createElement("template");
+  tpl.innerHTML = String(html || "");
+  tpl.content.querySelectorAll("script,iframe,frame,frameset,object,embed,applet,form,base,meta,link,noscript,portal").forEach(function(el){ el.remove(); });
+  tpl.content.querySelectorAll("*").forEach(function(el){
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      const val = String(attr.value || "").replace(/[\u0000-\u0020]/g, "").toLowerCase();
+      if (name.startsWith("on") || name === "formaction" || name === "srcdoc") { el.removeAttribute(attr.name); continue; }
+      if ((name === "href" || name === "src" || name === "xlink:href" || name === "action" || name === "poster") &&
+          (val.startsWith("javascript:") || val.startsWith("vbscript:") || (val.startsWith("data:") && !val.startsWith("data:image/")))) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return tpl.content;
+}
+
+// localStorage.setItem that survives a full store: on QuotaExceeded it drops the
+// oldest cached player profiles (never favorites or the default) and retries once,
+// so settings, favorites and match history keep saving.
+function safeLocalStorageSet(key, value){
+  try { localStorage.setItem(key, value); return true; } catch (e) {}
+  try { if (typeof pruneProfileCache === "function") pruneProfileCache(0, key); } catch (e) {}
+  try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
+}
+
 function escapeHtml(s){
 
   if (s === null || s === undefined) return "";
@@ -30579,9 +30609,9 @@ function renderLoreHub() {
 
         <!-- Card 6: Cosmic Timeline -->
         <div class="lore-portal-card" onclick="switchLoreSubTab('timeline')">
-          <div class="lore-portal-cover" style="background-image: url('assets/covers/targon.jpg');">
+          <div class="lore-portal-cover" style="background-image: url('assets/covers/mount-targon.jpg');">
             <span class="lore-portal-tag">15 COSMIC EPOCHS</span>
-            <img src="assets/icons/crests/targon.png" class="lore-portal-crest" alt="Timeline">
+            <img src="assets/icons/crests/mount-targon.png" class="lore-portal-crest" alt="Timeline">
           </div>
           <div class="lore-portal-body">
             <h3 class="lore-portal-title">Timeline of the Ages</h3>
@@ -35234,6 +35264,42 @@ function copySoloDiscord() {
 
 </script>
   <script>
+// Each cached profile is ~50-60 KB and localStorage holds about 5 MB, so keep only the
+// most recent searches. Favorites and the default profile are never removed.
+const PROFILE_CACHE_MAX = 25;
+
+function pruneProfileCache(keep, exceptKey) {
+  const protectedKeys = new Set();
+  if (exceptKey) protectedKeys.add(exceptKey);
+  try {
+    const favs = typeof getFavoriteProfiles === "function" ? getFavoriteProfiles() : [];
+    const def = JSON.parse(localStorage.getItem("loc_default_profile") || "null");
+    for (const f of def ? favs.concat([def]) : favs) {
+      if (!f || !f.name || !f.tag) continue;
+      const reg = (f.region || "eune").toLowerCase();
+      protectedKeys.add(`loc_prof_${reg}:${f.name.toLowerCase()}#${f.tag.toLowerCase()}`);
+    }
+  } catch (e) {}
+  const entries = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith("loc_prof_") || protectedKeys.has(k)) continue;
+    const head = (localStorage.getItem(k) || "").slice(0, 40);
+    const m = head.match(/"timestamp":(\d+)/);
+    entries.push({ k: k, t: m ? +m[1] : 0 });
+  }
+  // keep = 0 means "the store is full": free the older half.
+  const limit = keep > 0 ? keep : Math.floor(entries.length / 2);
+  if (entries.length <= limit) return 0;
+  entries.sort((a, b) => b.t - a.t);
+  const drop = entries.slice(limit);
+  drop.forEach((e) => {
+    try { localStorage.removeItem(e.k); } catch (err) {}
+    if (typeof _cachedProfiles !== "undefined") delete _cachedProfiles[e.k.slice("loc_prof_".length)];
+  });
+  return drop.length;
+}
+
 function getProfileDDragonVersion() {
   return typeof LOL_DATA !== "undefined" && LOL_DATA.version
     ? LOL_DATA.version
@@ -35380,12 +35446,11 @@ function handleProfileResult(data) {
       timestamp: Date.now(),
       data: data,
     };
-    try {
-      localStorage.setItem(
-        "loc_prof_" + cacheKey,
-        JSON.stringify({ timestamp: Date.now(), data: data }),
-      );
-    } catch (e) {}
+    safeLocalStorageSet(
+      "loc_prof_" + cacheKey,
+      JSON.stringify({ timestamp: Date.now(), data: data }),
+    );
+    pruneProfileCache(PROFILE_CACHE_MAX, "loc_prof_" + cacheKey);
   }
 
   status.className = "profile-status-bar";
@@ -39253,7 +39318,8 @@ function renderPatchDetail(detail) {
       '<img loading="lazy" decoding="async" ',
     );
 
-    bodyEl.innerHTML = cleanedHtml;
+    bodyEl.innerHTML = "";
+    bodyEl.appendChild(sanitizeHtmlFragment(cleanedHtml));
 
     // Format and structure patch DOM (group icons with titles, untrap abilities from quotes, style arrows)
     formatPatchContentDom(bodyEl);
