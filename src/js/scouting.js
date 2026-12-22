@@ -9,6 +9,7 @@
 const SCOUT_STATE = {
   data: {}, // puuid -> { games: [...], platformId, mastery, fetchedAt, error }
   champOf: {}, // puuid -> championId currently picked
+  roleOf: {}, // puuid -> role in this game, when the client says it
   teamOf: {}, // puuid -> "ally" | "enemy"
   asked: {}, // request number -> the players it asked for
   premadeOf: {}, // puuid -> group number (1, 2, ...)
@@ -75,10 +76,67 @@ function queueGroupFor(queueId) {
   return ["ranked", "rift", "aram", "mayhem", "arena", "urf"].find((g) => QUEUE_GROUPS[g].ids.includes(q)) || null;
 }
 
+// Averages per role: 82 Summoner's Rift games of 15 minutes and more (ranked and normal, December 2026).
+// CS, damage to champions and vision score per minute, deaths in 30 minutes.
+const ROLE_AVERAGES = {
+  top: { cs: 6.8, dmg: 820, vis: 0.8, deaths: 6.6 },
+  jungle: { cs: 6.5, dmg: 690, vis: 1.05, deaths: 6.5 },
+  mid: { cs: 6.7, dmg: 860, vis: 0.75, deaths: 7.0 },
+  adc: { cs: 7.2, dmg: 910, vis: 0.75, deaths: 7.3 },
+  support: { cs: 1.3, dmg: 440, vis: 2.4, deaths: 7.6 },
+};
+const MIN_ROLE_GAMES = 8; // for averages; how much they may be off by chance decides the limits in scoutStyle
+
+function scoutRole(name) {
+  const r = String(name || "").toLowerCase();
+  return { middle: "mid", bottom: "adc", bot: "adc", utility: "support" }[r] || (ROLE_AVERAGES[r] ? r : null);
+}
+
+// The role of a past game: certain from Smite, the role quest or the support item, else the champion's usual lane.
+function scoutGameRole(g) {
+  if (!Array.isArray(g.s) || !QUEUE_GROUPS.rift.ids.includes(Number(g.q))) return null;
+  const champ = typeof lolChampionById === "function" ? lolChampionById(g.c) : null;
+  return lolProvenRole({ questItem: g.qi, spells: g.s, items: g.it }) || scoutRole(champ && champ.lanes && champ.lanes[0]);
+}
+
+// { roles: [{ role, n, share }], role, offRole, averages } from Summoner's Rift games. playing: the role in this game.
+function scoutRoles(games, playing) {
+  const known = games.map((g) => ({ g, role: scoutGameRole(g) })).filter((x) => x.role);
+  const count = {};
+  known.forEach((x) => (count[x.role] = (count[x.role] || 0) + 1));
+  const roles = Object.keys(count).map((role) => ({ role, n: count[role], share: count[role] / known.length })).sort((a, b) => b.n - a.n);
+  const now = scoutRole(playing);
+  const out = { roles, role: now || (roles[0] && roles[0].role) || null, offRole: false, averages: null };
+  out.offRole = !!now && known.length >= 15 && (count[now] || 0) / known.length <= 0.1;
+  const own = known.filter((x) => x.role === out.role && Number(x.g.d) >= 900).map((x) => x.g);
+  if (own.length >= MIN_ROLE_GAMES) {
+    const sum = (key) => own.reduce((s, g) => s + (Number(g[key]) || 0), 0);
+    const minutes = sum("d") / 60;
+    out.averages = { games: own.length, cs: sum("cs") / minutes, dmg: sum("dm") / minutes, vis: sum("vs") / minutes, deaths: (sum("de") / minutes) * 30 };
+  }
+  return out;
+}
+
+// What stands out against the average of the role, the clearest first.
+function scoutStyle(a) {
+  if (!a || !a.averages) return [];
+  const v = a.averages, base = ROLE_AVERAGES[a.role];
+  const about = `average of ${v.games} games as ${a.role}, usual for the role: `;
+  const list = [
+    { over: v.cs / base.cs / 1.2, cls: "style", label: "HIGH CS", title: `${v.cs.toFixed(1)} CS per minute, ${about}${base.cs}` },
+    { over: v.dmg / base.dmg / 1.3, cls: "style", label: "HIGH DAMAGE", title: `${Math.round(v.dmg)} damage to champions per minute, ${about}${base.dmg}` },
+    { over: v.vis / base.vis / 1.35, cls: "style", label: "HIGH VISION", title: `${v.vis.toFixed(1)} vision score per minute, ${about}${base.vis}` },
+    { over: base.deaths / Math.max(0.1, v.deaths) / 1.35, cls: "style", label: "FEW DEATHS", title: `${v.deaths.toFixed(1)} deaths in 30 minutes, ${about}${base.deaths}` },
+    { over: v.deaths / base.deaths / 1.35, cls: "deaths", label: "MANY DEATHS", title: `${v.deaths.toFixed(1)} deaths in 30 minutes, ${about}${base.deaths}` },
+  ];
+  if (a.role === "support") list.shift(); // supports leave the CS to others
+  return list.filter((t) => t.over >= 1).sort((x, y) => y.over - x.over).slice(0, 2);
+}
+
 // At least this many comparable games, otherwise fall back to every queue.
 const MIN_QUEUE_SAMPLE = 6;
 
-function analyzeScout(games, championId, mastery, queueId) {
+function analyzeScout(games, championId, mastery, queueId, playing) {
   const all = (games || []).filter((g) => !isScoutRemake(g)).sort((a, b) => Number(b.t) - Number(a.t));
   let valid = all;
   let scope = "All";
@@ -110,6 +168,10 @@ function analyzeScout(games, championId, mastery, queueId) {
     firstTime: false,
     daysSinceLast: null,
     masteryPoints: null,
+    roles: [],
+    role: null,
+    offRole: false,
+    averages: null,
   };
   if (mastery && championId && mastery[String(championId)] !== undefined) {
     out.masteryPoints = Number(mastery[String(championId)]) || 0;
@@ -153,6 +215,9 @@ function analyzeScout(games, championId, mastery, queueId) {
     // "First time" only when we have a real sample and no mastery says otherwise.
     out.firstTime = n >= 10 && out.champGames === 0 && (out.masteryPoints === null || out.masteryPoints < 10000);
   }
+
+  // Roles and averages belong to Summoner's Rift.
+  if ([null, "ranked", "rift"].includes(queueGroupFor(queueId))) Object.assign(out, scoutRoles(all, playing));
 
   // Inactivity is about the player, not the queue.
   out.daysSinceLast = (Date.now() - Number(all[0].t)) / 86400000;
@@ -202,6 +267,7 @@ function detectPremades(teams, gamesByPuuid, maxGroup = 5) {
 function scoutTags(a) {
   const tags = [];
   if (!a || !a.games) return tags;
+  if (a.offRole) tags.push({ cls: "offrole", label: "OFF ROLE", title: `Mostly plays ${a.roles.slice(0, 2).map((r) => `${r.role} (${Math.round(r.share * 100)}%)`).join(" and ")}` });
   if (a.isOtp) tags.push({ cls: "otp", label: "OTP", title: `Played this champion in ${Math.round(a.mainShare * 100)}% of the last ${a.games} games` });
   else if (a.isMain) tags.push({ cls: "main", label: "MAIN", title: `${a.champGames} of the last ${a.games} games on this champion` });
   if (a.firstTime) tags.push({ cls: "first", label: "FIRST TIME?", title: `Not played in the last ${a.games} games` });
@@ -212,6 +278,7 @@ function scoutTags(a) {
         : { cls: "cold", label: `${a.streak.count}L STREAK`, title: `Lost the last ${a.streak.count} games` },
     );
   }
+  tags.push(...scoutStyle(a));
   if (a.daysSinceLast !== null && a.daysSinceLast > 21) {
     tags.push({ cls: "inactive", label: "INACTIVE", title: `Last game ${Math.round(a.daysSinceLast)} days ago` });
   }
@@ -228,6 +295,13 @@ function scoutQueueOf(data) {
   return { rift: 400, aram: 450, mayhem: 2400 }[lolMode(q, data.modeId, data.mapId).group] || 0;
 }
 
+// The role a player has now. A lobby only knows what they would like to play, and modes without lanes have none.
+function scoutPlayingRole(p, data) {
+  if (!data || ["Lobby", "Matchmaking", "ReadyCheck"].includes(data.phase)) return "";
+  if (typeof lolMode === "function" && !lolMode(data.queueId, data.modeId, data.mapId).lanes) return "";
+  return p.assignedPosition || p.role || "";
+}
+
 function requestScouting(lobbyData) {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   if (!lobbyData) return;
@@ -241,6 +315,7 @@ function requestScouting(lobbyData) {
     if (!p || p.isBot || !p.puuid) return;
     SCOUT_STATE.champOf[p.puuid] = Number(p.championId) || 0;
     SCOUT_STATE.teamOf[p.puuid] = side;
+    SCOUT_STATE.roleOf[p.puuid] = scoutPlayingRole(p, lobbyData);
     if (!before[p.puuid]) {
       // Joined just now, maybe for the second time: start over.
       delete SCOUT_STATE.tries[p.puuid];
@@ -352,7 +427,7 @@ function renderScoutRowHtml(puuid) {
   if (!d) return "";
   if (d.error && !(d.games || []).length) return `<span class="scout-muted" title="${escapeHtml(d.error)}">Match history not loaded</span>`;
   const champId = SCOUT_STATE.champOf[puuid] || 0;
-  const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId);
+  const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId, SCOUT_STATE.roleOf[puuid]);
   if (!a.games) return `<span class="scout-muted">No recent games</span>`;
 
   const parts = [];
@@ -364,6 +439,7 @@ function renderScoutRowHtml(puuid) {
     );
   }
   parts.push(`<span class="scout-stat" title="Last ${a.games} ${a.scope === "All" ? "games (all queues)" : a.scope + " games"}, remakes excluded">${a.scope === "All" ? "Recent" : escapeHtml(a.scope)}: <b class="${winRateTone(a.winRate * 100, a.games)}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
+  if (a.averages) parts.push(`<span class="scout-stat" title="Average of ${a.averages.games} games as ${a.role}">${a.role === "support" ? `Vision: <b>${a.averages.vis.toFixed(1)}</b>/min` : `CS: <b>${a.averages.cs.toFixed(1)}</b>/min`}</span>`);
   if (a.masteryPoints) parts.push(`<span class="scout-stat" title="Champion mastery points">${(a.masteryPoints / 1000).toFixed(a.masteryPoints >= 100000 ? 0 : 1)}k pts</span>`);
 
   const group = SCOUT_STATE.premadeOf[puuid];
@@ -398,5 +474,5 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform, queueGroupFor };
+  module.exports = { scoutRoles, scoutStyle, analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform, queueGroupFor };
 }

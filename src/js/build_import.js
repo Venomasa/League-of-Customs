@@ -305,6 +305,7 @@ function buildStateKey() {
 
 function handleMyChampSelect(data) {
   if (!data || !data.inChampSelect) return;
+  Object.assign(PICKS, { position: pgRole(data.assignedPosition), bans: data.bans || [] });
   const champ = lolChampionById(data.championId);
   const gameMode = buildGameMode(data);
   const mode = gameMode.build;
@@ -510,6 +511,7 @@ function handleBuildImportMessage(data) {
   if (!data) return;
   if (data.buildType === "my-champ-select") handleMyChampSelect(data);
   else if (data.buildType === "champion-build") handleChampionBuild(data);
+  else if (data.buildType === "lane-matchups") handleLaneMatchups(data);
 }
 if (typeof window !== "undefined") {
   Object.assign(window, { handleBuildImportMessage, handleBuildImportResult, onBuildImportPhase, requestMyChampSelect });
@@ -529,13 +531,17 @@ function renderBuildPanel() {
   if (typeof pushOverlayModel === "function") pushOverlayModel();
   const panel = document.getElementById("buildImportPanel");
   if (!panel) return;
+  const lobby = typeof _currentLobbyData !== "undefined" && _currentLobbyData ? _currentLobbyData : {};
+  const picks = counterPicksHtml(lobby);
+  // The lobby is read again and again: only touch the page when something changed.
+  const show = (html) => {
+    if (panel._html === html) return;
+    panel._html = html;
+    panel.style.display = html ? "block" : "none";
+    panel.innerHTML = html;
+  };
   const champ = lolChampionById(BUILD_STATE.champId);
-  if (!champ) {
-    panel.style.display = BUILD_STATE.none ? "block" : "none";
-    panel.innerHTML = BUILD_STATE.none ? `<div class="bi-empty">${escapeHtml(BUILD_STATE.none)}</div>` : "";
-    return;
-  }
-  panel.style.display = "block";
+  if (!champ) return show(picks + (BUILD_STATE.none ? `<div class="bi-empty">${escapeHtml(BUILD_STATE.none)}</div>` : ""));
   const icon = lolChampionIconUrl(champ.key);
   const posLabel = buildModeLabel();
   const borrowed = buildBorrowedFrom();
@@ -587,12 +593,13 @@ function renderBuildPanel() {
           <div class="bi-row">${b.boots.map(itemImg).join("")}${b.core.map(itemImg).join("")}</div>
           ${b.situational.length ? `<div class="bi-label bi-label-sm">Situational</div><div class="bi-row">${b.situational.map(itemImg).join("")}</div>` : ""}
         </div>
-      </div>`;
+      </div>
+      ${itemAdviceHtml(lobby.enemies)}`;
   } else {
     body = `<div class="bi-empty">Pick a champion to see its build.</div>`;
   }
 
-  panel.innerHTML = `
+  show(`
     <div class="bi-header">
       <img class="bi-champ" src="${icon}" alt="${escapeHtml(champ.name)}">
       <div class="bi-title">
@@ -604,7 +611,7 @@ function renderBuildPanel() {
         <button class="btn btn-primary btn-sm" onclick="importCurrentBuild(false)" ${!b || BUILD_STATE.importing ? "disabled" : ""}>IMPORT BUILD</button>
       </div>
     </div>
-    ${body}`;
+    ${picks}${body}`);
 }
 if (typeof window !== "undefined") {
   Object.assign(window, { importCurrentBuild, fetchChampionBuild, resetBuildState });

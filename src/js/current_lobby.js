@@ -55,6 +55,7 @@ function handleLcuEvent(evt) {
   if (evt.lcuEvent === "connection") {
     window._lcuLive = !!evt.connected;
     if (typeof onProfileLcuConnection === "function") onProfileLcuConnection(!!evt.connected);
+    if (typeof askOverlayKeys === "function") askOverlayKeys();
     if (!evt.connected) {
       window._lcuPhase = "None";
       if (typeof resetBuildState === "function") resetBuildState();
@@ -166,6 +167,17 @@ function getRankBadgeData(tier, division, lp) {
 
 // Calculate team average tier rank and aggregate win rate with accurate division weighting
 function calculateTeamAvgRank(players) {
+  const avg = teamAverage(players);
+  if (!avg) return null;
+  const record = avg.winRate !== null ? ` • ${avg.winRate}% WR (${avg.wins}W ${avg.losses}L)` : "";
+  if (!avg.ranked && players.some((p) => p.ranksKnown === false)) return "Ranks not loaded";
+  if (!avg.ranked) return `Unranked Team${record}`;
+  const part = avg.ranked < players.length ? ` (${avg.ranked}/${players.length} ranked)` : "";
+  return `Avg Rank: ${avg.name}${part}${record}`;
+}
+
+// { name: "Gold II", ranked: players with a rank, wins, losses, winRate }
+function teamAverage(players) {
   if (!players || players.length === 0 || players.every((p) => p.hiddenByGame)) return null;
 
   const TIER_BASE = {
@@ -226,12 +238,8 @@ function calculateTeamAvgRank(players) {
 
   const totalGames = totalWins + totalLosses;
   const teamWr = totalGames > 0 ? Math.round((totalWins / totalGames) * 100) : null;
-  const wrString = teamWr !== null ? ` • ${teamWr}% WR (${totalWins}W ${totalLosses}L)` : '';
-
-  if (rankedCount === 0 && players.some((p) => p.ranksKnown === false)) return "Ranks not loaded";
-  if (rankedCount === 0) {
-    return totalGames > 0 ? `Unranked Team${wrString}` : "Unranked Team";
-  }
+  const out = { name: "", ranked: rankedCount, wins: totalWins, losses: totalLosses, winRate: teamWr };
+  if (!rankedCount) return out;
 
   const avgScore = totalScore / rankedCount;
   let resultTier = "Gold";
@@ -268,8 +276,8 @@ function calculateTeamAvgRank(players) {
     }
   }
 
-  const part = rankedCount < players.length ? ` (${rankedCount}/${players.length} ranked)` : "";
-  return `Avg Rank: ${resultTier}${resultDiv}${part}${wrString}`;
+  out.name = resultTier + resultDiv;
+  return out;
 }
 
 function fetchCurrentLobby(showLoader = true) {
@@ -347,6 +355,7 @@ function handleCurrentLobbyResult(data) {
   }
   _currentLobbyData = data;
   renderCurrentLobbyView(data);
+  if (typeof renderBuildPanel === "function") renderBuildPanel(); // what fits depends on the enemy picks
   keepGameFresh(data);
 }
 

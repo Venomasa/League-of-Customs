@@ -491,7 +491,12 @@ namespace LoLRandomizer
             if (!m.Success) return null;
             var s = GetLcuSession();
             if (s == null || !string.Equals(m.Groups[1].Value, s.PlatformId, StringComparison.OrdinalIgnoreCase)) return null;
-            var g = LcuGetDict(s, "/lol-match-history/v1/games/" + m.Groups[2].Value, 6000);
+            var detail = LcuGameDetail(LcuGetDict(s, "/lol-match-history/v1/games/" + m.Groups[2].Value, 6000), p[0].Trim());
+            return detail == null ? null : NewBigSerializer().Serialize(detail);
+        }
+
+        private static Dictionary<string, object> LcuGameDetail(Dictionary<string, object> g, string id)
+        {
             var parts = LcuList(g, "participants");
             if (parts == null || parts.Count < 2) return null;
 
@@ -544,11 +549,11 @@ namespace LoLRandomizer
                 });
             }
             int dur = LcuInt(g, "gameDuration");
-            return NewBigSerializer().Serialize(new Dictionary<string, object> {
-                { "gameDetailType", "riot_proxy" }, { "source", "client" }, { "gameId", p[0].Trim() },
+            return new Dictionary<string, object> {
+                { "gameDetailType", "riot_proxy" }, { "source", "client" }, { "gameId", id },
                 { "gameDuration", dur }, { "gameCreation", LcuLong(g, "gameCreation") }, { "teams", teams },
                 { "queueId", LcuInt(g, "queueId") }, { "mapId", LcuInt(g, "mapId") }, { "gameMode", LcuStr(g, "gameMode") }
-            });
+            };
         }
     }
 }

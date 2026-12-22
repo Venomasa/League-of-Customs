@@ -24,8 +24,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("0.8.4.0")]
-[assembly: AssemblyFileVersion("0.8.4.0")]
+[assembly: AssemblyVersion("0.8.5.0")]
+[assembly: AssemblyFileVersion("0.8.5.0")]
 
 namespace LoLRandomizer
 {
@@ -355,7 +355,7 @@ namespace LoLRandomizer
                         }
                         if (IsSafeWebUrl(uri))
                         {
-                            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                            ProcessRights.OpenLink(uri);
                         }
                     }
                     catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
@@ -374,7 +374,7 @@ namespace LoLRandomizer
                     args.Cancel = true;
                     if (IsSafeWebUrl(target))
                     {
-                        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                        try { ProcessRights.OpenLink(target); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                     }
                 };
 

@@ -59,7 +59,7 @@ assert.strictEqual(m.scoutRegionFromPlatform("EUW1"), "euw");
 // Somebody joins the lobby: the client has no games for them at first. The page asks again by itself.
 {
   const vm = require("vm");
-  const ctx = require("./helpers/browser_sandbox").loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "overlay.js"]);
+  const ctx = require("./helpers/browser_sandbox").loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "overlay.js"]);
   const run = (code) => vm.runInContext(code, ctx);
   ctx.__g = g([1, 2, 3], 100);
   run(`
@@ -107,6 +107,29 @@ assert.strictEqual(qall.scope, "All"); assert.strictEqual(qall.champGames, 18);
 const few = m.analyzeScout(Q.slice(0, 13), 103, null, 420);
 assert.strictEqual(few.scope, "All");
 assert.strictEqual(m.queueGroupFor(440), "ranked"); assert.strictEqual(m.queueGroupFor(1700), "arena"); assert.strictEqual(m.queueGroupFor(2400), "mayhem"); assert.strictEqual(m.queueGroupFor(0), null);
+// Roles, averages and what stands out. Smite, the role quest and the support item are certain.
+{
+  const assets = require("./helpers/browser_sandbox").loadScripts(["lol_data.js", "lol_assets.js"]);
+  global.lolProvenRole = assets.lolProvenRole;
+  global.lolChampionById = (id) => ({ 64: { lanes: ["Jungle"] }, 103: { lanes: ["Mid"] } })[id] || null;
+  const g = (n, o) => Array.from({ length: n }, (_, i) => Object.assign({ id: i, c: 103, w: i % 2 === 0, k: 5, de: 7, a: 5, t: Date.now() - i * 1e6, d: 1800, q: 420, tm: 100, s: [4, 14], qi: 0, it: [], cs: 200, dm: 25800, vs: 22 }, o));
+  const mid = m.analyzeScout(g(18).concat(g(2, { s: [4, 11], c: 64 })), 103, null, 420, "MIDDLE");
+  assert.deepStrictEqual(mid.roles.map((r) => [r.role, r.n]), [["mid", 18], ["jungle", 2]]);
+  assert.deepStrictEqual([mid.role, mid.offRole, mid.averages.games, mid.averages.cs.toFixed(1), Math.round(mid.averages.dmg)], ["mid", false, 18, "6.7", 860]);
+  assert.deepStrictEqual(m.scoutStyle(mid), [], "an average player has nothing that stands out");
+  const jungle = m.analyzeScout(g(20), 64, null, 420, "JUNGLE");
+  assert.ok(jungle.offRole && m.scoutTags(jungle).some((t) => t.label === "OFF ROLE" && /mid \(100%\)/.test(t.title)));
+  assert.strictEqual(jungle.averages, null, "no numbers from another role");
+  assert.strictEqual(m.analyzeScout(g(10), 64, null, 420, "JUNGLE").offRole, false, "too few games to say so");
+  const labels = (o) => m.scoutStyle(m.analyzeScout(g(12, o), 103, null, 420, "MIDDLE")).map((t) => t.label);
+  assert.deepStrictEqual(labels({ cs: 270 }), ["HIGH CS"]);
+  assert.deepStrictEqual(labels({ de: 11 }), ["MANY DEATHS"]);
+  assert.deepStrictEqual(labels({ de: 4 }), ["FEW DEATHS"]);
+  assert.strictEqual(m.analyzeScout(g(7, { cs: 400 }), 103, null, 420, "MIDDLE").averages, null, "seven games are too few");
+  assert.strictEqual(m.analyzeScout(g(20, { q: 450 }), 103, null, 450, "").averages, null, "no roles in ARAM");
+  assert.strictEqual(m.analyzeScout(g(20, { it: [3869] }), 103, null, 420, "UTILITY").role, "support");
+  delete global.lolProvenRole; delete global.lolChampionById;
+}
 // Mayhem is compared with Mayhem, with both ARAMs when there is too little of it, and never with the Rift.
 {
   const many = (q, n, w) => Array.from({ length: n }, (_, i) => ({ id: q * 100 + i, c: 103, w: i < w, k: 1, de: 1, a: 1, t: Date.now() - i * 1e6, d: 900, q, tm: 100 }));

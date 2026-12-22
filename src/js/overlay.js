@@ -22,6 +22,8 @@ const OVERLAY_SETTINGS = { lobby: "overlayLobby", select: "overlaySelect", game:
 const OVERLAY_PARTS = {
   lobby: [
     ["form", "Recent form", "Wins and losses of the last games, as small squares."],
+    ["season", "Ranked season", "Ranked games and win rate this season."],
+    ["roles", "Main roles", "The roles each player has most."],
     ["mains", "Most played champions", "The three champions each player plays most."],
     ["enemies", "Other team", "Both teams of a custom game, instead of only yours."],
   ],
@@ -32,18 +34,25 @@ const OVERLAY_PARTS = {
     ["items", "Items", "Boots, core items and others to choose from."],
     ["skills", "Skill order", "Which skill to max first."],
     ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
-    ["matchups", "Matchups", "Who your champion does well and badly against."],
+    ["suggest", "Picks against your opponent", "Until you lock in. A frame marks champions you play."],
+    ["versus", "Items for this game", "What is built against your lane opponent, and what fits against their team."],
+    ["matchups", "Matchups", "Who your champion does well and badly against, and your win rate against the enemy picks."],
     ["damage", "Damage types", "How much physical and magic damage both teams have."],
     ["players", "Teammates", "Rank and champion record, when the game shows their names."],
   ],
   game: [
     ["allies", "Your team", "Rank and record on their champion."],
     ["enemies", "Enemy team", "Hide one team or both for a narrow overlay."],
-    ["labels", "Labels", "Duo groups, one-trick and streak labels."],
+    ["details", "More about each player", "Main roles, ranked season, CS or vision per minute and recent form."],
+    ["loadout", "Runes and spells", "What everybody took, as the loading screen shows it."],
+    ["labels", "Labels", "Duo groups, one-tricks, streaks, off role, and what stands out for the role."],
+    ["average", "Team rank", "The average rank of each team."],
     ["damage", "Damage types", "How much physical and magic damage each team has."],
     ["items", "Items", "Starting items, core items and others to choose from."],
     ["skills", "Skill order", "Which skill to max first."],
     ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
+    ["lane", "Your lane", "Your champion's win rate against your lane opponent's."],
+    ["versus", "Items for this game", "What is built against your lane opponent, and what fits against their team."],
     ["matchups", "Matchups", "Who your champion does well and badly against. A frame marks those in this game."],
   ],
 };
@@ -53,7 +62,7 @@ function overlayShows(view, part) {
   return !(Array.isArray(hidden) && hidden.includes(`${view}.${part}`));
 }
 
-const OVERLAY_TAG_COLORS = { otp: "#c792ea", main: "#e6d3a3", hot: "#3ddc97", cold: "#e8606a", premade: "#4fc3f7" };
+const OVERLAY_TAG_COLORS = { otp: "#c792ea", main: "#e6d3a3", hot: "#3ddc97", cold: "#e8606a", premade: "#4fc3f7", first: "#f2a65a", offrole: "#f2a65a", deaths: "#f2a65a", style: "#7fd1c0" };
 
 function overlayView() {
   return OVERLAY_VIEWS[typeof window !== "undefined" && window._lcuPhase] || "";
@@ -85,16 +94,20 @@ function overlayRankShort(p) {
   return `${t} ${r.division || ""}`.trim() + (r.flex ? " Flex" : "");
 }
 
-// The overlay draws with GDI+, which cannot render SVG: use the PNG emblem for Emerald.
-function overlayCrestUrl(tier) {
-  const t = String(tier || "").toLowerCase();
-  if (t === "emerald") return "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-emerald.png";
-  return lolRankCrestUrl(t);
-}
+const overlayCrestUrl = (tier) => lolRankCrestUrl(tier);
 
 function overlayRoleUrl(role) {
   const key = { TOP: "top", JUNGLE: "jungle", MIDDLE: "middle", MID: "middle", BOTTOM: "bottom", ADC: "bottom", UTILITY: "utility", SUPPORT: "utility" }[String(role || "").toUpperCase()];
   return key ? `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${key}.png` : "";
+}
+
+// This season's ranked games in the queue that counts. The client does not always tell the losses of others.
+function overlaySeason(p) {
+  if (p.hiddenByGame || p.isBot) return "";
+  const flex = overlayRankOf(p).flex;
+  const r = lolRankedRecord(flex ? p.flexWins : p.soloWins, flex ? p.flexLosses : p.soloLosses);
+  if (!r) return "";
+  return r.losses === null ? `${r.wins} ranked wins` : `${r.winRate}% of ${r.wins + r.losses} ranked`;
 }
 
 function overlayChampName(p) {
@@ -123,11 +136,18 @@ function overlayRowFor(p) {
     icon: Number(p.championId) > 0 ? lolChampionIconUrl(p.championId) : "",
     crest: p.hiddenByGame ? "" : overlayCrestUrl(overlayRankOf(p).tier),
     role: overlayRoleUrl(p.assignedPosition || p.role),
+    season: overlaySeason(p),
+    roles: [],
+    average: "",
+    mastery: "",
+    // On screen for everybody from the loading screen on, also for players without a name.
+    spells: (p.spells || []).slice(0, 2).map(lolSpellIconUrl),
+    runes: (p.runes || []).slice(0, 2).map((id) => lolRuneIconUrl(lolRuneById(id))),
   };
   const scout = typeof SCOUT_STATE !== "undefined" && p.puuid && !p.hiddenByGame ? SCOUT_STATE.data[p.puuid] : null;
   if (p.puuid && !p.hiddenByGame && typeof isScoutLoading === "function" && isScoutLoading(p.puuid)) row.loading = true;
   if (scout && typeof analyzeScout === "function") {
-    const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery, SCOUT_STATE.queueId);
+    const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery, SCOUT_STATE.queueId, SCOUT_STATE.roleOf[p.puuid]);
     if (a.games) {
       row.games = a.games;
       row.wr = Math.round(a.winRate * 100);
@@ -141,9 +161,14 @@ function overlayRowFor(p) {
         row.champWr = Math.round(a.champWinRate * 100);
         if (a.champKda !== null) row.champKda = a.champKda.toFixed(1);
       }
+      row.roles = a.roles.filter((r) => r.share >= 0.2).slice(0, 2).map((r) => overlayRoleUrl(r.role));
+      if (a.averages) row.average = a.role === "support" ? `${a.averages.vis.toFixed(1)} vision/min` : `${a.averages.cs.toFixed(1)} CS/min`;
+      if (a.masteryPoints >= 1000) row.mastery = `${Math.round(a.masteryPoints / 1000)}k mastery`;
       const group = SCOUT_STATE.premadeOf[p.puuid];
       if (group) row.tags.push({ t: `${OVERLAY_GROUP_NAMES[premadeSize(p.puuid)] || "DUO"} ${group}`, c: OVERLAY_TAG_COLORS.premade });
-      scoutTags(a).forEach((tag) => {
+      const tags = scoutTags(a), style = tags.find((t) => ["style", "deaths"].includes(t.cls));
+      tags.forEach((tag) => {
+        if (["style", "deaths"].includes(tag.cls) && tag !== style) return; // only what stands out most
         if (OVERLAY_TAG_COLORS[tag.cls]) row.tags.push({ t: tag.label.replace(" STREAK", ""), c: OVERLAY_TAG_COLORS[tag.cls] });
       });
     }
@@ -154,27 +179,11 @@ function overlayRowFor(p) {
 // ---------------------------------------------------------------------------
 // Damage types: Riot's own label for each champion, from the client's data
 // ---------------------------------------------------------------------------
-const OVERLAY_DAMAGE = {}; // champion key -> "p" | "m" | "x", null while loading
-
-function overlayDamageType(key) {
-  if (OVERLAY_DAMAGE[key] !== undefined) return OVERLAY_DAMAGE[key];
-  if (typeof fetch !== "function") return null;
-  OVERLAY_DAMAGE[key] = null;
-  fetch(`${CDRAGON_PLUGINS}/rcp-be-lol-game-data/global/default/v1/champions/${key}.json`)
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-    .then((d) => {
-      OVERLAY_DAMAGE[key] = { kPhysical: "p", kMagic: "m", kMixed: "x" }[d.tacticalInfo && d.tacticalInfo.damageType] || "x";
-      pushOverlayModel();
-    })
-    .catch(() => delete OVERLAY_DAMAGE[key]); // ask again with the next change
-  return null;
-}
-
 function overlayDamage(players) {
   const out = { p: 0, m: 0, x: 0 };
   players.forEach((p) => {
-    const type = Number(p.championId) > 0 ? overlayDamageType(Number(p.championId)) : null;
-    if (type) out[type]++;
+    const facts = Number(p.championId) > 0 ? championFacts(Number(p.championId)) : null;
+    if (facts) out[facts.type]++;
   });
   return out.p + out.m + out.x ? out : null;
 }
@@ -211,6 +220,7 @@ function overlayBuild(view = "select", players = {}) {
     options: (b.situational || []).slice(0, 5).map(lolItemIconUrl),
     skills: letters(b.skillMax, 3),
     order: letters(b.skillOrder, 18),
+    picks: [],
     good: overlayMatchups(b.good, players.enemies),
     bad: overlayMatchups(b.bad, players.enemies),
   };
@@ -228,10 +238,45 @@ function overlayBuild(view = "select", players = {}) {
   if (!show("items")) clear("core", "boots", "options");
   if (!show("skills")) clear("skills");
   if (!show("levels")) clear("order");
+  if (show("versus")) Object.assign(build, overlayItemAdvice(players.enemies)); // first: its page has the win rates below too
   if (!show("matchups")) clear("good", "bad");
+  else if (view === "select") {
+    build.picks = (players.enemies || []).map((p) => ({ id: Number(p.championId), m: Number(p.championId) > 0 ? laneMatchup(p.championId, players.enemies) : null }))
+      .filter((x) => x.m).slice(0, 5).map((x) => ({ icon: lolChampionIconUrl(x.id), rate: x.m.rate }));
+    if (build.picks.length) clear("good", "bad"); // what is really there says more
+  }
+  if (view === "game" && show("lane")) build.lane = overlayLane(players);
   // In game a champion's name alone is not worth a panel.
-  const used = ["start", "core", "skills", "order", "good", "bad"].some((k) => build[k].length);
-  return view === "game" && !used ? null : build;
+  const used = ["start", "core", "skills", "order", "good", "bad", "versus", "fits"].some((k) => (build[k] || []).length);
+  return view === "game" && !used && !build.lane ? null : build;
+}
+
+// Neutral labels: every finished item has a high win rate, so the numbers only compare with each other.
+function overlayItemAdvice(enemies) {
+  const lane = itemsAgainstLane(enemies), team = itemsForTeam(enemies);
+  return {
+    versusTitle: lane ? `Built against ${lolChampionName(lane.foe)}, win rate` : "",
+    versus: lane ? lane.items.map((i) => ({ icon: lolItemIconUrl(i.id), note: `${i.rate}%` })) : [],
+    fits: team.map((i) => ({ icon: lolItemIconUrl(i.id), note: { wounds: "heal", pen: "tank", armor: "AD", mr: "AP" }[i.need] })),
+  };
+}
+
+function overlaySuggest(data) {
+  const c = counterPicks(data);
+  if (!c) return {};
+  return {
+    suggestTitle: `Picks against ${lolChampionName(c.foe)}${c.sure ? "" : ", probably your lane"}`,
+    suggest: c.picks.map((p) => ({ icon: lolChampionIconUrl(p.id), rate: p.rate, here: p.yours })),
+  };
+}
+
+// You against the enemy with the same role.
+function overlayLane(players) {
+  const role = players.me && scoutRole(players.me.assignedPosition || players.me.role);
+  const foe = role && (players.enemies || []).find((p) => scoutRole(p.assignedPosition || p.role) === role && Number(p.championId) > 0);
+  const m = foe && laneMatchup(foe.championId, players.enemies);
+  if (!m) return null;
+  return { me: lolChampionIconUrl(BUILD_STATE.champId), foe: lolChampionIconUrl(foe.championId), name: lolChampionName(foe.championId), rate: m.rate, games: `${m.games.toLocaleString("en-US")} games` };
 }
 
 function overlayMatchups(list, enemies) {
@@ -290,6 +335,8 @@ function overlayModel(view, data) {
   if (view === "lobby") {
     if (!show("form")) rows.forEach((r) => (r.form = ""));
     if (!show("mains")) rows.forEach((r) => (r.mains = []));
+    if (!show("season")) rows.forEach((r) => (r.season = ""));
+    if (!show("roles")) rows.forEach((r) => (r.roles = []));
     if (!show("enemies")) model.enemies = [];
     return model;
   }
@@ -299,14 +346,30 @@ function overlayModel(view, data) {
   }
   if (view === "select") {
     model.note = overlaySelectNote();
+    if (show("suggest") && fits) Object.assign(model, overlaySuggest(data));
+    // First the champion, then its items: both would not fit a small screen.
+    if (model.suggest && model.build) Object.assign(model.build, { versus: [], fits: [] });
+    rows.forEach((r) => (r.spells = r.runes = [])); // the client shows them right next to it
     if (!show("players")) model.allies = model.enemies = [];
     else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // already on top
     return model;
   }
   if (!show("labels")) rows.forEach((r) => (r.tags = []));
+  if (!show("loadout")) rows.forEach((r) => (r.spells = r.runes = []));
+  model.details = show("details");
+  if (show("average") && !(mode && mode.group === "arena")) {
+    model.allyRank = overlayTeamRank(allies);
+    model.enemyRank = overlayTeamRank(enemies);
+  }
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
   return model;
+}
+
+// Of the ranks everybody can look up, and only when most of the team has one.
+function overlayTeamRank(players) {
+  const avg = players.length ? teamAverage(players.filter((p) => !p.hiddenByGame && !p.isBot)) : null;
+  return avg && avg.ranked >= 3 ? `Average ${avg.name}` : "";
 }
 
 // Called whenever the phase, lobby data, scouting or the build changes.

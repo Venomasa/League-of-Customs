@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "profile_stats.js", "overlay.js", "overlay_settings.js"]);
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "profile_stats.js", "overlay.js", "overlay_settings.js"]);
 const run = (code) => vm.runInContext(code, ctx);
 const get = (code) => JSON.parse(run(`JSON.stringify(${code})`));
 
@@ -14,7 +14,7 @@ run(`
   var games = (c, n, w) => Array.from({ length: n }, (_, i) => ({ id: i, c, w: i < w, k: 5, de: 2, a: 5, t: Date.now() - i * 1e7, d: 1800, q: 420, tm: 100 }));
   SCOUT_STATE.data.a = { games: games(103, 10, 7) };
   SCOUT_STATE.premadeOf = { a: 1 };
-  Object.assign(OVERLAY_DAMAGE, { 103: "m", 64: "p" });
+  Object.assign(CHAMPION_FACTS, { 103: { type: "m", heals: 0 }, 64: { type: "p", heals: 0 }, 238: { type: "p", heals: 0 } });
 `);
 
 // A player the game hides: champion only, whatever else is known about them.
@@ -169,4 +169,88 @@ assert.deepStrictEqual(asked().map((r) => r.position), ["support", "mid"]);
 // The app was opened during the game: the build still comes, and nothing is imported.
 run(`resetBuildState(); sent.length = 0; ensureBuildForGame({ phase: "InProgress", gameMode: "PRACTICETOOL", allies: [{ isMe: true, championId: 166 }], enemies: [] })`);
 assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHAN", false]);
+
+// The numbers behind each player: season, roles, CS, spells and runes, and the lane.
+{
+  run(`APP_SETTINGS.overlayHidden = []; sent.length = 0; window._lcuPhase = "InProgress";
+    var deep = (o) => player(Object.assign({ puuid: "d", assignedPosition: "MIDDLE", soloWins: 60, soloLosses: 40, spells: [4, 14], runes: [8112, 8200] }, o));
+    SCOUT_STATE.queueId = 420; SCOUT_STATE.premadeOf = {}; SCOUT_STATE.roleOf.d = "MIDDLE";
+    SCOUT_STATE.data.d = { mastery: { 103: 45200 }, games: games(103, 20, 11).map((g) => Object.assign(g, { s: [4, 14], qi: 0, it: [], cs: 222, dm: 20000, vs: 22, de: 7 })) };
+    Object.assign(BUILD_STATE, { champId: 103, champKey: "AHRI", position: "mid", lane: null, mode: "ranked", build: { games: 1200, core: [1, 2, 3], runes: {}, good: [{ id: 64, rate: 60 }], bad: [] } });
+    var live = { status: "active", phase: "InProgress", queueId: 420, modeId: "CLASSIC", mapId: 11, allies: [deep({ isMe: true }), deep(), deep()], enemies: [deep({ puuid: "x", championId: 64, assignedPosition: "JUNGLE" }), deep({ puuid: "", championId: 238, hiddenByGame: true })] };`);
+  const row = get(`overlayRowFor(deep())`);
+  assert.deepStrictEqual([row.season, row.average, row.mastery, row.roles.length, row.spells.length, row.runes.length], ["60% of 100 ranked", "7.4 CS/min", "45k mastery", 1, 2, 2]);
+  assert.strictEqual(get(`overlayRowFor(deep({ soloLosses: 0 }))`).season, "60 ranked wins", "the client hides the losses of others: no 100%");
+  const quiet = get(`overlayRowFor(deep({ hiddenByGame: true }))`);
+  assert.deepStrictEqual([quiet.season, quiet.average, quiet.mastery, quiet.roles.length, quiet.spells.length], ["", "", "", 0, 2], "hidden: only what the loading screen shows");
+  // OP.GG is asked once, then the lane opponent and the enemy picks have a win rate.
+  assert.strictEqual(get("overlayModel('game', live)").build.lane, null);
+  get("overlayModel('game', live)");
+  const asked = get(`sent.filter((x) => x.startsWith("get-lane-matchups:"))`);
+  assert.deepStrictEqual(asked, ['get-lane-matchups:{"champion":"AHRI","position":"mid","opponent":"ZED","versus":true}'], "one page has it all");
+  run(`handleBuildImportMessage({ buildType: "lane-matchups", champion: "AHRI", position: "mid", opponent: "ZED", versus: true, ok: true, list: [[238, 4119, 2104], [64, 60, 50]],
+    items: [[3157, 386, 216], [3118, 476, 257], [3041, 400, 330], [3089, 40, 30]], boots: [[3020, 2394, 1216], [3047, 467, 247]] })`);
+  const g = get("overlayModel('game', live)");
+  assert.deepStrictEqual([g.build.lane.rate, g.build.lane.name, g.build.lane.games, g.details, g.allyRank, g.enemyRank], [51, "Zed", "4,119 games", true, "Average Gold II", ""]);
+  const s = get(`(live.phase = "ChampSelect", overlayModel("select", live))`);
+  assert.deepStrictEqual([s.build.picks.map((p) => p.rate), s.build.good.length, s.allies[0].spells.length], [[51], 0, 0], "60 games are too few to count");
+  assert.strictEqual(run(`laneMatchup(238, [])`).rate, 51);
+  assert.strictEqual(run(`BUILD_STATE.mode = "aram", laneMatchup(238, [])`), null);
+}
+
+// What to pick and to build against this enemy team.
+{
+  run(`BUILD_STATE.mode = "ranked"; window._lcuPhase = "InProgress"; live.phase = "InProgress"; SCOUT_STATE.premadeOf = {};`);
+  const g = get("overlayModel('game', live)").build;
+  assert.strictEqual(g.versusTitle, "Built against Zed, win rate");
+  assert.deepStrictEqual(g.versus.map((x) => x.note), ["51%", "53%", "54%", "56%"], "boots first, then by games; no Mejai's, nothing with 40 games");
+  // The enemy's lane is not told in champion select: Zed is a mid laner, Lee Sin and Jinx are not.
+  assert.deepStrictEqual(get(`laneOpponent([{ championId: 64 }, { championId: 238 }, { championId: 222 }], "mid")`), { id: 238, sure: false });
+  assert.strictEqual(run(`laneOpponent([{ championId: 64 }, { championId: 222 }], "mid")`), null, "nobody of them plays mid");
+  assert.strictEqual(run(`laneOpponent([], "mid")`), null);
+  assert.deepStrictEqual(get(`laneOpponent([{ championId: 222, assignedPosition: "MIDDLE" }, { championId: 238 }], "mid")`), { id: 222, sure: true });
+
+  // Before you lock in: champions that do well against them, yours first, without picked and banned ones.
+  run(`var draft = { status: "active", phase: "ChampSelect", queueId: 420, modeId: "CLASSIC", mapId: 11, allies: [player({ isMe: true, championId: 0 }), player({ puuid: "", championId: 64 })], enemies: [{ championId: 238 }, { championId: 0 }] };
+    window._lcuPhase = "ChampSelect"; resetBuildState(); sent.length = 0;
+    handleMyChampSelect({ inChampSelect: true, championId: 0, queueId: 420, gameMode: "CLASSIC", mapId: 11, assignedPosition: "middle", bans: [127] });`);
+  assert.strictEqual(run("counterPicks(draft)"), null);
+  const ask = JSON.parse(run("sent.find((x) => x.startsWith('get-lane-matchups:'))").slice(18));
+  assert.deepStrictEqual([ask.champion, ask.position, ask.versus], ["ZED", "mid", undefined]);
+  // Zed's wins: 45% against Ahri, 40% against Lissandra (banned), 44% against Lee Sin (taken), 40% of only 90 games against Anivia, 46% against Malzahar, 55% against Jinx.
+  run(`handleBuildImportMessage({ buildType: "lane-matchups", champion: "ZED", position: "mid", ok: true, list: [[103, 4000, 1800], [127, 5000, 2000], [64, 5000, 2200], [34, 90, 36], [90, 9000, 4140], [222, 5000, 2750], [4, 50, 10]] })`);
+  const c = get("counterPicks(draft)");
+  assert.deepStrictEqual([c.foe, c.sure, c.picks.map((p) => p.id), c.picks[0].rate, c.picks[0].yours], [238, false, [103, 90], 55, true]);
+  const shown = get("overlayModel('select', draft)");
+  assert.deepStrictEqual([shown.suggestTitle, shown.suggest.length, shown.suggest[0].here], ["Picks against Zed, probably your lane", 2, true]);
+  assert.ok(run("counterPicksHtml(draft)").includes("probably your Mid opponent"));
+  run("BUILD_STATE.locked = true");
+  assert.strictEqual(run("counterPicks(draft)"), null, "no advice after the pick");
+  run("BUILD_STATE.locked = false; window._lcuPhase = 'InProgress'");
+
+  // Items for the whole team, only out of those built on the champion.
+  run(`ITEM_FACTS.map = readItemFacts({
+      3165: { description: "<passive>Grievous</passive><br>Applies 40% Wounds.", stats: { FlatHPPoolMod: 350 } }, 3075: { description: "40% Wounds", stats: { FlatArmorMod: 75 } },
+      3157: { description: "", stats: { FlatArmorMod: 50 } }, 3102: { description: "", stats: { FlatSpellBlockMod: 40 } }, 3135: { description: "<attention>40%</attention> Magic Penetration", stats: {} } });
+    Object.assign(BUILD_STATE, { champId: 103, champKey: "AHRI", position: "mid", mode: "ranked", build: { core: [3118, 3157], situational: [ 3102, 3135, 3165] } });
+    Object.assign(CHAMPION_FACTS, { 16: { type: "m", heals: 3, tank: false }, 54: { type: "m", heals: 0, tank: true }, 14: { type: "p", heals: 1, tank: true }, 238: { type: "p", heals: 0, tank: false }, 222: { type: "p", heals: 0, tank: false } });`);
+  const fit = (ids) => get(`itemsForTeam([${ids.map((id) => `{ championId: ${id} }`)}])`).map((x) => [x.id, x.note]);
+  assert.deepStrictEqual(fit([16, 238, 222, 14]), [[3165, "healing"], [3157, "physical"]]);
+  assert.deepStrictEqual(fit([54, 14, 238]), [[3135, "tanks"]]);
+  assert.deepStrictEqual(fit([238, 222]), [], "two champions are not a team yet");
+  const facts = get(`readChampionFacts({ tacticalInfo: { damageType: "kMagic" }, playstyleInfo: { durability: 1 }, passive: { description: "" }, spells: [{ dynamicDescription: "<healing>Heals</healing>" }, { dynamicDescription: "Deals damage" }] })`);
+  assert.deepStrictEqual(facts, { type: "m", heals: 1, tank: false });
+}
+{
+  // League as administrator: the app says why the keys are off, and offers the way out.
+  const get = (code) => JSON.parse(vm.runInContext(`JSON.stringify(${code})`, ctx));
+  vm.runInContext(`var sent = [], els = {}, realGet = document.getElementById, realChrome = window.chrome;
+    document.getElementById = (id) => (els[id] = els[id] || { innerHTML: "", hidden: true });
+    window.chrome = { webview: { postMessage: (m) => sent.push(m) } };
+    handleOverlayKeys({ overlayKeys: true, blocked: true, admin: false, always: false })`, ctx);
+  assert.deepStrictEqual(get(`[els.overlayKeysNote.hidden, /Run as administrator/.test(els.overlayKeysNote.innerHTML)]`), [false, true]);
+  vm.runInContext(`setRunAsAdmin(true); handleOverlayKeys({ overlayKeys: true, blocked: false, admin: true, always: true })`, ctx);
+  assert.deepStrictEqual(get(`[sent.filter((m) => /^run-as/.test(m)), els.overlayKeysNote.hidden, els.overlayKeysNote.innerHTML]`), [["run-as-admin:1"], true, ""]);
+  vm.runInContext(`document.getElementById = realGet; window.chrome = realChrome`, ctx);
+}
 console.log("overlay: ok");

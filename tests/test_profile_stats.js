@@ -49,6 +49,7 @@ assert.strictEqual(ctx.summarizeMatches([game({ queue: "Co-op vs AI" })]).total.
   run(`onProfileGamePhase("EndOfGame", "WaitingForStats")`);
   assert.strictEqual(run("timers.length"), 0, "asked once per game");
   run(`onProfileGamePhase("InProgress", "GameStart"); onProfileGamePhase("None", "InProgress"); fire(); handleMyGames({ myGamesType: "games", puuid: "client", matches: [__g(4, { queueId: 420, gameType: "CLASSIC", map: "Summoner's Rift" })] })`);
+  assert.deepStrictEqual(plain(run("[reloads, fire(), reloads]")), [0, 15000, 1], "the new LP comes a little after the game");
   assert.strictEqual(run("reloads"), 1, "a ranked game changes the rank");
   run("setTimeout = realTimeout; searchProfile = realSearch; _lcuMe = null; localStorage.removeItem('loc_my_accounts')");
 }

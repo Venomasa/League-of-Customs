@@ -671,6 +671,7 @@ namespace LoLRandomizer
                     if (hiddenByGame || isBot) { resolvedPuuid = ""; resolvedSid = ""; }
                     var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, resolvedPuuid, resolvedSid, hiddenByGame || isBot ? "" : sName, champName, 0, team, currentPuuid, livePosition, serializer);
                     if (hiddenByGame) MarkHidden(intel);
+                    AddLoadout(intel, p);
                     if (isBot)
                     {
                         intel["isBot"] = true;
@@ -743,6 +744,29 @@ namespace LoLRandomizer
             return LcuStr(member, "nameVisibilityType") == "HIDDEN" && !(puuid != "" && puuid == currentPuuid);
         }
 
+        private static readonly KeyValuePair<string, int>[] SummonerSpellIds = new[] {
+            Spell("SummonerFlash", 4), Spell("SummonerDot", 14), Spell("SummonerTeleport", 12), Spell("SummonerSmite", 11), Spell("SummonerHeal", 7), Spell("SummonerExhaust", 3),
+            Spell("SummonerBarrier", 21), Spell("SummonerBoost", 1), Spell("SummonerHaste", 6), Spell("SummonerMana", 13), Spell("SummonerSnowball", 32)
+        };
+        private static KeyValuePair<string, int> Spell(string name, int id) { return new KeyValuePair<string, int>(name, id); }
+
+        // Summoner spells and runes as the loading screen and the scoreboard show them. Never their cooldowns.
+        private static void AddLoadout(Dictionary<string, object> intel, Dictionary<string, object> player)
+        {
+            var spells = LcuDict(player, "summonerSpells");
+            var ids = new List<int>();
+            foreach (string slot in new[] { "summonerSpellOne", "summonerSpellTwo" })
+            {
+                string raw = LcuStr(LcuDict(spells, slot), "rawDisplayName");
+                int id = SummonerSpellIds.FirstOrDefault(s => raw.IndexOf(s.Key, StringComparison.OrdinalIgnoreCase) >= 0).Value;
+                if (id > 0) ids.Add(id);
+            }
+            if (ids.Count > 0) intel["spells"] = ids;
+            var runes = LcuDict(player, "runes");
+            int keystone = LcuInt(LcuDict(runes, "keystone"), "id");
+            if (keystone > 0) intel["runes"] = new[] { keystone, LcuInt(LcuDict(runes, "secondaryRuneTree"), "id") };
+        }
+
         private static Dictionary<string, object> ParseGameflowSession(string gfJson, int lcuPort, string auth, string currentPuuid, JavaScriptSerializer serializer)
         {
             try
@@ -776,6 +800,9 @@ namespace LoLRandomizer
                         if (hiddenByGame || notShownYet) MarkHidden(intel);
                         if (notShownYet) intel["summonerName"] = intel["gameName"] = "Loading...";
                         intel["teamLabel"] = blue ? "Blue Team" : "Red Team";
+                        // The same champion can be on both teams in some modes; then there is no telling whose spells these are.
+                        var picks = (LcuList(gd, "playerChampionSelections") ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>().Where(s => champId > 0 && LcuInt(s, "championId") == champId).ToList();
+                        if (picks.Count == 1) intel["spells"] = new[] { LcuInt(picks[0], "spell1Id"), LcuInt(picks[0], "spell2Id") };
                         side.Add(intel);
                     }
                 }

@@ -499,18 +499,18 @@ function setMatchTab(tab, again) {
 
 function matchByKey(key) {
   const found = MATCH_VIEW.find && MATCH_VIEW.find.match;
-  return allLoadedMatches.find((m) => matchKey(m) === key) || (found && matchKey(found) === key ? found : undefined);
+  const last = typeof POSTGAME_STATE !== "undefined" && POSTGAME_STATE.match; // shown in Current Lobby after a game
+  return allLoadedMatches.find((m) => matchKey(m) === key) || [found, last].find((m) => m && matchKey(m) === key);
 }
 
-function matchElement(key) {
-  return Array.from(document.querySelectorAll(".mh-game")).find((el) => el.getAttribute("data-key") === key);
-}
+// Your last game may be in Current Lobby and in the profile at the same time.
+const matchElements = (key) => Array.from(document.querySelectorAll(".mh-game")).filter((el) => el.getAttribute("data-key") === key);
+const matchElement = (key) => matchElements(key).pop();
 
 // Redraws only the open game, so the list does not jump.
 function refreshMatchBody(key) {
   const m = matchByKey(key);
-  const el = m && MATCH_VIEW.openKey === key ? matchElement(key) : null;
-  if (el) el.querySelector(".mh-body").innerHTML = matchBodyHtml(m);
+  if (m && MATCH_VIEW.openKey === key) matchElements(key).forEach((el) => (el.querySelector(".mh-body").innerHTML = matchBodyHtml(m)));
 }
 
 function requestMatchDetail(key) {
@@ -620,11 +620,13 @@ function toggleMatch(key) {
   });
   MATCH_VIEW.openKey = opening ? key : "";
   MATCH_VIEW.tab = "board";
-  const el = opening && m ? matchElement(key) : null;
-  if (!el) return;
+  const shown = opening && m ? matchElements(key) : [];
+  if (!shown.length) return;
   loadRuneStats();
-  el.classList.add("open");
-  el.querySelector(".mh-row").setAttribute("aria-expanded", "true");
+  shown.forEach((el) => {
+    el.classList.add("open");
+    el.querySelector(".mh-row").setAttribute("aria-expanded", "true");
+  });
   const entry = MATCH_VIEW.details[key];
   if (!entry || entry.status === "failed") requestMatchDetail(key);
   refreshMatchBody(key);
@@ -637,7 +639,8 @@ function onMatchRowKey(e, el) {
 }
 
 function openMatchPlayer(el) {
-  loadFavoriteProfile(el.getAttribute("data-name"), el.getAttribute("data-tag"), currentProfileData && currentProfileData.region);
+  if (el.closest("#postGamePanel")) switchAppTab("profile");
+  loadFavoriteProfile(el.getAttribute("data-name"), el.getAttribute("data-tag"), matchRegion(MATCH_VIEW.openKey));
 }
 
 // From the overview: the same game, open, in the full list.
@@ -665,7 +668,7 @@ function matchRowHtml(m) {
   const open = MATCH_VIEW.openKey === key;
   const k = m.kills || 0, d = m.deaths || 0, a = m.assists || 0;
   const sec = Math.round(matchSeconds(m));
-  const kp = matchKillParticipation(m, currentProfileData && currentProfileData.puuid);
+  const kp = matchKillParticipation(m, m.owner || (currentProfileData && currentProfileData.puuid));
   const role = isRiftMatch(m) ? normalizeStatsRole(m.position) : null;
   const roleIcon = role && typeof ROLE_ICONS !== "undefined" ? ROLE_ICONS[STATS_ROLE_ICON_KEYS[role]] : "";
   const kdaNote = r.cls === "remake" ? "Not counted" : [(d ? ((k + a) / d).toFixed(2) : "Perfect") + " KDA", kp === null ? "" : Math.round(kp) + "% KP"].filter(Boolean).join(" \u2022 ");

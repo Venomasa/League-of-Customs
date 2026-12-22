@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.4";
+const APP_VERSION = "v0.8.5";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -104,6 +104,8 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handlePostGameMessage === "function") handlePostGameMessage(data);
       } else if (data && data.scoutType) {
         if (typeof handleScoutMessage === "function") handleScoutMessage(data);
+      } else if (data && data.overlayKeys) {
+        if (typeof handleOverlayKeys === "function") handleOverlayKeys(data);
       } else if (data && data.overlayPreview) {
         if (typeof handleOverlayPreview === "function") handleOverlayPreview(data);
       } else if (data && data.buildType) {
@@ -1391,7 +1393,7 @@ const DEFAULT_SETTINGS = {
   overlayEnabled: true, // boolean: overlay in game (Ctrl+Shift+Z)
   overlaySelect: true, // boolean: overlay next to the client in champion select
   overlayLobby: true, // boolean: overlay next to the client in a lobby
-  overlayHidden: ["select.levels"], // parts that are not shown, "place.part" (OVERLAY_PARTS)
+  overlayHidden: ["select.levels", "game.matchups"], // parts that are not shown, "place.part" (OVERLAY_PARTS)
   overlaySize: 100, // percent, 70 to 140
   overlayOpacity: 100, // percent, 40 to 100
   overlayAutoHide: 3, // minutes in game before it hides itself, 0: never
@@ -1584,7 +1586,10 @@ function switchSettingsTab(tabName) {
   if (tabName === "cache" && typeof initCacheSettingsTab === "function") {
     initCacheSettingsTab();
   }
-  if (tabName === "overlay") renderOverlaySettings();
+  if (tabName === "overlay") {
+    renderOverlaySettings();
+    askOverlayKeys();
+  }
 }
 
 function openSettingsModal() {

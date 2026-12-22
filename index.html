@@ -5914,6 +5914,13 @@
     .ovs-key { min-width: 130px; justify-content: center; }
     .ovs-key.is-listening { border-color: var(--blue); color: var(--blue); }
     .ovs-note { margin: 12px 2px 0; }
+    .ok-note {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--gold-3); background: rgba(200, 155, 60, 0.08);
+      font-size: 0.88rem; line-height: 1.45; color: var(--gold-1);
+    }
+    .ok-note[hidden] { display: none; }
+    .ok-note .stg-btn { flex-shrink: 0; }
 
     .stg-details > summary {
       display: flex;
@@ -10057,7 +10064,8 @@ button.lore-saga-btn:hover {
 .scout-tag { font-size: .62rem; font-weight: 900; letter-spacing: .8px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 2px; white-space: nowrap; }
 .scout-tag.otp { color: #c792ea; }
 .scout-tag.main { color: var(--gold-1); }
-.scout-tag.first { color: #f2a65a; }
+.scout-tag.first, .scout-tag.offrole, .scout-tag.deaths { color: #f2a65a; }
+.scout-tag.style { color: #7fd1c0; }
 .scout-tag.hot { color: #3ddc97; }
 .scout-tag.cold { color: #e06c75; }
 .scout-tag.inactive { color: var(--grey-1); }
@@ -10077,29 +10085,29 @@ button.lore-saga-btn:hover {
 /* ==========================================================================
    Post-game analysis panel (Current Lobby)
    ========================================================================== */
+/* What fits against this enemy team (matchups.js) */
+.mu-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; }
+.mu-box { background: rgba(1, 10, 19, .55); border: 1px solid rgba(255, 255, 255, .06); padding: 10px; min-width: 0; }
+.bi-header + .mu-box { margin-top: 12px; }
+.mu-list { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.mu-one { display: flex; flex-direction: column; align-items: center; min-width: 52px; }
+.mu-one img { width: 38px; height: 38px; border: 1px solid var(--gold-3); object-fit: cover; }
+.mu-one.yours img { border: 2px solid var(--gold-1); }
+.mu-one b { font-size: .82rem; color: var(--gold-1); margin-top: 4px; }
+.mu-one .mu-note { font-size: .74rem; color: var(--gold-2); }
+.mu-one small { font-size: .68rem; color: var(--grey-1); white-space: nowrap; }
+
+/* The last game in Current Lobby, drawn as in the match history */
+.pg-last-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; padding: 0 28px 10px 0; }
+.pg-last-head > span:first-child { font-family: 'Cinzel', serif; font-weight: 800; letter-spacing: 1px; color: var(--gold-1); }
+.pg-last-head .pg-trend { margin: 0; }
 .post-game-panel { position: relative; margin: 0 0 16px; padding: 14px 16px; background: rgba(1, 10, 19, .92); border: 1px solid var(--gold-3); }
 .pg-close { position: absolute; top: 6px; right: 10px; background: none; border: none; color: var(--grey-1); font-size: 1.3rem; cursor: pointer; line-height: 1; }
 .pg-close:hover { color: var(--gold-1); }
 .pg-loading { color: var(--grey-1); font-size: .85rem; padding: 6px 0; }
 .pg-error { color: #e06c75; }
-.pg-hero { display: flex; align-items: center; gap: 14px; padding-right: 24px; }
-.pg-hero.win { --pg-accent: #3ddc97; }
-.pg-hero.loss { --pg-accent: #e06c75; }
-.pg-hero-champ { width: 56px; height: 56px; border: 2px solid var(--pg-accent, var(--gold-2)); }
-.pg-hero-text { flex: 1; min-width: 0; }
-.pg-result { font-family: 'Cinzel', serif; font-weight: 800; font-size: 1.15rem; letter-spacing: 1.5px; color: var(--pg-accent, var(--gold-1)); }
-.pg-result span { font-family: 'Nunito Sans', sans-serif; font-size: .75rem; color: var(--grey-1); letter-spacing: 0; margin-left: 8px; font-weight: 700; }
-.pg-hero-sub { font-size: .82rem; color: var(--gold-1); margin-top: 2px; }
 .pg-trend { font-size: .72rem; color: var(--grey-1); margin-top: 4px; }
 .pg-trend b { color: var(--gold-1); }
-.pg-grade { text-align: center; min-width: 84px; padding: 6px 10px; border: 1px solid var(--gold-3); background: rgba(0, 0, 0, .35); }
-.pg-grade b { display: block; font-family: 'Cinzel', serif; font-size: 1.9rem; line-height: 1; }
-.pg-grade span { font-size: .68rem; color: var(--grey-1); white-space: nowrap; }
-.grade-Splus b, .grade-S b { color: #f5c542; text-shadow: 0 0 12px rgba(245, 197, 66, .5); }
-.grade-A b { color: #3ddc97; }
-.grade-B b { color: #4fc3f7; }
-.grade-C b { color: var(--grey-1); }
-.grade-D b { color: #e06c75; }
 .pg-tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 14px; margin: 12px 0 4px; }
 .pg-tip { font-size: .78rem; color: var(--grey-1); padding: 6px 10px 6px 12px; border-left: 3px solid var(--grey-2); background: rgba(255, 255, 255, .02); }
 .pg-tip.good { border-left-color: #3ddc97; }
@@ -11012,7 +11020,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             <span>About</span>
           </button>
-          <div class="settings-nav-version" id="modalFooterVersion">v0.8.4 <span class="v-patch">(LoL 26.24)</span></div>
+          <div class="settings-nav-version" id="modalFooterVersion">v0.8.5 <span class="v-patch">(LoL 26.24)</span></div>
         </nav>
 
         <div class="settings-body" id="settingsBody">
@@ -11233,7 +11241,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <img src="data:image/png;base64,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" width="48" height="48" alt="">
             <div class="stg-text">
               <span class="about-name">League of Customs</span>
-              <span class="stg-desc about-update-meta">v0.8.4</span>
+              <span class="stg-desc about-update-meta">v0.8.5</span>
               <span class="stg-desc" id="aboutUpdateStatus" role="status"></span>
             </div>
             <button type="button" class="stg-btn" id="btnCheckUpdate" onclick="onUpdateButton()">Check for updates</button>
@@ -12641,6 +12649,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
       </div>
 
       <!-- Post-game analysis (shows by itself after a game) -->
+      <div id="overlayKeysNote" class="ok-note" hidden></div>
       <div id="postGamePanel" class="post-game-panel" style="display:none;"></div>
 
       <!-- Champion select: recommended build (OP.GG) with one-click / automatic import -->
@@ -14666,7 +14675,7 @@ function handleAutoUpdateMessage(data) {
 </script>
   <script>
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.4";
+const APP_VERSION = "v0.8.5";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -14771,6 +14780,8 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handlePostGameMessage === "function") handlePostGameMessage(data);
       } else if (data && data.scoutType) {
         if (typeof handleScoutMessage === "function") handleScoutMessage(data);
+      } else if (data && data.overlayKeys) {
+        if (typeof handleOverlayKeys === "function") handleOverlayKeys(data);
       } else if (data && data.overlayPreview) {
         if (typeof handleOverlayPreview === "function") handleOverlayPreview(data);
       } else if (data && data.buildType) {
@@ -16058,7 +16069,7 @@ const DEFAULT_SETTINGS = {
   overlayEnabled: true, // boolean: overlay in game (Ctrl+Shift+Z)
   overlaySelect: true, // boolean: overlay next to the client in champion select
   overlayLobby: true, // boolean: overlay next to the client in a lobby
-  overlayHidden: ["select.levels"], // parts that are not shown, "place.part" (OVERLAY_PARTS)
+  overlayHidden: ["select.levels", "game.matchups"], // parts that are not shown, "place.part" (OVERLAY_PARTS)
   overlaySize: 100, // percent, 70 to 140
   overlayOpacity: 100, // percent, 40 to 100
   overlayAutoHide: 3, // minutes in game before it hides itself, 0: never
@@ -16251,7 +16262,10 @@ function switchSettingsTab(tabName) {
   if (tabName === "cache" && typeof initCacheSettingsTab === "function") {
     initCacheSettingsTab();
   }
-  if (tabName === "overlay") renderOverlaySettings();
+  if (tabName === "overlay") {
+    renderOverlaySettings();
+    askOverlayKeys();
+  }
 }
 
 function openSettingsModal() {
@@ -16948,6 +16962,7 @@ function handleLcuEvent(evt) {
   if (evt.lcuEvent === "connection") {
     window._lcuLive = !!evt.connected;
     if (typeof onProfileLcuConnection === "function") onProfileLcuConnection(!!evt.connected);
+    if (typeof askOverlayKeys === "function") askOverlayKeys();
     if (!evt.connected) {
       window._lcuPhase = "None";
       if (typeof resetBuildState === "function") resetBuildState();
@@ -17059,6 +17074,17 @@ function getRankBadgeData(tier, division, lp) {
 
 // Calculate team average tier rank and aggregate win rate with accurate division weighting
 function calculateTeamAvgRank(players) {
+  const avg = teamAverage(players);
+  if (!avg) return null;
+  const record = avg.winRate !== null ? ` • ${avg.winRate}% WR (${avg.wins}W ${avg.losses}L)` : "";
+  if (!avg.ranked && players.some((p) => p.ranksKnown === false)) return "Ranks not loaded";
+  if (!avg.ranked) return `Unranked Team${record}`;
+  const part = avg.ranked < players.length ? ` (${avg.ranked}/${players.length} ranked)` : "";
+  return `Avg Rank: ${avg.name}${part}${record}`;
+}
+
+// { name: "Gold II", ranked: players with a rank, wins, losses, winRate }
+function teamAverage(players) {
   if (!players || players.length === 0 || players.every((p) => p.hiddenByGame)) return null;
 
   const TIER_BASE = {
@@ -17119,12 +17145,8 @@ function calculateTeamAvgRank(players) {
 
   const totalGames = totalWins + totalLosses;
   const teamWr = totalGames > 0 ? Math.round((totalWins / totalGames) * 100) : null;
-  const wrString = teamWr !== null ? ` • ${teamWr}% WR (${totalWins}W ${totalLosses}L)` : '';
-
-  if (rankedCount === 0 && players.some((p) => p.ranksKnown === false)) return "Ranks not loaded";
-  if (rankedCount === 0) {
-    return totalGames > 0 ? `Unranked Team${wrString}` : "Unranked Team";
-  }
+  const out = { name: "", ranked: rankedCount, wins: totalWins, losses: totalLosses, winRate: teamWr };
+  if (!rankedCount) return out;
 
   const avgScore = totalScore / rankedCount;
   let resultTier = "Gold";
@@ -17161,8 +17183,8 @@ function calculateTeamAvgRank(players) {
     }
   }
 
-  const part = rankedCount < players.length ? ` (${rankedCount}/${players.length} ranked)` : "";
-  return `Avg Rank: ${resultTier}${resultDiv}${part}${wrString}`;
+  out.name = resultTier + resultDiv;
+  return out;
 }
 
 function fetchCurrentLobby(showLoader = true) {
@@ -17240,6 +17262,7 @@ function handleCurrentLobbyResult(data) {
   }
   _currentLobbyData = data;
   renderCurrentLobbyView(data);
+  if (typeof renderBuildPanel === "function") renderBuildPanel(); // what fits depends on the enemy picks
   keepGameFresh(data);
 }
 
@@ -17914,6 +17937,7 @@ function buildStateKey() {
 
 function handleMyChampSelect(data) {
   if (!data || !data.inChampSelect) return;
+  Object.assign(PICKS, { position: pgRole(data.assignedPosition), bans: data.bans || [] });
   const champ = lolChampionById(data.championId);
   const gameMode = buildGameMode(data);
   const mode = gameMode.build;
@@ -18119,6 +18143,7 @@ function handleBuildImportMessage(data) {
   if (!data) return;
   if (data.buildType === "my-champ-select") handleMyChampSelect(data);
   else if (data.buildType === "champion-build") handleChampionBuild(data);
+  else if (data.buildType === "lane-matchups") handleLaneMatchups(data);
 }
 if (typeof window !== "undefined") {
   Object.assign(window, { handleBuildImportMessage, handleBuildImportResult, onBuildImportPhase, requestMyChampSelect });
@@ -18138,13 +18163,17 @@ function renderBuildPanel() {
   if (typeof pushOverlayModel === "function") pushOverlayModel();
   const panel = document.getElementById("buildImportPanel");
   if (!panel) return;
+  const lobby = typeof _currentLobbyData !== "undefined" && _currentLobbyData ? _currentLobbyData : {};
+  const picks = counterPicksHtml(lobby);
+  // The lobby is read again and again: only touch the page when something changed.
+  const show = (html) => {
+    if (panel._html === html) return;
+    panel._html = html;
+    panel.style.display = html ? "block" : "none";
+    panel.innerHTML = html;
+  };
   const champ = lolChampionById(BUILD_STATE.champId);
-  if (!champ) {
-    panel.style.display = BUILD_STATE.none ? "block" : "none";
-    panel.innerHTML = BUILD_STATE.none ? `<div class="bi-empty">${escapeHtml(BUILD_STATE.none)}</div>` : "";
-    return;
-  }
-  panel.style.display = "block";
+  if (!champ) return show(picks + (BUILD_STATE.none ? `<div class="bi-empty">${escapeHtml(BUILD_STATE.none)}</div>` : ""));
   const icon = lolChampionIconUrl(champ.key);
   const posLabel = buildModeLabel();
   const borrowed = buildBorrowedFrom();
@@ -18196,12 +18225,13 @@ function renderBuildPanel() {
           <div class="bi-row">${b.boots.map(itemImg).join("")}${b.core.map(itemImg).join("")}</div>
           ${b.situational.length ? `<div class="bi-label bi-label-sm">Situational</div><div class="bi-row">${b.situational.map(itemImg).join("")}</div>` : ""}
         </div>
-      </div>`;
+      </div>
+      ${itemAdviceHtml(lobby.enemies)}`;
   } else {
     body = `<div class="bi-empty">Pick a champion to see its build.</div>`;
   }
 
-  panel.innerHTML = `
+  show(`
     <div class="bi-header">
       <img class="bi-champ" src="${icon}" alt="${escapeHtml(champ.name)}">
       <div class="bi-title">
@@ -18213,7 +18243,7 @@ function renderBuildPanel() {
         <button class="btn btn-primary btn-sm" onclick="importCurrentBuild(false)" ${!b || BUILD_STATE.importing ? "disabled" : ""}>IMPORT BUILD</button>
       </div>
     </div>
-    ${body}`;
+    ${picks}${body}`);
 }
 if (typeof window !== "undefined") {
   Object.assign(window, { importCurrentBuild, fetchChampionBuild, resetBuildState });
@@ -18222,6 +18252,261 @@ if (typeof window !== "undefined") {
 // Node test hook (ignored in the app)
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { parseOpggToolText, buildFromOpgg, opggChampionKey, lcuToOpggPosition };
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - What fits against this enemy team
+// Champions to pick and items to build against the opponent on your lane, and items
+// against the whole team. The numbers are OP.GG's, what a champion or an item does is
+// Riot's own data. There are always several to choose from: Riot does not allow an
+// app to make the decision, only to show what is known before the game.
+// ============================================================================
+
+const MIN_MATCHUP_GAMES = 100; // under this a win rate says little
+const LANE_MATCHUPS = {}; // "CHAMPION|lane|OPPONENT" (or "CHAMPION|lane|") -> { list, items, boots, asked, tries }
+const PICKS = { position: null, bans: [] }; // yours in champion select, also before you pick
+
+// OP.GG's page for a champion in a lane. versus: with what is built against foeKey. Null until it is there.
+function matchupPage(champKey, position, foeKey, versus) {
+  if (!champKey || !position) return null;
+  const start = `${champKey}|${position}|`, key = start + (versus ? foeKey : "");
+  const e = (LANE_MATCHUPS[key] = LANE_MATCHUPS[key] || { asked: 0, tries: 0 });
+  if (e.list) return e;
+  // Every page has the win rates against all the others: any of them will do.
+  const pages = Object.keys(LANE_MATCHUPS).filter((k) => k.startsWith(start)).map((k) => LANE_MATCHUPS[k]);
+  const other = !versus && pages.find((x) => x.list);
+  if (other) return other;
+  const waiting = !versus && pages.some((x) => x.asked && Date.now() - x.asked < 20000);
+  if (!foeKey || foeKey === champKey || waiting || e.tries >= 5 || Date.now() - e.asked <= 20000 || !window.chrome || !window.chrome.webview) return null;
+  e.asked = Date.now();
+  e.tries++;
+  window.chrome.webview.postMessage("get-lane-matchups:" + JSON.stringify(Object.assign({ champion: champKey, position, opponent: foeKey }, versus ? { versus: true } : {})));
+  return null;
+}
+
+function handleLaneMatchups(data) {
+  const e = LANE_MATCHUPS[`${data.champion}|${data.position}|${data.versus ? data.opponent : ""}`];
+  if (!e || !data.ok) return;
+  Object.assign(e, { list: data.list || [], items: data.items || [], boots: data.boots || [] });
+  renderBuildPanel(); // draws the overlay too
+}
+
+const championKeyOf = (id) => opggChampionKey(lolChampionById(id));
+const myBuildLane = () => (BUILD_STATE.champKey && BUILD_STATE.mode === "ranked" ? BUILD_STATE.lane || BUILD_STATE.position : null);
+
+// The win rate of your champion against one champion.
+function laneMatchup(championId, enemies) {
+  const lane = myBuildLane();
+  if (!lane) return null;
+  const foe = (enemies || []).map((p) => championKeyOf(p.championId)).find((k) => k && k !== BUILD_STATE.champKey);
+  const page = matchupPage(BUILD_STATE.champKey, lane, foe, false);
+  const row = page && page.list.find((c) => c[0] === Number(championId));
+  return row && row[1] >= MIN_MATCHUP_GAMES ? { games: row[1], rate: Math.round((row[2] / row[1]) * 100) } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Your opponent
+// ---------------------------------------------------------------------------
+// The enemy on this lane: { id, sure }. In champion select the game does not tell the enemy's lanes, so
+// they are worked out from where the picked champions are usually played.
+function laneOpponent(enemies, lane) {
+  const team = (enemies || []).map((p) => ({ championId: Number(p.championId) || 0, fixed: pgRole(p.assignedPosition || p.role), spells: p.spells || [] }));
+  const known = team.find((p) => p.fixed === lane && p.championId);
+  if (known) return { id: known.championId, sure: true };
+  const picked = team.filter((p) => p.championId);
+  if (!lane || !picked.length || picked.length > 5 || picked.every((p) => p.fixed)) return null;
+  while (picked.length < 5) picked.push({ championId: 0 });
+  const foe = picked[lolAssignRoles(picked).indexOf(lane)];
+  const champ = foe && lolChampionById(foe.championId);
+  return champ && (champ.lanes || []).some((l) => String(l).toLowerCase() === lane) ? { id: foe.championId, sure: false } : null;
+}
+
+const pgRole = (name) => ({ middle: "mid", bottom: "adc", bot: "adc", utility: "support" })[String(name || "").toLowerCase()] || (["top", "jungle", "mid", "adc", "support"].includes(String(name || "").toLowerCase()) ? String(name).toLowerCase() : null);
+
+// ---------------------------------------------------------------------------
+// Picks against them, until you lock in
+// ---------------------------------------------------------------------------
+// The lowest win rate the games still allow (90%): 60% of 100 games counts less than 56% of 5,000.
+function safeRate(wins, games) {
+  const z = 1.645, p = wins / games;
+  return (p + (z * z) / (2 * games) - z * Math.sqrt((p * (1 - p)) / games + (z * z) / (4 * games * games))) / (1 + (z * z) / games);
+}
+
+// Champions you know: played lately or with a lot of mastery.
+function championsYouPlay(me) {
+  const scout = me && typeof SCOUT_STATE !== "undefined" ? SCOUT_STATE.data[me.puuid] : null;
+  const count = {};
+  ((scout && scout.games) || []).forEach((g) => (count[g.c] = (count[g.c] || 0) + 1));
+  const mastery = (scout && scout.mastery) || {};
+  return new Set(Object.keys(count).filter((id) => count[id] >= 3).concat(Object.keys(mastery).filter((id) => Number(mastery[id]) >= 50000)).map(Number));
+}
+
+// { foe, sure, lane, picks: [{ id, rate, games, yours }] } with yours first, or null.
+function counterPicks(data) {
+  if (typeof window === "undefined" || window._lcuPhase !== "ChampSelect" || !data || BUILD_STATE.locked) return null;
+  if (typeof lobbyMode === "function" && (lobbyMode(data) || {}).build !== "ranked") return null;
+  const allies = data.allies || [], enemies = data.enemies || [];
+  const me = allies.find((p) => p.isMe);
+  const lane = PICKS.position || pgRole(me && me.assignedPosition) || (BUILD_STATE.champId ? myBuildLane() : null);
+  const foe = lane && laneOpponent(enemies, lane);
+  if (!foe) return null;
+  const foeKey = championKeyOf(foe.id);
+  // The page needs an opponent to ask about: any champion of that lane.
+  const lanes = (c) => String((c.lanes || [])[0]).toLowerCase();
+  const any = opggChampionKey(LOL_DATA.champions.find((c) => lanes(c) === lane && Number(c.key) !== foe.id));
+  const page = matchupPage(foeKey, lane, any, false);
+  if (!page) return null;
+  const gone = new Set(allies.filter((p) => !p.isMe).concat(enemies).map((p) => Number(p.championId)).concat(PICKS.bans.map(Number)));
+  const yours = championsYouPlay(me);
+  const good = page.list
+    .filter((c) => c[1] >= MIN_MATCHUP_GAMES && !gone.has(c[0]) && c[2] * 2 < c[1])
+    .map((c) => ({ id: c[0], games: c[1], rate: Math.round((1 - c[2] / c[1]) * 100), low: safeRate(c[1] - c[2], c[1]), yours: yours.has(c[0]) }))
+    .sort((a, b) => b.low - a.low);
+  const mine = good.filter((c) => c.yours).slice(0, 3);
+  const others = good.filter((c) => !mine.includes(c)).slice(0, 7 - mine.length);
+  const byRate = (a, b) => b.rate - a.rate;
+  const picks = mine.sort(byRate).concat(others.sort(byRate));
+  return picks.length ? { foe: foe.id, sure: foe.sure, lane, picks } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Items
+// ---------------------------------------------------------------------------
+// Finished items and boots only. Mejai's is left out by that too: it is bought in games already won.
+function isFinishedItem(id) {
+  return [LOL_DATA.items, LOL_DATA.boots].some((pool) => (pool || []).some((i) => Number(i.id) === Number(id)));
+}
+
+// What your champion's players finished against this opponent: { foe, items: [{ id, games, rate }] } or null.
+function itemsAgainstLane(enemies) {
+  const lane = myBuildLane();
+  const foe = lane && laneOpponent(enemies, lane);
+  const page = foe && matchupPage(BUILD_STATE.champKey, lane, championKeyOf(foe.id), true);
+  if (!page) return null;
+  const best = (list, max) => list.filter((x) => x[1] >= MIN_MATCHUP_GAMES && isFinishedItem(x[0])).sort((a, b) => b[1] - a[1]).slice(0, max).map((x) => ({ id: x[0], games: x[1], rate: Math.round((x[2] / x[1]) * 100) }));
+  const items = best(page.boots || [], 2).concat(best(page.items || [], 5));
+  return items.length ? { foe: foe.id, sure: foe.sure, items } : null;
+}
+
+const ITEM_FACTS = { map: null, asked: 0 };
+
+// { armor, mr, wounds, pen } of every item, from Riot's item list.
+function itemFacts() {
+  if (!ITEM_FACTS.map && Date.now() - ITEM_FACTS.asked > 30000 && typeof fetch === "function") {
+    ITEM_FACTS.asked = Date.now();
+    fetch(`${DDRAGON_CDN}/${lolDdragonVersion()}/data/en_US/item.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => {
+        ITEM_FACTS.map = readItemFacts(d.data);
+        renderBuildPanel();
+      })
+      .catch(() => {}); // asked again with a later change
+  }
+  return ITEM_FACTS.map;
+}
+
+function readItemFacts(items) {
+  const map = {};
+  Object.keys(items || {}).forEach((id) => {
+    const stats = items[id].stats || {}, text = String(items[id].description || "").replace(/<[^>]+>/g, "");
+    map[id] = { armor: stats.FlatArmorMod > 0, mr: stats.FlatSpellBlockMod > 0, wounds: /\bWounds\b/.test(text), pen: /% (Armor|Magic) Penetration/.test(text) };
+  });
+  return map;
+}
+
+const CHAMPION_FACTS = {}; // champion key -> { type: "p" | "m" | "x", heals, tank }, null while loading
+
+function readChampionFacts(d) {
+  const texts = [d.passive && d.passive.description].concat((d.spells || []).map((s) => s.dynamicDescription || s.description)).map((t) => String(t || ""));
+  return {
+    type: { kPhysical: "p", kMagic: "m", kMixed: "x" }[d.tacticalInfo && d.tacticalInfo.damageType] || "x",
+    heals: texts.filter((t) => /<healing>|<lifeSteal>|<spellVamp>|omnivamp|\bheal(s|ing)? /i.test(t)).length, // abilities that heal
+    tank: !!d.playstyleInfo && d.playstyleInfo.durability >= 3,
+  };
+}
+
+// Riot's own description of a champion, from the client's data.
+function championFacts(key) {
+  if (CHAMPION_FACTS[key] !== undefined) return CHAMPION_FACTS[key];
+  if (typeof fetch !== "function") return null;
+  CHAMPION_FACTS[key] = null;
+  fetch(`${CDRAGON_PLUGINS}/rcp-be-lol-game-data/global/default/v1/champions/${key}.json`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((d) => {
+      CHAMPION_FACTS[key] = readChampionFacts(d);
+      renderBuildPanel();
+    })
+    .catch(() => delete CHAMPION_FACTS[key]); // ask again with the next change
+  return null;
+}
+
+// What the enemy team is made of, once three champions are known: [{ need, note, why }].
+function teamNeeds(enemies) {
+  const team = (enemies || []).filter((p) => Number(p.championId) > 0).map((p) => ({ name: lolChampionName(p.championId), f: championFacts(Number(p.championId)) }));
+  if (team.length < 3 || team.some((c) => !c.f)) return [];
+  const names = (list) => list.map((c) => c.name).join(", ");
+  const healers = team.filter((c) => c.f.heals >= 2), tanks = team.filter((c) => c.f.tank);
+  const physical = team.filter((c) => c.f.type === "p"), magic = team.filter((c) => c.f.type === "m");
+  const needs = [];
+  if (healers.reduce((n, c) => n + c.f.heals, 0) >= 3) needs.push({ need: "wounds", note: "healing", why: `Reduces the healing of ${names(healers)}` });
+  if (tanks.length >= 2) needs.push({ need: "pen", note: "tanks", why: `Percent penetration against ${names(tanks)}` });
+  if (physical.length >= 3) needs.push({ need: "armor", note: "physical", why: `Armor: ${physical.length} of them deal mostly physical damage` });
+  if (magic.length >= 3) needs.push({ need: "mr", note: "magic", why: `Magic resist: ${magic.length} of them deal mostly magic damage` });
+  return needs;
+}
+
+// Of the items your champion's players build, those that answer the enemy team: [{ id, need, note, why }].
+function itemsForTeam(enemies) {
+  const b = BUILD_STATE.build;
+  const needs = b && BUILD_STATE.mode ? teamNeeds(enemies) : [];
+  const facts = needs.length ? itemFacts() : null;
+  if (!facts) return [];
+  const lane = myBuildLane(), foe = lane && laneOpponent(enemies, lane);
+  const page = foe && LANE_MATCHUPS[`${BUILD_STATE.champKey}|${lane}|${championKeyOf(foe.id)}`];
+  const built = page && page.list ? page.boots.concat(page.items).filter((x) => x[1] >= 30).map((x) => x[0]) : [];
+  const pool = Array.from(new Set(built.concat(b.core || [], b.situational || []))).filter(isFinishedItem);
+  const out = [];
+  for (let round = 0; round < 3; round++) {
+    needs.forEach((n) => {
+      const id = pool.find((x) => (facts[x] || {})[n.need] && !out.some((o) => o.id === x));
+      if (id && out.length < 4) out.push({ id, need: n.need, note: n.note, why: n.why });
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Current Lobby
+// ---------------------------------------------------------------------------
+function counterPicksHtml(data) {
+  const c = counterPicks(data);
+  if (!c) return "";
+  const foe = escapeHtml(lolChampionName(c.foe));
+  return `
+    <div class="mu-box">
+      <div class="bi-label">Picks against ${foe} <span class="bi-sub">${c.sure ? "" : `${foe} is probably your ${POSITION_LABELS[c.lane]} opponent, going by where champions are usually played. `}Win rate on OP.GG</span></div>
+      <div class="mu-list">${c.picks.map((p) => `
+        <div class="mu-one${p.yours ? " yours" : ""}" title="${escapeHtml(lolChampionName(p.id))} against ${foe}: ${p.games.toLocaleString("en-US")} games${p.yours ? ". You play this champion" : ""}">
+          <img src="${lolChampionIconUrl(p.id)}" alt="${escapeHtml(lolChampionName(p.id))}"><b>${p.rate}%</b><small>${p.yours ? "you play it" : `${matchupGames(p.games)} games`}</small>
+        </div>`).join("")}</div>
+    </div>`;
+}
+
+const matchupGames = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n));
+
+function itemAdviceHtml(enemies) {
+  const lane = itemsAgainstLane(enemies), team = itemsForTeam(enemies);
+  if (!lane && !team.length) return "";
+  const img = (id, title) => `<img src="${lolItemIconUrl(id)}" alt="${escapeHtml(lolItemName(id))}" data-item-tip="${id}" title="${escapeHtml(title)}">`;
+  const foe = lane ? escapeHtml(lolChampionName(lane.foe)) : "";
+  return `<div class="mu-pair">
+    ${lane ? `<div class="mu-box"><div class="bi-label">Built against ${foe} <span class="bi-sub">${lane.sure ? "" : "Probably your opponent. "}Win rate of the games it was finished in</span></div>
+      <div class="mu-list">${lane.items.map((i) => `<div class="mu-one">${img(i.id, `${lolItemName(i.id)}: ${i.games.toLocaleString("en-US")} games`)}<b>${i.rate}%</b><small>${matchupGames(i.games)} games</small></div>`).join("")}</div></div>` : ""}
+    ${team.length ? `<div class="mu-box"><div class="bi-label">Fits against their team <span class="bi-sub">Out of the items built on your champion</span></div>
+      <div class="mu-list">${team.map((i) => `<div class="mu-one">${img(i.id, `${lolItemName(i.id)}. ${i.why}`)}<b class="mu-note">${i.note}</b></div>`).join("")}</div></div>` : ""}
+  </div>`;
 }
 
 </script>
@@ -18237,6 +18522,7 @@ if (typeof module !== "undefined" && module.exports) {
 const SCOUT_STATE = {
   data: {}, // puuid -> { games: [...], platformId, mastery, fetchedAt, error }
   champOf: {}, // puuid -> championId currently picked
+  roleOf: {}, // puuid -> role in this game, when the client says it
   teamOf: {}, // puuid -> "ally" | "enemy"
   asked: {}, // request number -> the players it asked for
   premadeOf: {}, // puuid -> group number (1, 2, ...)
@@ -18303,10 +18589,67 @@ function queueGroupFor(queueId) {
   return ["ranked", "rift", "aram", "mayhem", "arena", "urf"].find((g) => QUEUE_GROUPS[g].ids.includes(q)) || null;
 }
 
+// Averages per role: 82 Summoner's Rift games of 15 minutes and more (ranked and normal, December 2026).
+// CS, damage to champions and vision score per minute, deaths in 30 minutes.
+const ROLE_AVERAGES = {
+  top: { cs: 6.8, dmg: 820, vis: 0.8, deaths: 6.6 },
+  jungle: { cs: 6.5, dmg: 690, vis: 1.05, deaths: 6.5 },
+  mid: { cs: 6.7, dmg: 860, vis: 0.75, deaths: 7.0 },
+  adc: { cs: 7.2, dmg: 910, vis: 0.75, deaths: 7.3 },
+  support: { cs: 1.3, dmg: 440, vis: 2.4, deaths: 7.6 },
+};
+const MIN_ROLE_GAMES = 8; // for averages; how much they may be off by chance decides the limits in scoutStyle
+
+function scoutRole(name) {
+  const r = String(name || "").toLowerCase();
+  return { middle: "mid", bottom: "adc", bot: "adc", utility: "support" }[r] || (ROLE_AVERAGES[r] ? r : null);
+}
+
+// The role of a past game: certain from Smite, the role quest or the support item, else the champion's usual lane.
+function scoutGameRole(g) {
+  if (!Array.isArray(g.s) || !QUEUE_GROUPS.rift.ids.includes(Number(g.q))) return null;
+  const champ = typeof lolChampionById === "function" ? lolChampionById(g.c) : null;
+  return lolProvenRole({ questItem: g.qi, spells: g.s, items: g.it }) || scoutRole(champ && champ.lanes && champ.lanes[0]);
+}
+
+// { roles: [{ role, n, share }], role, offRole, averages } from Summoner's Rift games. playing: the role in this game.
+function scoutRoles(games, playing) {
+  const known = games.map((g) => ({ g, role: scoutGameRole(g) })).filter((x) => x.role);
+  const count = {};
+  known.forEach((x) => (count[x.role] = (count[x.role] || 0) + 1));
+  const roles = Object.keys(count).map((role) => ({ role, n: count[role], share: count[role] / known.length })).sort((a, b) => b.n - a.n);
+  const now = scoutRole(playing);
+  const out = { roles, role: now || (roles[0] && roles[0].role) || null, offRole: false, averages: null };
+  out.offRole = !!now && known.length >= 15 && (count[now] || 0) / known.length <= 0.1;
+  const own = known.filter((x) => x.role === out.role && Number(x.g.d) >= 900).map((x) => x.g);
+  if (own.length >= MIN_ROLE_GAMES) {
+    const sum = (key) => own.reduce((s, g) => s + (Number(g[key]) || 0), 0);
+    const minutes = sum("d") / 60;
+    out.averages = { games: own.length, cs: sum("cs") / minutes, dmg: sum("dm") / minutes, vis: sum("vs") / minutes, deaths: (sum("de") / minutes) * 30 };
+  }
+  return out;
+}
+
+// What stands out against the average of the role, the clearest first.
+function scoutStyle(a) {
+  if (!a || !a.averages) return [];
+  const v = a.averages, base = ROLE_AVERAGES[a.role];
+  const about = `average of ${v.games} games as ${a.role}, usual for the role: `;
+  const list = [
+    { over: v.cs / base.cs / 1.2, cls: "style", label: "HIGH CS", title: `${v.cs.toFixed(1)} CS per minute, ${about}${base.cs}` },
+    { over: v.dmg / base.dmg / 1.3, cls: "style", label: "HIGH DAMAGE", title: `${Math.round(v.dmg)} damage to champions per minute, ${about}${base.dmg}` },
+    { over: v.vis / base.vis / 1.35, cls: "style", label: "HIGH VISION", title: `${v.vis.toFixed(1)} vision score per minute, ${about}${base.vis}` },
+    { over: base.deaths / Math.max(0.1, v.deaths) / 1.35, cls: "style", label: "FEW DEATHS", title: `${v.deaths.toFixed(1)} deaths in 30 minutes, ${about}${base.deaths}` },
+    { over: v.deaths / base.deaths / 1.35, cls: "deaths", label: "MANY DEATHS", title: `${v.deaths.toFixed(1)} deaths in 30 minutes, ${about}${base.deaths}` },
+  ];
+  if (a.role === "support") list.shift(); // supports leave the CS to others
+  return list.filter((t) => t.over >= 1).sort((x, y) => y.over - x.over).slice(0, 2);
+}
+
 // At least this many comparable games, otherwise fall back to every queue.
 const MIN_QUEUE_SAMPLE = 6;
 
-function analyzeScout(games, championId, mastery, queueId) {
+function analyzeScout(games, championId, mastery, queueId, playing) {
   const all = (games || []).filter((g) => !isScoutRemake(g)).sort((a, b) => Number(b.t) - Number(a.t));
   let valid = all;
   let scope = "All";
@@ -18338,6 +18681,10 @@ function analyzeScout(games, championId, mastery, queueId) {
     firstTime: false,
     daysSinceLast: null,
     masteryPoints: null,
+    roles: [],
+    role: null,
+    offRole: false,
+    averages: null,
   };
   if (mastery && championId && mastery[String(championId)] !== undefined) {
     out.masteryPoints = Number(mastery[String(championId)]) || 0;
@@ -18381,6 +18728,9 @@ function analyzeScout(games, championId, mastery, queueId) {
     // "First time" only when we have a real sample and no mastery says otherwise.
     out.firstTime = n >= 10 && out.champGames === 0 && (out.masteryPoints === null || out.masteryPoints < 10000);
   }
+
+  // Roles and averages belong to Summoner's Rift.
+  if ([null, "ranked", "rift"].includes(queueGroupFor(queueId))) Object.assign(out, scoutRoles(all, playing));
 
   // Inactivity is about the player, not the queue.
   out.daysSinceLast = (Date.now() - Number(all[0].t)) / 86400000;
@@ -18430,6 +18780,7 @@ function detectPremades(teams, gamesByPuuid, maxGroup = 5) {
 function scoutTags(a) {
   const tags = [];
   if (!a || !a.games) return tags;
+  if (a.offRole) tags.push({ cls: "offrole", label: "OFF ROLE", title: `Mostly plays ${a.roles.slice(0, 2).map((r) => `${r.role} (${Math.round(r.share * 100)}%)`).join(" and ")}` });
   if (a.isOtp) tags.push({ cls: "otp", label: "OTP", title: `Played this champion in ${Math.round(a.mainShare * 100)}% of the last ${a.games} games` });
   else if (a.isMain) tags.push({ cls: "main", label: "MAIN", title: `${a.champGames} of the last ${a.games} games on this champion` });
   if (a.firstTime) tags.push({ cls: "first", label: "FIRST TIME?", title: `Not played in the last ${a.games} games` });
@@ -18440,6 +18791,7 @@ function scoutTags(a) {
         : { cls: "cold", label: `${a.streak.count}L STREAK`, title: `Lost the last ${a.streak.count} games` },
     );
   }
+  tags.push(...scoutStyle(a));
   if (a.daysSinceLast !== null && a.daysSinceLast > 21) {
     tags.push({ cls: "inactive", label: "INACTIVE", title: `Last game ${Math.round(a.daysSinceLast)} days ago` });
   }
@@ -18456,6 +18808,13 @@ function scoutQueueOf(data) {
   return { rift: 400, aram: 450, mayhem: 2400 }[lolMode(q, data.modeId, data.mapId).group] || 0;
 }
 
+// The role a player has now. A lobby only knows what they would like to play, and modes without lanes have none.
+function scoutPlayingRole(p, data) {
+  if (!data || ["Lobby", "Matchmaking", "ReadyCheck"].includes(data.phase)) return "";
+  if (typeof lolMode === "function" && !lolMode(data.queueId, data.modeId, data.mapId).lanes) return "";
+  return p.assignedPosition || p.role || "";
+}
+
 function requestScouting(lobbyData) {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   if (!lobbyData) return;
@@ -18469,6 +18828,7 @@ function requestScouting(lobbyData) {
     if (!p || p.isBot || !p.puuid) return;
     SCOUT_STATE.champOf[p.puuid] = Number(p.championId) || 0;
     SCOUT_STATE.teamOf[p.puuid] = side;
+    SCOUT_STATE.roleOf[p.puuid] = scoutPlayingRole(p, lobbyData);
     if (!before[p.puuid]) {
       // Joined just now, maybe for the second time: start over.
       delete SCOUT_STATE.tries[p.puuid];
@@ -18580,7 +18940,7 @@ function renderScoutRowHtml(puuid) {
   if (!d) return "";
   if (d.error && !(d.games || []).length) return `<span class="scout-muted" title="${escapeHtml(d.error)}">Match history not loaded</span>`;
   const champId = SCOUT_STATE.champOf[puuid] || 0;
-  const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId);
+  const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId, SCOUT_STATE.roleOf[puuid]);
   if (!a.games) return `<span class="scout-muted">No recent games</span>`;
 
   const parts = [];
@@ -18592,6 +18952,7 @@ function renderScoutRowHtml(puuid) {
     );
   }
   parts.push(`<span class="scout-stat" title="Last ${a.games} ${a.scope === "All" ? "games (all queues)" : a.scope + " games"}, remakes excluded">${a.scope === "All" ? "Recent" : escapeHtml(a.scope)}: <b class="${winRateTone(a.winRate * 100, a.games)}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
+  if (a.averages) parts.push(`<span class="scout-stat" title="Average of ${a.averages.games} games as ${a.role}">${a.role === "support" ? `Vision: <b>${a.averages.vis.toFixed(1)}</b>/min` : `CS: <b>${a.averages.cs.toFixed(1)}</b>/min`}</span>`);
   if (a.masteryPoints) parts.push(`<span class="scout-stat" title="Champion mastery points">${(a.masteryPoints / 1000).toFixed(a.masteryPoints >= 100000 ? 0 : 1)}k pts</span>`);
 
   const group = SCOUT_STATE.premadeOf[puuid];
@@ -18626,7 +18987,7 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform, queueGroupFor };
+  module.exports = { scoutRoles, scoutStyle, analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform, queueGroupFor };
 }
 
 </script>
@@ -18641,12 +19002,14 @@ if (typeof module !== "undefined" && module.exports) {
 
 const POSTGAME_STATE = {
   requestId: 0,
-  result: null, // analyzed game
+  result: null, // analyzed game: the tips and your trend
+  match: null, // the same game as a row of the match history
   loading: false,
   error: null,
-  retries: 0,
+  waits: [],
+  timer: null,
   hidden: false,
-  lastGameId: 0,
+  openedFor: "",
 };
 
 const POSTGAME_HISTORY_KEY = "loc_postgame_history";
@@ -19032,50 +19395,96 @@ function recordPostGame(res) {
 // ---------------------------------------------------------------------------
 // Requests and LCU flow
 // ---------------------------------------------------------------------------
-function requestPostGame(gameId) {
+// The client has the end screen's numbers within seconds and the whole game a little later. The game is
+// asked for by its number, because the client's own list of games lags behind.
+const POSTGAME_WAITS_MS = [500, 1500, 2000, 2000, 3000, 3000, 5000, 5000, 10000, 15000, 30000, 60000, 120000];
+const IN_GAME_PHASES = ["GameStart", "InProgress", "Reconnect"];
+
+function requestPostGame() {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   POSTGAME_STATE.requestId++;
-  POSTGAME_STATE.loading = true;
-  POSTGAME_STATE.error = null;
-  POSTGAME_STATE.hidden = false;
-  renderPostGamePanel();
-  window.chrome.webview.postMessage("get-post-game:" + JSON.stringify({ requestId: POSTGAME_STATE.requestId, gameId: gameId || 0 }));
+  window.chrome.webview.postMessage("get-post-game:" + JSON.stringify({ requestId: POSTGAME_STATE.requestId, gameId: 0 }));
+}
+
+function askForFinishedGame() {
+  clearTimeout(POSTGAME_STATE.timer);
+  if (POSTGAME_STATE.waits.length) POSTGAME_STATE.timer = setTimeout(requestPostGame, POSTGAME_STATE.waits.shift());
+  else if (POSTGAME_STATE.loading) {
+    Object.assign(POSTGAME_STATE, { loading: false, error: "The League client did not give the numbers of this game" });
+    renderPostGamePanel();
+  }
 }
 
 function onPostGamePhase(phase, prev) {
-  if (phase === "EndOfGame" && prev !== "EndOfGame") {
-    POSTGAME_STATE.retries = 0;
-    // The end-of-game block appears a moment after the phase changes.
-    setTimeout(() => requestPostGame(0), 1500);
-  } else if (phase === "ChampSelect" || phase === "InProgress") {
-    POSTGAME_STATE.hidden = true;
+  const inGame = IN_GAME_PHASES.includes(phase), wasInGame = IN_GAME_PHASES.includes(prev);
+  if (inGame && !wasInGame && window.chrome && window.chrome.webview) window.chrome.webview.postMessage("note-running-game");
+  // Any way out of the game counts: the end screen can be skipped. Or the app was opened on the end screen.
+  if ((wasInGame && !inGame) || (phase === "EndOfGame" && !prev)) {
+    Object.assign(POSTGAME_STATE, { waits: POSTGAME_WAITS_MS.slice(), result: null, match: null, error: null, loading: true, hidden: false });
+    renderPostGamePanel();
+    askForFinishedGame();
+  } else if (phase === "ChampSelect" || inGame) {
+    POSTGAME_STATE.hidden = true; // still asked for: the match history wants it too
     renderPostGamePanel();
   }
 }
 
 function handlePostGameMessage(data) {
-  if (!data || data.postGameType !== "game") return;
-  if (Number(data.requestId) !== POSTGAME_STATE.requestId) return;
-  POSTGAME_STATE.loading = false;
+  if (!data || data.postGameType !== "game" || Number(data.requestId) !== POSTGAME_STATE.requestId) return;
+  if (data.match) POSTGAME_STATE.waits = [];
   const merged = mergeGameSources(data.eog, data.game);
-  if (!merged) {
-    POSTGAME_STATE.error = data.error || "No finished game found yet";
+  if (merged) {
+    POSTGAME_STATE.loading = false;
+    POSTGAME_STATE.result = analyzeGame(merged, data.myPuuid);
+    POSTGAME_STATE.match = data.match || matchFromEndScreen(merged, data);
+    if (data.match) recordPostGame(POSTGAME_STATE.result);
+    if (POSTGAME_STATE.match) {
+      POSTGAME_STATE.match.owner = data.myId; // the open profile may be somebody else's
+      if (typeof fillMatchChampionNames === "function") fillMatchChampionNames(POSTGAME_STATE.match);
+      MATCH_VIEW.details[matchKey(POSTGAME_STATE.match)] = { status: "ready", data: data.detail || detailFromEndScreen(merged) };
+      if (typeof onFinishedGame === "function") onFinishedGame(POSTGAME_STATE.match, data);
+    }
     renderPostGamePanel();
-    return;
   }
-  const res = analyzeGame(merged, data.myPuuid);
-  POSTGAME_STATE.result = res;
-  POSTGAME_STATE.lastGameId = res ? res.gameId : 0;
-  recordPostGame(res);
-  renderPostGamePanel();
-  // Right after a game the full match details may not be in history yet: retry for them.
-  if (!data.game && data.eog && POSTGAME_STATE.retries < 3) {
-    POSTGAME_STATE.retries++;
-    const gid = Number(data.gameId) || 0;
-    setTimeout(() => {
-      if (POSTGAME_STATE.lastGameId === gid && !POSTGAME_STATE.hidden) requestPostGame(gid);
-    }, 10000);
-  }
+  if (!data.match) askForFinishedGame();
+}
+
+// The end screen's numbers as a row of the match history, until the client has the game itself.
+function matchFromEndScreen(g, data) {
+  const me = g.players.find((p) => p.puuid && p.puuid === data.myPuuid);
+  if (!me || !g.gameId || !data.platform) return null;
+  const row = (p) => ({
+    gameName: p.name, tagLine: p.tag, puuid: p === me ? data.myId || p.puuid : p.puuid, championId: p.championId, championName: lolChampionName(p.championId),
+    teamId: p.teamId, win: p.win, kills: p.k, deaths: p.d, assists: p.a, totalDamageDealtToChampions: p.dmg, goldEarned: p.gold, items: p.items,
+    position: p.role || "", cs: p.cs, damageTaken: p.taken, visionScore: p.vision, objectiveDamage: p.objDmg, spells: p.spells,
+  });
+  const m = {
+    gameId: `${data.platform}_${g.gameId}`, provisional: true, source: "client", queueId: g.queueId, gameType: g.gameMode || "CLASSIC",
+    queue: lolQueueLabel(g.queueId, g.gameMode, 11), map: "Summoner's Rift", createdAt: new Date(Date.now() - g.duration * 1000).toISOString(),
+    durationSec: g.duration, gameDuration: g.duration, win: me.win, championId: me.championId, championName: lolChampionName(me.championId), championLevel: me.level,
+    position: me.role || "", kills: me.k, deaths: me.d, assists: me.a, cs: me.cs, gold: me.gold, damageDealt: me.dmg, damageTaken: me.taken,
+    wardsPlaced: me.wards, controlWards: me.controlWards, items: me.items, spell1Id: me.spells[0], spell2Id: me.spells[1],
+    primaryRune: me.keystone, subRuneStyle: me.subStyle, participants: g.players.map(row),
+  };
+  if (["ARAM", "ARAM: Mayhem"].includes(m.queue)) m.map = "Howling Abyss";
+  if (typeof g.remake === "boolean") m.remake = g.remake;
+  return m;
+}
+
+function detailFromEndScreen(g) {
+  const team = (id) => {
+    const list = g.players.filter((p) => p.teamId === id);
+    return {
+      key: id === 100 ? "BLUE" : "RED",
+      isWin: list.some((p) => p.win),
+      participants: list.map((p) => ({
+        gameName: p.name, tagLine: p.tag, puuid: p.puuid, championId: p.championId, level: p.level, kills: p.k, deaths: p.d, assists: p.a, win: p.win,
+        cs: p.cs, gold: p.gold, damageDealt: p.dmg, damageTaken: p.taken, visionScore: p.vision, objectiveDamage: p.objDmg, position: p.role || "",
+        items: p.items, spells: p.spells, primaryRune: p.keystone, subRuneStyle: p.subStyle,
+      })),
+    };
+  };
+  return { source: "client", teams: [team(100), team(200)] };
 }
 
 function closePostGamePanel() {
@@ -19084,7 +19493,7 @@ function closePostGamePanel() {
 }
 
 // ---------------------------------------------------------------------------
-// Rendering
+// Rendering: the game looks as in the match history, with the tips below it
 // ---------------------------------------------------------------------------
 function pgDuration(sec) {
   const m = Math.floor(sec / 60);
@@ -19096,66 +19505,13 @@ function pgScoreClass(score) {
   return score >= 7.5 ? "great" : score >= 5 ? "ok" : "low";
 }
 
-function renderPgTeam(res, teamId) {
-  const team = res.players.filter((p) => p.teamId === teamId).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
-  if (!team.length) return "";
-  const win = team[0].win;
-  const maxDmg = Math.max(1, ...res.players.map((p) => p.dmg));
-  const kills = team.reduce((s, p) => s + p.k, 0);
-  const gold = team.reduce((s, p) => s + p.gold, 0);
-  const rows = team
-    .map((p) => {
-      const items = p.items
-        .concat(p.questItem || [])
-        .map((id) => (id ? `<img src="${lolItemIconUrl(id)}" alt="" data-item-tip="${id}" title="${escapeHtml(lolItemName(id))}" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
-        .join("");
-      const ks = p.keystone ? lolRuneById(p.keystone) : null;
-      const sub = p.subStyle ? lolRuneById(p.subStyle) : null;
-      const loadout = `
-          <div class="pg-loadout">
-            ${p.spells.map((sid) => (lolSpellIconUrl(sid) ? `<img src="${lolSpellIconUrl(sid)}" alt="" title="${escapeHtml((lolSpellById(sid) || {}).name || "")}">` : `<span></span>`)).join("")}
-            ${ks ? `<img class="pg-ks" src="${lolRuneIconUrl(ks)}" alt="" title="${escapeHtml(ks.name)}">` : ""}
-            ${sub ? `<img class="pg-sub" src="${lolRuneIconUrl(sub)}" alt="" title="${escapeHtml(sub.name)}">` : ""}
-          </div>`;
-      const roleIcon = lolPositionIconUrl(p.role);
-      return `
-      <tr class="${p.isMe ? "pg-me" : ""}">
-        <td><div class="pg-player">
-          <img class="pg-champ" src="${lolChampionIconUrl(p.championId)}" alt="" title="${escapeHtml(lolChampionName(p.championId))}">
-          <span class="pg-lvl">${p.level || ""}</span>
-          ${loadout}
-          <div class="pg-name-wrap">
-            <span class="pg-name" title="${escapeHtml(p.name)}${p.tag ? "#" + escapeHtml(p.tag) : ""}">${escapeHtml(p.name)}</span>
-            <span class="pg-role">${roleIcon ? `<img src="${roleIcon}" alt="">` : ""}${escapeHtml(ROLE_LABEL[p.role] || "")}</span>
-          </div>
-        </div></td>
-        <td><span class="pg-score ${pgScoreClass(p.score)}">${p.score.toFixed(1)}</span>${p.badge ? `<span class="pg-badge ${p.badge.toLowerCase()}">${p.badge}</span>` : `<span class="pg-rank">#${p.rank}</span>`}</td>
-        <td class="pg-kda"><b>${p.k}/${p.d}/${p.a}</b><small>${p.d === 0 ? "Perfect" : p.kda.toFixed(2) + ":1"} • ${Math.round(p.kp * 100)}% KP</small></td>
-        <td class="pg-dmg"><span>${fmtK(p.dmg)}</span><i style="width:${Math.round((p.dmg / maxDmg) * 100)}%"></i></td>
-        <td>${p.cs}<small>${p.csm.toFixed(1)}/m</small></td>
-        <td>${fmtK(p.gold)}</td>
-        <td>${p.vision}<small>${p.controlWards} pink</small></td>
-        <td class="pg-items">${items}</td>
-      </tr>`;
-    })
-    .join("");
-  return `
-    <div class="pg-team ${win ? "win" : "loss"}">
-      <div class="pg-team-head"><b>${win ? "VICTORY" : "DEFEAT"}</b> • ${teamId === 100 ? "Blue" : "Red"} side • ${kills} kills • ${fmtK(gold)} gold</div>
-      <div class="pg-table-wrap"><table class="pg-table">
-        <thead><tr><th>Player</th><th>Score</th><th>KDA</th><th>Damage</th><th>CS</th><th>Gold</th><th>Vision</th><th>Items</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>
-    </div>`;
-}
-
 function renderPgTrend() {
   const hist = loadPostGameHistory().slice(0, 10);
   if (hist.length < 2) return "";
   const avg = hist.reduce((s, h) => s + h.s, 0) / hist.length;
   const wins = hist.filter((h) => h.w).length;
   const csm = hist.reduce((s, h) => s + h.csm, 0) / hist.length;
-  return `<div class="pg-trend" title="Games analyzed by League of Customs on this PC">Last ${hist.length} analyzed: <b>${wins}W ${hist.length - wins}L</b> • avg score <b>${avg.toFixed(1)}</b> • ${csm.toFixed(1)} CS/min</div>`;
+  return `<span class="pg-trend" title="Games analyzed by League of Customs on this PC">Last ${hist.length} analyzed: <b>${wins}W ${hist.length - wins}L</b> \u2022 average score <b>${avg.toFixed(1)}</b> \u2022 ${csm.toFixed(1)} CS/min</span>`;
 }
 
 function renderPostGamePanel() {
@@ -19163,50 +19519,31 @@ function renderPostGamePanel() {
   const el = document.getElementById("postGamePanel");
   if (!el) return;
   const st = POSTGAME_STATE;
-  if (st.hidden || (!st.loading && !st.result && !st.error)) {
+  if (st.hidden || (!st.loading && !st.match && !st.error)) {
     el.style.display = "none";
     el.innerHTML = "";
     return;
   }
   el.style.display = "";
-  const closeBtn = `<button type="button" class="pg-close" onclick="closePostGamePanel()" title="Hide">&times;</button>`;
-  if (st.loading && !st.result) {
-    el.innerHTML = `${closeBtn}<div class="pg-loading">Analyzing your last game...</div>`;
-    return;
-  }
-  if (!st.result) {
-    el.innerHTML = `${closeBtn}<div class="pg-loading pg-error">${escapeHtml(st.error || "No game data")}</div>`;
+  const closeBtn = `<button type="button" class="pg-close" onclick="closePostGamePanel()" title="Hide" aria-label="Hide">&times;</button>`;
+  if (!st.match) {
+    el.innerHTML = `${closeBtn}<div class="pg-loading${st.loading ? "" : " pg-error"}">${st.loading ? "Loading your last game..." : escapeHtml(st.error)}</div>`;
     return;
   }
   const r = st.result;
-  const me = r.me;
-  const mode = lolMode(r.queueId, r.gameMode).name;
-  const header = me
-    ? `
-      <div class="pg-hero ${me.win ? "win" : "loss"}">
-        <img class="pg-hero-champ" src="${lolChampionIconUrl(me.championId)}" alt="">
-        <div class="pg-hero-text">
-          <div class="pg-result">${r.remake ? "REMAKE" : me.win ? "VICTORY" : "DEFEAT"} <span>${escapeHtml(mode)} • ${pgDuration(r.duration)}</span></div>
-          <div class="pg-hero-sub">${escapeHtml(lolChampionName(me.championId))}${me.role ? " • " + ROLE_LABEL[me.role] : ""} • ${me.k}/${me.d}/${me.a} • ${me.cs} CS • ${fmtK(me.dmg)} damage</div>
-          ${renderPgTrend()}
-        </div>
-        <div class="pg-grade grade-${r.grade.replace("+", "plus")}" title="Performance score ${me.score.toFixed(1)}/10, rank #${me.rank} of ${r.players.length}">
-          <b>${r.grade}</b><span>${me.score.toFixed(1)} • #${me.rank}${me.badge ? " " + me.badge : ""}</span>
-        </div>
-      </div>`
-    : `<div class="pg-hero"><div class="pg-hero-text"><div class="pg-result">POST GAME <span>${escapeHtml(mode)} • ${pgDuration(r.duration)}</span></div></div></div>`;
-  const tips = r.remake
-    ? `<div class="pg-tips"><div class="pg-tip info">Remake: stats are not analyzed.</div></div>`
-    : r.tips.length
-      ? `<div class="pg-tips">${r.tips.map((t) => `<div class="pg-tip ${t.type}">${escapeHtml(t.text)}</div>`).join("")}</div>`
-      : "";
-  const myTeam = me ? me.teamId : 100;
+  const tips = r && !r.remake && r.tips.length ? `<div class="pg-tips">${r.tips.map((t) => `<div class="pg-tip ${t.type}">${escapeHtml(t.text)}</div>`).join("")}</div>` : "";
+  // Open at first; a click on the row closes it, as in the match history.
+  if (st.openedFor !== st.match.gameId) {
+    st.openedFor = st.match.gameId;
+    MATCH_VIEW.openKey = matchKey(st.match);
+    MATCH_VIEW.tab = "board";
+    if (typeof loadRuneStats === "function") loadRuneStats();
+  }
   el.innerHTML = `
+    <div class="pg-last-head"><span>Last game</span>${renderPgTrend()}</div>
     ${closeBtn}
-    ${header}
-    ${tips}
-    ${renderPgTeam(r, myTeam)}
-    ${renderPgTeam(r, myTeam === 100 ? 200 : 100)}`;
+    <div class="mh-list">${matchRowHtml(st.match)}</div>
+    ${tips}`;
 }
 
 if (typeof window !== "undefined") {
@@ -19216,7 +19553,7 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { normalizeMatchDetails, normalizeEog, mergeGameSources, inferRoles, analyzeGame, gradeFor, percentileRanks, buildTips };
+  module.exports = { matchFromEndScreen, detailFromEndScreen, normalizeMatchDetails, normalizeEog, mergeGameSources, inferRoles, analyzeGame, gradeFor, percentileRanks, buildTips };
 }
 
 </script>
@@ -19245,6 +19582,8 @@ const OVERLAY_SETTINGS = { lobby: "overlayLobby", select: "overlaySelect", game:
 const OVERLAY_PARTS = {
   lobby: [
     ["form", "Recent form", "Wins and losses of the last games, as small squares."],
+    ["season", "Ranked season", "Ranked games and win rate this season."],
+    ["roles", "Main roles", "The roles each player has most."],
     ["mains", "Most played champions", "The three champions each player plays most."],
     ["enemies", "Other team", "Both teams of a custom game, instead of only yours."],
   ],
@@ -19255,18 +19594,25 @@ const OVERLAY_PARTS = {
     ["items", "Items", "Boots, core items and others to choose from."],
     ["skills", "Skill order", "Which skill to max first."],
     ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
-    ["matchups", "Matchups", "Who your champion does well and badly against."],
+    ["suggest", "Picks against your opponent", "Until you lock in. A frame marks champions you play."],
+    ["versus", "Items for this game", "What is built against your lane opponent, and what fits against their team."],
+    ["matchups", "Matchups", "Who your champion does well and badly against, and your win rate against the enemy picks."],
     ["damage", "Damage types", "How much physical and magic damage both teams have."],
     ["players", "Teammates", "Rank and champion record, when the game shows their names."],
   ],
   game: [
     ["allies", "Your team", "Rank and record on their champion."],
     ["enemies", "Enemy team", "Hide one team or both for a narrow overlay."],
-    ["labels", "Labels", "Duo groups, one-trick and streak labels."],
+    ["details", "More about each player", "Main roles, ranked season, CS or vision per minute and recent form."],
+    ["loadout", "Runes and spells", "What everybody took, as the loading screen shows it."],
+    ["labels", "Labels", "Duo groups, one-tricks, streaks, off role, and what stands out for the role."],
+    ["average", "Team rank", "The average rank of each team."],
     ["damage", "Damage types", "How much physical and magic damage each team has."],
     ["items", "Items", "Starting items, core items and others to choose from."],
     ["skills", "Skill order", "Which skill to max first."],
     ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
+    ["lane", "Your lane", "Your champion's win rate against your lane opponent's."],
+    ["versus", "Items for this game", "What is built against your lane opponent, and what fits against their team."],
     ["matchups", "Matchups", "Who your champion does well and badly against. A frame marks those in this game."],
   ],
 };
@@ -19276,7 +19622,7 @@ function overlayShows(view, part) {
   return !(Array.isArray(hidden) && hidden.includes(`${view}.${part}`));
 }
 
-const OVERLAY_TAG_COLORS = { otp: "#c792ea", main: "#e6d3a3", hot: "#3ddc97", cold: "#e8606a", premade: "#4fc3f7" };
+const OVERLAY_TAG_COLORS = { otp: "#c792ea", main: "#e6d3a3", hot: "#3ddc97", cold: "#e8606a", premade: "#4fc3f7", first: "#f2a65a", offrole: "#f2a65a", deaths: "#f2a65a", style: "#7fd1c0" };
 
 function overlayView() {
   return OVERLAY_VIEWS[typeof window !== "undefined" && window._lcuPhase] || "";
@@ -19308,16 +19654,20 @@ function overlayRankShort(p) {
   return `${t} ${r.division || ""}`.trim() + (r.flex ? " Flex" : "");
 }
 
-// The overlay draws with GDI+, which cannot render SVG: use the PNG emblem for Emerald.
-function overlayCrestUrl(tier) {
-  const t = String(tier || "").toLowerCase();
-  if (t === "emerald") return "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-emerald.png";
-  return lolRankCrestUrl(t);
-}
+const overlayCrestUrl = (tier) => lolRankCrestUrl(tier);
 
 function overlayRoleUrl(role) {
   const key = { TOP: "top", JUNGLE: "jungle", MIDDLE: "middle", MID: "middle", BOTTOM: "bottom", ADC: "bottom", UTILITY: "utility", SUPPORT: "utility" }[String(role || "").toUpperCase()];
   return key ? `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${key}.png` : "";
+}
+
+// This season's ranked games in the queue that counts. The client does not always tell the losses of others.
+function overlaySeason(p) {
+  if (p.hiddenByGame || p.isBot) return "";
+  const flex = overlayRankOf(p).flex;
+  const r = lolRankedRecord(flex ? p.flexWins : p.soloWins, flex ? p.flexLosses : p.soloLosses);
+  if (!r) return "";
+  return r.losses === null ? `${r.wins} ranked wins` : `${r.winRate}% of ${r.wins + r.losses} ranked`;
 }
 
 function overlayChampName(p) {
@@ -19346,11 +19696,18 @@ function overlayRowFor(p) {
     icon: Number(p.championId) > 0 ? lolChampionIconUrl(p.championId) : "",
     crest: p.hiddenByGame ? "" : overlayCrestUrl(overlayRankOf(p).tier),
     role: overlayRoleUrl(p.assignedPosition || p.role),
+    season: overlaySeason(p),
+    roles: [],
+    average: "",
+    mastery: "",
+    // On screen for everybody from the loading screen on, also for players without a name.
+    spells: (p.spells || []).slice(0, 2).map(lolSpellIconUrl),
+    runes: (p.runes || []).slice(0, 2).map((id) => lolRuneIconUrl(lolRuneById(id))),
   };
   const scout = typeof SCOUT_STATE !== "undefined" && p.puuid && !p.hiddenByGame ? SCOUT_STATE.data[p.puuid] : null;
   if (p.puuid && !p.hiddenByGame && typeof isScoutLoading === "function" && isScoutLoading(p.puuid)) row.loading = true;
   if (scout && typeof analyzeScout === "function") {
-    const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery, SCOUT_STATE.queueId);
+    const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery, SCOUT_STATE.queueId, SCOUT_STATE.roleOf[p.puuid]);
     if (a.games) {
       row.games = a.games;
       row.wr = Math.round(a.winRate * 100);
@@ -19364,9 +19721,14 @@ function overlayRowFor(p) {
         row.champWr = Math.round(a.champWinRate * 100);
         if (a.champKda !== null) row.champKda = a.champKda.toFixed(1);
       }
+      row.roles = a.roles.filter((r) => r.share >= 0.2).slice(0, 2).map((r) => overlayRoleUrl(r.role));
+      if (a.averages) row.average = a.role === "support" ? `${a.averages.vis.toFixed(1)} vision/min` : `${a.averages.cs.toFixed(1)} CS/min`;
+      if (a.masteryPoints >= 1000) row.mastery = `${Math.round(a.masteryPoints / 1000)}k mastery`;
       const group = SCOUT_STATE.premadeOf[p.puuid];
       if (group) row.tags.push({ t: `${OVERLAY_GROUP_NAMES[premadeSize(p.puuid)] || "DUO"} ${group}`, c: OVERLAY_TAG_COLORS.premade });
-      scoutTags(a).forEach((tag) => {
+      const tags = scoutTags(a), style = tags.find((t) => ["style", "deaths"].includes(t.cls));
+      tags.forEach((tag) => {
+        if (["style", "deaths"].includes(tag.cls) && tag !== style) return; // only what stands out most
         if (OVERLAY_TAG_COLORS[tag.cls]) row.tags.push({ t: tag.label.replace(" STREAK", ""), c: OVERLAY_TAG_COLORS[tag.cls] });
       });
     }
@@ -19377,27 +19739,11 @@ function overlayRowFor(p) {
 // ---------------------------------------------------------------------------
 // Damage types: Riot's own label for each champion, from the client's data
 // ---------------------------------------------------------------------------
-const OVERLAY_DAMAGE = {}; // champion key -> "p" | "m" | "x", null while loading
-
-function overlayDamageType(key) {
-  if (OVERLAY_DAMAGE[key] !== undefined) return OVERLAY_DAMAGE[key];
-  if (typeof fetch !== "function") return null;
-  OVERLAY_DAMAGE[key] = null;
-  fetch(`${CDRAGON_PLUGINS}/rcp-be-lol-game-data/global/default/v1/champions/${key}.json`)
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-    .then((d) => {
-      OVERLAY_DAMAGE[key] = { kPhysical: "p", kMagic: "m", kMixed: "x" }[d.tacticalInfo && d.tacticalInfo.damageType] || "x";
-      pushOverlayModel();
-    })
-    .catch(() => delete OVERLAY_DAMAGE[key]); // ask again with the next change
-  return null;
-}
-
 function overlayDamage(players) {
   const out = { p: 0, m: 0, x: 0 };
   players.forEach((p) => {
-    const type = Number(p.championId) > 0 ? overlayDamageType(Number(p.championId)) : null;
-    if (type) out[type]++;
+    const facts = Number(p.championId) > 0 ? championFacts(Number(p.championId)) : null;
+    if (facts) out[facts.type]++;
   });
   return out.p + out.m + out.x ? out : null;
 }
@@ -19434,6 +19780,7 @@ function overlayBuild(view = "select", players = {}) {
     options: (b.situational || []).slice(0, 5).map(lolItemIconUrl),
     skills: letters(b.skillMax, 3),
     order: letters(b.skillOrder, 18),
+    picks: [],
     good: overlayMatchups(b.good, players.enemies),
     bad: overlayMatchups(b.bad, players.enemies),
   };
@@ -19451,10 +19798,45 @@ function overlayBuild(view = "select", players = {}) {
   if (!show("items")) clear("core", "boots", "options");
   if (!show("skills")) clear("skills");
   if (!show("levels")) clear("order");
+  if (show("versus")) Object.assign(build, overlayItemAdvice(players.enemies)); // first: its page has the win rates below too
   if (!show("matchups")) clear("good", "bad");
+  else if (view === "select") {
+    build.picks = (players.enemies || []).map((p) => ({ id: Number(p.championId), m: Number(p.championId) > 0 ? laneMatchup(p.championId, players.enemies) : null }))
+      .filter((x) => x.m).slice(0, 5).map((x) => ({ icon: lolChampionIconUrl(x.id), rate: x.m.rate }));
+    if (build.picks.length) clear("good", "bad"); // what is really there says more
+  }
+  if (view === "game" && show("lane")) build.lane = overlayLane(players);
   // In game a champion's name alone is not worth a panel.
-  const used = ["start", "core", "skills", "order", "good", "bad"].some((k) => build[k].length);
-  return view === "game" && !used ? null : build;
+  const used = ["start", "core", "skills", "order", "good", "bad", "versus", "fits"].some((k) => (build[k] || []).length);
+  return view === "game" && !used && !build.lane ? null : build;
+}
+
+// Neutral labels: every finished item has a high win rate, so the numbers only compare with each other.
+function overlayItemAdvice(enemies) {
+  const lane = itemsAgainstLane(enemies), team = itemsForTeam(enemies);
+  return {
+    versusTitle: lane ? `Built against ${lolChampionName(lane.foe)}, win rate` : "",
+    versus: lane ? lane.items.map((i) => ({ icon: lolItemIconUrl(i.id), note: `${i.rate}%` })) : [],
+    fits: team.map((i) => ({ icon: lolItemIconUrl(i.id), note: { wounds: "heal", pen: "tank", armor: "AD", mr: "AP" }[i.need] })),
+  };
+}
+
+function overlaySuggest(data) {
+  const c = counterPicks(data);
+  if (!c) return {};
+  return {
+    suggestTitle: `Picks against ${lolChampionName(c.foe)}${c.sure ? "" : ", probably your lane"}`,
+    suggest: c.picks.map((p) => ({ icon: lolChampionIconUrl(p.id), rate: p.rate, here: p.yours })),
+  };
+}
+
+// You against the enemy with the same role.
+function overlayLane(players) {
+  const role = players.me && scoutRole(players.me.assignedPosition || players.me.role);
+  const foe = role && (players.enemies || []).find((p) => scoutRole(p.assignedPosition || p.role) === role && Number(p.championId) > 0);
+  const m = foe && laneMatchup(foe.championId, players.enemies);
+  if (!m) return null;
+  return { me: lolChampionIconUrl(BUILD_STATE.champId), foe: lolChampionIconUrl(foe.championId), name: lolChampionName(foe.championId), rate: m.rate, games: `${m.games.toLocaleString("en-US")} games` };
 }
 
 function overlayMatchups(list, enemies) {
@@ -19513,6 +19895,8 @@ function overlayModel(view, data) {
   if (view === "lobby") {
     if (!show("form")) rows.forEach((r) => (r.form = ""));
     if (!show("mains")) rows.forEach((r) => (r.mains = []));
+    if (!show("season")) rows.forEach((r) => (r.season = ""));
+    if (!show("roles")) rows.forEach((r) => (r.roles = []));
     if (!show("enemies")) model.enemies = [];
     return model;
   }
@@ -19522,14 +19906,30 @@ function overlayModel(view, data) {
   }
   if (view === "select") {
     model.note = overlaySelectNote();
+    if (show("suggest") && fits) Object.assign(model, overlaySuggest(data));
+    // First the champion, then its items: both would not fit a small screen.
+    if (model.suggest && model.build) Object.assign(model.build, { versus: [], fits: [] });
+    rows.forEach((r) => (r.spells = r.runes = [])); // the client shows them right next to it
     if (!show("players")) model.allies = model.enemies = [];
     else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // already on top
     return model;
   }
   if (!show("labels")) rows.forEach((r) => (r.tags = []));
+  if (!show("loadout")) rows.forEach((r) => (r.spells = r.runes = []));
+  model.details = show("details");
+  if (show("average") && !(mode && mode.group === "arena")) {
+    model.allyRank = overlayTeamRank(allies);
+    model.enemyRank = overlayTeamRank(enemies);
+  }
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
   return model;
+}
+
+// Of the ranks everybody can look up, and only when most of the team has one.
+function overlayTeamRank(players) {
+  const avg = players.length ? teamAverage(players.filter((p) => !p.hiddenByGame && !p.isBot)) : null;
+  return avg && avg.ranked >= 3 ? `Average ${avg.name}` : "";
 }
 
 // Called whenever the phase, lobby data, scouting or the build changes.
@@ -19644,13 +20044,45 @@ function renderOverlaySettings() {
   set("ovsControls",
     ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow and hide it with the X. Clicks go through the rest of it to the game.",
       APP_SETTINGS.overlayMouse !== false, "setOverlaySetting('overlayMouse', this.checked)") +
-    ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey"));
+    ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey") +
+    ovsToggle("Run the app as administrator", "Only needed when League runs as administrator: Windows then keeps the keys from other apps. Windows asks you each time the app opens.",
+      OVERLAY_KEYS.always, "setRunAsAdmin(this.checked)"));
   requestOverlayPreview();
 }
 
 // ---------------------------------------------------------------------------
 // Keys
 // ---------------------------------------------------------------------------
+// What Windows allows: { blocked, admin, always }, from the host.
+let OVERLAY_KEYS = {};
+
+function askOverlayKeys() {
+  try {
+    window.chrome.webview.postMessage("get-overlay-keys");
+  } catch (e) {}
+}
+
+function handleOverlayKeys(data) {
+  const before = OVERLAY_KEYS.always;
+  OVERLAY_KEYS = data;
+  const note = document.getElementById("overlayKeysNote");
+  if (note) {
+    note.hidden = !data.blocked || !overlayOn("game");
+    note.innerHTML = note.hidden ? "" : `<span>League runs as administrator, so Windows keeps the overlay keys from this app. The mouse still works on the overlay's title bar.</span>
+      <button type="button" class="stg-btn" onclick="setRunAsAdmin(true)">Run as administrator</button>`;
+  }
+  const pane = document.getElementById("ovsControls");
+  if (pane && pane.innerHTML && before !== data.always) renderOverlaySettings();
+}
+
+function setRunAsAdmin(on) {
+  OVERLAY_KEYS.always = null; // drawn again with the answer, also when Windows was told no
+  try {
+    window.chrome.webview.postMessage("run-as-admin:" + (on ? 1 : 0));
+    if (!on && OVERLAY_KEYS.admin) showToast("The app opens normally from the next start");
+  } catch (e) {}
+}
+
 const OVERLAY_PLAIN_KEYS = ["Insert", "Delete", "Home", "End", "PageUp", "PageDown"];
 
 // The key of a keydown event as text ("Ctrl+Shift+Z"), "" while only Ctrl, Alt or Shift are down,
@@ -19695,6 +20127,11 @@ function overlayExampleModel(view) {
   const row = (id, name, tier, division, role, champWr, champGames, champKda, form, mains, tags, isMe) => ({
     champ: view === "lobby" ? "" : lolChampionName(id), name, isMe: !!isMe, games: 20, wr: champWr, champGames: view === "lobby" ? 0 : champGames, champWr, champKda, form, tags: tags || [],
     rank: `${tier} ${division}`, crest: overlayCrestUrl(tier), role: overlayRoleUrl(role),
+    season: { Gold: "54% of 210 ranked", Silver: "49% of 96 ranked", Platinum: "52% of 340 ranked", Emerald: "56% of 188 ranked", Diamond: "53% of 412 ranked" }[tier],
+    roles: { TOP: ["TOP", "MIDDLE"], JUNGLE: ["JUNGLE"], MIDDLE: ["MIDDLE", "TOP"], BOTTOM: ["BOTTOM"], UTILITY: ["UTILITY", "MIDDLE"] }[role].map(overlayRoleUrl),
+    average: { TOP: "6.9 CS/min", JUNGLE: "6.1 CS/min", MIDDLE: "7.4 CS/min", BOTTOM: "7.8 CS/min", UTILITY: "2.3 vision/min" }[role],
+    spells: [4, { TOP: 12, JUNGLE: 11, MIDDLE: 14, BOTTOM: 7, UTILITY: 14 }[role]].map(lolSpellIconUrl),
+    runes: ({ TOP: [8010, 8400], JUNGLE: [8010, 8300], MIDDLE: [8005, 8200], BOTTOM: [8008, 8300], UTILITY: [8439, 8300] }[role]).map((r) => lolRuneIconUrl(lolRuneById(r))),
     icon: view === "lobby" ? "" : lolChampionIconUrl(id), mains: view === "lobby" ? mains.map(lolChampionIconUrl) : [],
   });
   const allies = [
@@ -19706,9 +20143,9 @@ function overlayExampleModel(view) {
   ];
   const enemies = [
     row(86, "Example 5", "Gold", "IV", "TOP", 44, 9, "1.9", "LWLLWLWL", [86, 122, 54]),
-    row(121, "Example 6", "Emerald", "IV", "JUNGLE", 71, 14, "4.1", "WWWWLWWW", [121, 64, 107], [tag("HOT", "hot")]),
-    row(157, "Example 7", "Diamond", "IV", "MIDDLE", 61, 18, "2.8", "WLWWWLWL", [157, 777, 238], [tag("ONE TRICK", "otp")]),
-    row(51, "Example 8", "Silver", "II", "BOTTOM", 50, 6, "2.2", "LWWLLWWL", [51, 222, 202]),
+    row(121, "Example 6", "Emerald", "IV", "JUNGLE", 71, 14, "4.1", "WWWWLWWW", [121, 64, 107], [tag("8W", "hot"), tag("HIGH CS", "style")]),
+    row(157, "Example 7", "Diamond", "IV", "MIDDLE", 61, 18, "2.8", "WLWWWLWL", [157, 777, 238], [tag("OTP", "otp"), tag("HIGH DAMAGE", "style")]),
+    row(51, "Example 8", "Silver", "II", "BOTTOM", 50, 6, "2.2", "LWWLLWWL", [51, 222, 202], [tag("OFF ROLE", "offrole")]),
     row(99, "Example 9", "Gold", "II", "UTILITY", 53, 15, "3.4", "WLLWWWLW", [99, 101, 143]),
   ];
   const model = { view, title: { lobby: "Lobby", select: "Champion select", game: "" }[view], allies, enemies: view === "select" ? [] : enemies, build: null };
@@ -19716,6 +20153,8 @@ function overlayExampleModel(view) {
     Object.assign(model, { allyTitle: "Blue team", enemyTitle: "Red team" });
     if (!show("form")) allies.concat(enemies).forEach((r) => (r.form = ""));
     if (!show("mains")) allies.concat(enemies).forEach((r) => (r.mains = []));
+    if (!show("season")) allies.concat(enemies).forEach((r) => (r.season = ""));
+    if (!show("roles")) allies.concat(enemies).forEach((r) => (r.roles = []));
     if (!show("enemies")) Object.assign(model, { allyTitle: "Your party", enemies: [] });
     model.allies = allies.slice(1, 4);
     model.enemies = model.enemies.slice(0, 2);
@@ -19734,9 +20173,16 @@ function overlayExampleModel(view) {
       },
     });
     model.build = overlayBuild(view, { enemies: view === "game" ? [{ championId: 157 }] : [] });
+    if (model.build && view === "game" && show("lane")) model.build.lane = { me: lolChampionIconUrl(166), foe: lolChampionIconUrl(157), name: "Yasuo", rate: 42, games: "3,120 games" };
+    if (model.build && view === "select" && show("matchups")) model.build.picks = [{ icon: lolChampionIconUrl(157), rate: 42 }, { icon: lolChampionIconUrl(99), rate: 52 }];
   } finally {
     Object.assign(BUILD_STATE, saved);
   }
+  if (model.build && show("versus")) {
+    const items = (list) => list.map(([id, note]) => ({ icon: lolItemIconUrl(id), note }));
+    Object.assign(model.build, { versusTitle: "Built against Yasuo, win rate", versus: items([[3006, "52%"], [3047, "53%"], [6676, "52%"], [3031, "55%"], [3036, "50%"]]), fits: items([[3033, "heal"], [3026, "AD"]]) });
+  }
+  if (view === "select" && show("suggest")) Object.assign(model, { suggestTitle: "Picks against Yasuo, probably your lane", suggest: [[166, 54, true], [90, 54], [127, 53], [80, 53], [4, 52]].map(([id, rate, here]) => ({ icon: lolChampionIconUrl(id), rate, here: !!here })) });
   if (show("damage")) Object.assign(model, { allyDamage: { p: 4, m: 1, x: 0 }, enemyDamage: { p: 3, m: 1, x: 1 } });
   if (view === "select") {
     if (model.build && show("record")) Object.assign(model.build, { mine: "your 14 games, 3.2 KDA", mineRate: 64, mineGames: 14 });
@@ -19744,6 +20190,9 @@ function overlayExampleModel(view) {
     return model;
   }
   if (!show("labels")) allies.concat(enemies).forEach((r) => (r.tags = []));
+  if (!show("loadout")) allies.concat(enemies).forEach((r) => (r.spells = r.runes = []));
+  model.details = show("details");
+  if (show("average")) Object.assign(model, { allyRank: "Average Gold II", enemyRank: "Average Platinum IV" });
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
   return model;
@@ -19793,7 +20242,7 @@ function resetOverlayPosition() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", onOverlayKeyDown, true);
-  Object.assign(window, { renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
+  Object.assign(window, { askOverlayKeys, handleOverlayKeys, setRunAsAdmin, renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
 }
 
 </script>
@@ -42912,18 +43361,18 @@ function setMatchTab(tab, again) {
 
 function matchByKey(key) {
   const found = MATCH_VIEW.find && MATCH_VIEW.find.match;
-  return allLoadedMatches.find((m) => matchKey(m) === key) || (found && matchKey(found) === key ? found : undefined);
+  const last = typeof POSTGAME_STATE !== "undefined" && POSTGAME_STATE.match; // shown in Current Lobby after a game
+  return allLoadedMatches.find((m) => matchKey(m) === key) || [found, last].find((m) => m && matchKey(m) === key);
 }
 
-function matchElement(key) {
-  return Array.from(document.querySelectorAll(".mh-game")).find((el) => el.getAttribute("data-key") === key);
-}
+// Your last game may be in Current Lobby and in the profile at the same time.
+const matchElements = (key) => Array.from(document.querySelectorAll(".mh-game")).filter((el) => el.getAttribute("data-key") === key);
+const matchElement = (key) => matchElements(key).pop();
 
 // Redraws only the open game, so the list does not jump.
 function refreshMatchBody(key) {
   const m = matchByKey(key);
-  const el = m && MATCH_VIEW.openKey === key ? matchElement(key) : null;
-  if (el) el.querySelector(".mh-body").innerHTML = matchBodyHtml(m);
+  if (m && MATCH_VIEW.openKey === key) matchElements(key).forEach((el) => (el.querySelector(".mh-body").innerHTML = matchBodyHtml(m)));
 }
 
 function requestMatchDetail(key) {
@@ -43033,11 +43482,13 @@ function toggleMatch(key) {
   });
   MATCH_VIEW.openKey = opening ? key : "";
   MATCH_VIEW.tab = "board";
-  const el = opening && m ? matchElement(key) : null;
-  if (!el) return;
+  const shown = opening && m ? matchElements(key) : [];
+  if (!shown.length) return;
   loadRuneStats();
-  el.classList.add("open");
-  el.querySelector(".mh-row").setAttribute("aria-expanded", "true");
+  shown.forEach((el) => {
+    el.classList.add("open");
+    el.querySelector(".mh-row").setAttribute("aria-expanded", "true");
+  });
   const entry = MATCH_VIEW.details[key];
   if (!entry || entry.status === "failed") requestMatchDetail(key);
   refreshMatchBody(key);
@@ -43050,7 +43501,8 @@ function onMatchRowKey(e, el) {
 }
 
 function openMatchPlayer(el) {
-  loadFavoriteProfile(el.getAttribute("data-name"), el.getAttribute("data-tag"), currentProfileData && currentProfileData.region);
+  if (el.closest("#postGamePanel")) switchAppTab("profile");
+  loadFavoriteProfile(el.getAttribute("data-name"), el.getAttribute("data-tag"), matchRegion(MATCH_VIEW.openKey));
 }
 
 // From the overview: the same game, open, in the full list.
@@ -43078,7 +43530,7 @@ function matchRowHtml(m) {
   const open = MATCH_VIEW.openKey === key;
   const k = m.kills || 0, d = m.deaths || 0, a = m.assists || 0;
   const sec = Math.round(matchSeconds(m));
-  const kp = matchKillParticipation(m, currentProfileData && currentProfileData.puuid);
+  const kp = matchKillParticipation(m, m.owner || (currentProfileData && currentProfileData.puuid));
   const role = isRiftMatch(m) ? normalizeStatsRole(m.position) : null;
   const roleIcon = role && typeof ROLE_ICONS !== "undefined" ? ROLE_ICONS[STATS_ROLE_ICON_KEYS[role]] : "";
   const kdaNote = r.cls === "remake" ? "Not counted" : [(d ? ((k + a) / d).toFixed(2) : "Perfect") + " KDA", kp === null ? "" : Math.round(kp) + "% KP"].filter(Boolean).join(" \u2022 ");
@@ -44312,6 +44764,14 @@ function mergeLoadedMatches(list) {
       return;
     }
     const known = m.gameId && ids.get(m.gameId);
+    if (known && known.provisional && !m.provisional) {
+      // The end screen's numbers make way for the game itself.
+      delete known.provisional;
+      Object.assign(known, m);
+      MATCH_RATINGS.known.delete(known);
+      added++;
+      return;
+    }
     if (known) {
       // The same game, read again with the role quest slot, all runes, its queue and Riot's remake mark.
       if ((known.questItem === undefined && m.questItem !== undefined) || (known.remake === undefined && m.remake !== undefined) || (!hasRatingData(known) && hasRatingData(m))) Object.assign(known, m);
@@ -45105,9 +45565,25 @@ function handleMyGames(data) {
   }
   if (!arrived) return askForMyGames();
   MY_GAMES.waits = [];
+  clearTimeout(MY_GAMES.timer);
   // Rank and LP change with a ranked game. A profile from OP.GG cannot take the client's games in.
   const last = games.find((m) => matchTimeMs(m) === newest);
-  if (mine && (!isRiotProxyProfile() || (MY_GAMES.afterGame && [420, 440, 710].includes(last.queueId)))) searchProfile(true);
+  if (mine && (!isRiotProxyProfile() || (MY_GAMES.afterGame && [420, 440, 710].includes(last.queueId)))) {
+    const again = () => {
+      const p = currentProfileData;
+      if (p && (p.puuid === data.puuid || isMyProfile(p))) searchProfile(true);
+    };
+    if (MY_GAMES.afterGame) setTimeout(again, 15000); // the game is there sooner than the new LP
+    else again();
+  }
+}
+
+// The game that just ended, straight from the client (post_game.js). First maybe only the end screen's numbers.
+function onFinishedGame(match, data) {
+  if (!match.provisional) return handleMyGames({ myGamesType: "games", puuid: data.myId, matches: [Object.assign({}, match)] });
+  if (!currentProfileData || currentProfileData.puuid !== data.myId || !isRiotProxyProfile() || !mergeLoadedMatches([Object.assign({}, match)])) return;
+  renderMatchCards();
+  renderProfileStats();
 }
 
 // Any way out of the game counts: the end screen can be skipped.

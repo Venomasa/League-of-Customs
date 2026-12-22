@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -80,6 +81,12 @@ namespace LoLRandomizer
                         }
                     }
                 }
+
+                var bans = LcuDict(cs, "bans");
+                var banned = new List<object>();
+                foreach (string side in new[] { "myTeamBans", "theirTeamBans" })
+                    foreach (var id in LcuList(bans, side) ?? new System.Collections.ArrayList()) banned.Add(id);
+                result["bans"] = banned;
 
                 AddMode(result, "https://127.0.0.1:" + port, auth, ser);
 
@@ -160,13 +167,7 @@ namespace LoLRandomizer
                 string text = null;
                 if (!string.IsNullOrEmpty(raw))
                 {
-                    if (!raw.TrimStart().StartsWith("{"))
-                    {
-                        // Server-sent events framing: take the data line.
-                        foreach (string line in raw.Split('\n'))
-                            if (line.StartsWith("data:")) { raw = line.Substring(5).Trim(); break; }
-                    }
-                    var rpc = ser.Deserialize<Dictionary<string, object>>(raw);
+                    var rpc = ser.Deserialize<Dictionary<string, object>>(OpggAnswer(raw));
                     var result = rpc != null && rpc.ContainsKey("result") ? rpc["result"] as Dictionary<string, object> : null;
                     var content = result != null && result.ContainsKey("content") ? result["content"] as System.Collections.ArrayList : null;
                     if (content != null && content.Count > 0)
@@ -190,6 +191,66 @@ namespace LoLRandomizer
             {
                 return BuildFailure(ser, res, savedFile, "Could not reach OP.GG: " + ex.Message);
             }
+            return ser.Serialize(res);
+        }
+
+        // The answer may come framed as server-sent events: the data line has it.
+        private static string OpggAnswer(string raw)
+        {
+            if (!raw.TrimStart().StartsWith("{"))
+                foreach (string line in raw.Split('\n'))
+                    if (line.StartsWith("data:")) return line.Substring(5).Trim();
+            return raw;
+        }
+
+        // [[id, games, wins], ...] of single items or champions.
+        private static List<int[]> OpggCounts(System.Collections.ArrayList list, Func<Dictionary<string, object>, int> id)
+        {
+            return (list ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>()
+                .Select(x => new[] { id(x), LcuInt(x, "play"), LcuInt(x, "win") }).Where(x => x[0] > 0 && x[1] > 0).ToList();
+        }
+
+        // A champion against everybody it meets in this lane: { list: [[championId, games, wins], ...] }.
+        // OP.GG sends it along with its page about one opponent, so that one has to be named.
+        // With versus also what is built against that opponent: { items, boots } in the same form.
+        public static string FetchLaneMatchupsJson(string paramJson)
+        {
+            var ser = NewBigSerializer();
+            var req = ser.Deserialize<Dictionary<string, object>>(paramJson) ?? new Dictionary<string, object>();
+            string champion = LcuStr(req, "champion"), opponent = LcuStr(req, "opponent"), position = LcuStr(req, "position");
+            bool versus = LcuBool(req, "versus");
+            var res = new Dictionary<string, object> { { "buildType", "lane-matchups" }, { "champion", champion }, { "position", position }, { "opponent", opponent }, { "versus", versus }, { "ok", false } };
+            if (!Regex.IsMatch(champion, "^[A-Z0-9_]{2,40}$") || !Regex.IsMatch(opponent, "^[A-Z0-9_]{2,40}$") || !Regex.IsMatch(position, "^(top|mid|jungle|adc|support)$")) return ser.Serialize(res);
+            string file = Path.Combine(GetWikiCacheDir(), (versus ? "versus_" + champion + "_" + opponent : "matchups_" + champion) + "_" + position + ".json");
+            try
+            {
+                var saved = new FileInfo(file);
+                if (saved.Exists && (DateTime.UtcNow - saved.LastWriteTimeUtc).TotalHours < 12) return File.ReadAllText(file, Encoding.UTF8);
+            }
+            catch (Exception ex) { AppLog.Swallowed(ex); }
+            try
+            {
+                var rpc = ser.Deserialize<Dictionary<string, object>>(OpggAnswer(PostOpggJsonRpc("lol_get_lane_matchup_guide", new Dictionary<string, object> {
+                    { "my_champion", champion }, { "opponent_champion", opponent }, { "position", position }
+                }, 15000)));
+                var content = LcuList(LcuDict(rpc, "result"), "content");
+                string text = content != null && content.Count > 0 ? LcuStr(content[0] as Dictionary<string, object>, "text") : "";
+                var data = text.StartsWith("{") ? LcuDict(ser.Deserialize<Dictionary<string, object>>(text), "data") : null;
+                var counters = OpggCounts(LcuList(data, "counters"), c => LcuInt(c, "champion_id"));
+                if (counters.Count > 0)
+                {
+                    res["list"] = counters;
+                    if (versus)
+                    {
+                        Func<Dictionary<string, object>, int> only = x => { var ids = LcuList(x, "ids"); return ids != null && ids.Count == 1 ? Convert.ToInt32(ids[0]) : 0; };
+                        res["items"] = OpggCounts(LcuList(data, "last_items"), only);
+                        res["boots"] = OpggCounts(LcuList(data, "boots"), only);
+                    }
+                    res["ok"] = true;
+                    File.WriteAllText(file, ser.Serialize(res), new UTF8Encoding(false));
+                }
+            }
+            catch (Exception ex) { AppLog.Swallowed(ex); }
             return ser.Serialize(res);
         }
 

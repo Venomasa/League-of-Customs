@@ -47,6 +47,11 @@ namespace LoLRandomizer
             Application.SetCompatibleTextRenderingDefault(false);
             try
             {
+                if (ProcessRights.HandOver(Environment.GetCommandLineArgs())) return;
+            }
+            catch (Exception ex) { AppLog.Error("rights", ex); }
+            try
+            {
                 Application.Run(new MainForm());
             }
             catch (Exception ex)

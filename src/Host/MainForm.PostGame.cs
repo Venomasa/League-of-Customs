@@ -21,6 +21,21 @@ namespace LoLRandomizer
         // plus the full match details from the client's match history.
         // gameId = 0 means "the game that just ended, or else my most recent game".
         // ------------------------------------------------------------------
+        private static long _runningGameId; // the game played last, noted when it started
+
+        // ---- bridge: note-running-game (sent when a game starts) ----
+        private static void NoteRunningGame()
+        {
+            Interlocked.Exchange(ref _runningGameId, 0); // never mistake the game before for this one
+            var s = GetLcuSession();
+            if (s != null) Interlocked.Exchange(ref _runningGameId, SessionGameId(s));
+        }
+
+        private static long SessionGameId(LcuSession s)
+        {
+            return LcuLong(LcuDict(LcuGetDict(s, "/lol-gameflow/v1/session", 3000), "gameData"), "gameId");
+        }
+
         private static string JsonObjectOrNull(string raw)
         {
             if (string.IsNullOrEmpty(raw)) return "null";
@@ -41,49 +56,60 @@ namespace LoLRandomizer
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
-            int port; string authToken;
-            if (!TryGetLcuAuth(out port, out authToken))
-            {
-                return "{\"postGameType\":\"game\",\"requestId\":" + requestId + ",\"error\":\"League client is not running\"}";
-            }
-            string baseUrl = "https://127.0.0.1:" + port;
+            var s = GetLcuSession();
+            if (s == null) return "{\"postGameType\":\"game\",\"requestId\":" + requestId + ",\"error\":\"League client is not running\"}";
 
-            string myPuuid = "";
-            try
+            if (gameId == 0) gameId = Interlocked.Read(ref _runningGameId);
+            if (gameId == 0) gameId = SessionGameId(s);
+            string eog = JsonObjectOrNull(LcuGet(s.Base + "/lol-end-of-game/v1/eog-stats-block", s.Auth, 4000));
+            if (eog != "null")
             {
-                string me = LcuGet(baseUrl + "/lol-summoner/v1/current-summoner", authToken, 3000);
-                var meObj = string.IsNullOrEmpty(me) ? null : ser.Deserialize<Dictionary<string, object>>(me);
-                if (meObj != null && meObj.ContainsKey("puuid") && meObj["puuid"] != null) myPuuid = meObj["puuid"].ToString();
+                long eogId;
+                var m = Regex.Match(eog, "\"gameId\"\\s*:\\s*(\\d+)");
+                long.TryParse(m.Groups[1].Value, out eogId);
+                if (gameId == 0) gameId = eogId;
+                else if (eogId != gameId) eog = "null"; // still the block of an earlier game
             }
-            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-
-            string eog = "null";
             if (gameId == 0)
             {
-                eog = JsonObjectOrNull(LcuGet(baseUrl + "/lol-end-of-game/v1/eog-stats-block", authToken, 4000));
-                if (eog != "null")
-                {
-                    var m = Regex.Match(eog, "\"gameId\"\\s*:\\s*(\\d+)");
-                    if (m.Success) long.TryParse(m.Groups[1].Value, out gameId);
-                }
+                string mh = LcuGet(s.Base + "/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(s.Puuid) + "/matches?begIndex=0&endIndex=1", s.Auth, 6000);
+                var m = string.IsNullOrEmpty(mh) ? Match.Empty : Regex.Match(mh, "\"gameId\"\\s*:\\s*(\\d+)");
+                if (m.Success) long.TryParse(m.Groups[1].Value, out gameId);
             }
-            if (gameId == 0 && !string.IsNullOrEmpty(myPuuid))
+
+            // Asked for by its number: the client's list of games lags behind.
+            string game = gameId > 0 ? JsonObjectOrNull(LcuGet(s.Base + "/lol-match-history/v1/games/" + gameId, s.Auth, 6000)) : "null";
+            string match = "null", detail = "null";
+            if (game != "null")
             {
                 try
                 {
-                    string mh = LcuGet(baseUrl + "/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(myPuuid) + "/matches?begIndex=0&endIndex=1", authToken, 6000);
-                    var m = string.IsNullOrEmpty(mh) ? Match.Empty : Regex.Match(mh, "\"gameId\"\\s*:\\s*(\\d+)");
-                    if (m.Success) long.TryParse(m.Groups[1].Value, out gameId);
+                    var g = NewBigSerializer().Deserialize<Dictionary<string, object>>(game);
+                    if (LcuStr(g, "platformId").Length == 0) g["platformId"] = s.PlatformId;
+                    bool full;
+                    var row = FormatLcuGame(g, s.Puuid, s.Id, out full);
+                    if (row != null && full)
+                    {
+                        SaveMatchesToStore(s.Id, new[] { row });
+                        match = NewBigSerializer().Serialize(row);
+                        detail = NewBigSerializer().Serialize(LcuGameDetail(g, LcuStr(row, "gameId")));
+                    }
+                    else game = "null";
                 }
-                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); game = "null"; }
             }
-
-            string game = gameId > 0 ? JsonObjectOrNull(LcuGet(baseUrl + "/lol-match-history/v1/games/" + gameId, authToken, 6000)) : "null";
 
             var sb = new StringBuilder();
             sb.Append("{\"postGameType\":\"game\",\"requestId\":").Append(requestId);
             sb.Append(",\"gameId\":").Append(gameId);
-            sb.Append(",\"myPuuid\":").Append(ser.Serialize(myPuuid));
+            sb.Append(",\"myPuuid\":").Append(ser.Serialize(s.Puuid));
+            sb.Append(",\"myId\":").Append(ser.Serialize(s.Id));
+            sb.Append(",\"gameName\":").Append(ser.Serialize(s.GameName));
+            sb.Append(",\"tagLine\":").Append(ser.Serialize(s.TagLine));
+            sb.Append(",\"region\":").Append(ser.Serialize(s.Region));
+            sb.Append(",\"platform\":").Append(ser.Serialize((s.PlatformId ?? "").ToUpperInvariant()));
+            sb.Append(",\"match\":").Append(match);
+            sb.Append(",\"detail\":").Append(detail);
             sb.Append(",\"eog\":").Append(eog);
             sb.Append(",\"game\":").Append(game);
             if (eog == "null" && game == "null") sb.Append(",\"error\":\"No finished game found yet\"");

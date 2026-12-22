@@ -2,6 +2,26 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.8.5] — 2026-12-23
+
+### Overlay
+- **Much more about every player in game:** main roles, ranked games and win rate this season, CS or vision per minute, recent form, summoner spells, keystone and second tree. Mastery shows when they have not played the champion lately.
+- **Your lane:** your champion's win rate against your lane opponent's, from OP.GG. Champion select shows it for every enemy pick.
+- **New labels:** OFF ROLE, FIRST TIME, HIGH CS, HIGH DAMAGE, HIGH VISION, FEW DEATHS and MANY DEATHS. They compare at least 8 games in the role with the average of that role, and also show in Current Lobby with the numbers behind them.
+- Average rank of both teams.
+- The lobby shows main roles and the ranked season.
+- **Picks against your opponent:** until you lock in, champions that do well against the enemy who is probably on your lane, those you play first.
+- **Items for this game:** what your champion's players build against that opponent, with win rates, and which of your champion's items answer the enemy team (healing, tanks, physical or magic damage).
+- The Emerald crest has the same style as the other ranks.
+- Every new part can be switched off in Settings.
+- **The hide and move keys can work when League runs as administrator.** Windows keeps every key press from other apps then. The app now notices it, says so on the overlay and in Current Lobby, and can run as administrator too (one button, or Settings, Overlay).
+- A very short press of the keys is no longer missed.
+- League Classic and Brawl games no longer count in scouting.
+
+### After a game
+- The last game in Current Lobby looks as in the match history, with the same scoreboard, scores and image buttons, and the tips below it.
+- A finished game shows up in the match history much sooner: first with the end screen's numbers, then with the full game. Before, the app waited for the client's own list, which lags behind.
+
 ## [v0.8.4] — 2026-12-22
 
 ### Your Games

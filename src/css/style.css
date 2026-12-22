@@ -5898,6 +5898,13 @@
     .ovs-key { min-width: 130px; justify-content: center; }
     .ovs-key.is-listening { border-color: var(--blue); color: var(--blue); }
     .ovs-note { margin: 12px 2px 0; }
+    .ok-note {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--gold-3); background: rgba(200, 155, 60, 0.08);
+      font-size: 0.88rem; line-height: 1.45; color: var(--gold-1);
+    }
+    .ok-note[hidden] { display: none; }
+    .ok-note .stg-btn { flex-shrink: 0; }
 
     .stg-details > summary {
       display: flex;
@@ -10041,7 +10048,8 @@ button.lore-saga-btn:hover {
 .scout-tag { font-size: .62rem; font-weight: 900; letter-spacing: .8px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 2px; white-space: nowrap; }
 .scout-tag.otp { color: #c792ea; }
 .scout-tag.main { color: var(--gold-1); }
-.scout-tag.first { color: #f2a65a; }
+.scout-tag.first, .scout-tag.offrole, .scout-tag.deaths { color: #f2a65a; }
+.scout-tag.style { color: #7fd1c0; }
 .scout-tag.hot { color: #3ddc97; }
 .scout-tag.cold { color: #e06c75; }
 .scout-tag.inactive { color: var(--grey-1); }
@@ -10061,29 +10069,29 @@ button.lore-saga-btn:hover {
 /* ==========================================================================
    Post-game analysis panel (Current Lobby)
    ========================================================================== */
+/* What fits against this enemy team (matchups.js) */
+.mu-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; }
+.mu-box { background: rgba(1, 10, 19, .55); border: 1px solid rgba(255, 255, 255, .06); padding: 10px; min-width: 0; }
+.bi-header + .mu-box { margin-top: 12px; }
+.mu-list { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.mu-one { display: flex; flex-direction: column; align-items: center; min-width: 52px; }
+.mu-one img { width: 38px; height: 38px; border: 1px solid var(--gold-3); object-fit: cover; }
+.mu-one.yours img { border: 2px solid var(--gold-1); }
+.mu-one b { font-size: .82rem; color: var(--gold-1); margin-top: 4px; }
+.mu-one .mu-note { font-size: .74rem; color: var(--gold-2); }
+.mu-one small { font-size: .68rem; color: var(--grey-1); white-space: nowrap; }
+
+/* The last game in Current Lobby, drawn as in the match history */
+.pg-last-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; padding: 0 28px 10px 0; }
+.pg-last-head > span:first-child { font-family: 'Cinzel', serif; font-weight: 800; letter-spacing: 1px; color: var(--gold-1); }
+.pg-last-head .pg-trend { margin: 0; }
 .post-game-panel { position: relative; margin: 0 0 16px; padding: 14px 16px; background: rgba(1, 10, 19, .92); border: 1px solid var(--gold-3); }
 .pg-close { position: absolute; top: 6px; right: 10px; background: none; border: none; color: var(--grey-1); font-size: 1.3rem; cursor: pointer; line-height: 1; }
 .pg-close:hover { color: var(--gold-1); }
 .pg-loading { color: var(--grey-1); font-size: .85rem; padding: 6px 0; }
 .pg-error { color: #e06c75; }
-.pg-hero { display: flex; align-items: center; gap: 14px; padding-right: 24px; }
-.pg-hero.win { --pg-accent: #3ddc97; }
-.pg-hero.loss { --pg-accent: #e06c75; }
-.pg-hero-champ { width: 56px; height: 56px; border: 2px solid var(--pg-accent, var(--gold-2)); }
-.pg-hero-text { flex: 1; min-width: 0; }
-.pg-result { font-family: 'Cinzel', serif; font-weight: 800; font-size: 1.15rem; letter-spacing: 1.5px; color: var(--pg-accent, var(--gold-1)); }
-.pg-result span { font-family: 'Nunito Sans', sans-serif; font-size: .75rem; color: var(--grey-1); letter-spacing: 0; margin-left: 8px; font-weight: 700; }
-.pg-hero-sub { font-size: .82rem; color: var(--gold-1); margin-top: 2px; }
 .pg-trend { font-size: .72rem; color: var(--grey-1); margin-top: 4px; }
 .pg-trend b { color: var(--gold-1); }
-.pg-grade { text-align: center; min-width: 84px; padding: 6px 10px; border: 1px solid var(--gold-3); background: rgba(0, 0, 0, .35); }
-.pg-grade b { display: block; font-family: 'Cinzel', serif; font-size: 1.9rem; line-height: 1; }
-.pg-grade span { font-size: .68rem; color: var(--grey-1); white-space: nowrap; }
-.grade-Splus b, .grade-S b { color: #f5c542; text-shadow: 0 0 12px rgba(245, 197, 66, .5); }
-.grade-A b { color: #3ddc97; }
-.grade-B b { color: #4fc3f7; }
-.grade-C b { color: var(--grey-1); }
-.grade-D b { color: #e06c75; }
 .pg-tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 14px; margin: 12px 0 4px; }
 .pg-tip { font-size: .78rem; color: var(--grey-1); padding: 6px 10px 6px 12px; border-left: 3px solid var(--grey-2); background: rgba(255, 255, 255, .02); }
 .pg-tip.good { border-left-color: #3ddc97; }

@@ -32,6 +32,34 @@ namespace LoLRandomizer
             return string.Equals(bare, _appPageUri, StringComparison.OrdinalIgnoreCase);
         }
 
+        // Whether the overlay keys can work: Windows keeps them while League runs as administrator and this app does not.
+        private void SendOverlayKeys()
+        {
+            try
+            {
+                PostToWeb(new JavaScriptSerializer().Serialize(new Dictionary<string, object> {
+                    { "overlayKeys", true }, { "blocked", ProcessRights.LeagueKeepsKeys() }, { "admin", ProcessRights.Elevated }, { "always", ProcessRights.Always } }));
+            }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+        }
+
+        // On: Windows asks the user, then the app opens again as administrator, now and every time. Off: from the next start.
+        private void SetRunAsAdmin(bool on)
+        {
+            if (on && !ProcessRights.Elevated)
+            {
+                int browser = _webView != null && _webView.CoreWebView2 != null ? (int)_webView.CoreWebView2.BrowserProcessId : 0;
+                if (ProcessRights.StartElevated(Process.GetCurrentProcess().Id, browser))
+                {
+                    ProcessRights.SetAlways(true);
+                    Application.Exit();
+                    return;
+                }
+            }
+            else ProcessRights.SetAlways(on);
+            SendOverlayKeys();
+        }
+
         // Settings: the overlay drawn by its own painter, first at once and again when the icons are loaded.
         private void SendOverlayPreview(string json)
         {
@@ -70,6 +98,8 @@ namespace LoLRandomizer
                 {
                     EnsureOverlay().SetOptions(OverlayOptions.Parse(msg.Substring("overlay-settings:".Length)));
                 }
+                else if (msg == "get-overlay-keys") Task.Run(() => SendOverlayKeys());
+                else if (msg == "run-as-admin:1" || msg == "run-as-admin:0") SetRunAsAdmin(msg.EndsWith("1"));
                 else if (msg == "overlay-show") EnsureOverlay().ShowNow();
                 else if (msg == "overlay-reset") EnsureOverlay().ResetPosition();
                 else if (msg.StartsWith("overlay-preview:"))
@@ -77,6 +107,7 @@ namespace LoLRandomizer
                     string previewReq = msg.Substring("overlay-preview:".Length);
                     Task.Run(() => SendOverlayPreview(previewReq));
                 }
+                else if (msg == "note-running-game") Task.Run(() => NoteRunningGame());
                 else if (msg.StartsWith("get-post-game:"))
                 {
                     string pgReq = msg.Substring("get-post-game:".Length);
@@ -95,6 +126,11 @@ namespace LoLRandomizer
                 {
                     string buildReq = msg.Substring("get-champion-build:".Length);
                     Task.Run(() => PostToWeb(FetchChampionBuildJson(buildReq)));
+                }
+                else if (msg.StartsWith("get-lane-matchups:"))
+                {
+                    string matchupReq = msg.Substring("get-lane-matchups:".Length);
+                    Task.Run(() => PostToWeb(FetchLaneMatchupsJson(matchupReq)));
                 }
                 else if (msg.StartsWith("import-build:"))
                 {
@@ -138,7 +174,7 @@ namespace LoLRandomizer
                     {
                         try
                         {
-                            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                            ProcessRights.OpenLink(url);
                         }
                         catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                     }

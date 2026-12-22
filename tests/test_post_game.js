@@ -62,4 +62,28 @@ assert.strictEqual(m.analyzeGame(inf, me).opponent.name, "MidRed", "the lane opp
 // The client's lane guess is ignored: it calls every third player wrong.
 const lies = fx.matchDetails(); lies.participants.forEach((p) => (p.timeline = { lane: "JUNGLE", role: "NONE" }));
 assert.deepStrictEqual(m.mergeGameSources(null, lies).players.map((p) => p.role), inf.players.map((p) => p.role));
+// Right after a game there is only the end screen: it becomes a row of the match history, and the game itself replaces it.
+{
+  const c = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "profile_stats.js", "profile_overview.js", "match_find.js", "match_timeline.js", "match_image.js", "match_rating.js", "profile_matches.js", "profile.js", "post_game.js"]);
+  const vm = require("vm"), run = (code) => vm.runInContext(code, c);
+  c.fx = { eog: fx.eogBlock(), game: fx.matchDetails(), me };
+  run(`var sent = [], drawn = 0; window.chrome = { webview: { postMessage: (x) => sent.push(x) } };
+    renderMatchCards = () => drawn++; renderProfileStats = () => {};
+    currentProfileData = { puuid: "api", profileType: "riot_proxy", gameName: "Tester", tagLine: "EUW", region: "euw" }; allLoadedMatches = [];
+    onPostGamePhase("InProgress", "GameStart"); onPostGamePhase("InProgress", "ChampSelect");`);
+  assert.strictEqual(run("sent.join()"), "note-running-game");
+  run(`onPostGamePhase("WaitingForStats", "InProgress")`);
+  assert.ok(run("POSTGAME_STATE.loading && POSTGAME_STATE.waits.length") > 5, "asked for again and again");
+  run(`POSTGAME_STATE.requestId = 7; handlePostGameMessage({ postGameType: "game", requestId: 7, myPuuid: fx.me, myId: "api", platform: "EUW1", region: "euw", eog: fx.eog, game: null })`);
+  const row = JSON.parse(run("JSON.stringify(allLoadedMatches)"));
+  assert.deepStrictEqual([row.length, row[0].provisional, row[0].participants.length, run("drawn")], [1, true, 10, 1]);
+  assert.ok(run("POSTGAME_STATE.waits.length") > 5, "the game itself is still wanted");
+  assert.ok(run(`typeof matchRating(allLoadedMatches[0]).score`) === "number");
+  const html = run("matchRowHtml(POSTGAME_STATE.match)");
+  assert.ok(html.includes("mh-game") && html.includes("% KP"));
+  run(`handlePostGameMessage({ postGameType: "game", requestId: 7, myPuuid: fx.me, myId: "api", platform: "EUW1", region: "euw", eog: fx.eog, game: fx.game, match: Object.assign({}, POSTGAME_STATE.match, { provisional: undefined, multiKill: "Triple Kill" }), detail: { teams: [] } })`);
+  const now = JSON.parse(run("JSON.stringify(allLoadedMatches)"));
+  assert.deepStrictEqual([now.length, now[0].provisional, now[0].multiKill, run("POSTGAME_STATE.waits.length")], [1, undefined, "Triple Kill", 0]);
+}
 console.log("post_game: ok");
+process.exit(0); // timers of the page

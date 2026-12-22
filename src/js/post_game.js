@@ -8,12 +8,14 @@
 
 const POSTGAME_STATE = {
   requestId: 0,
-  result: null, // analyzed game
+  result: null, // analyzed game: the tips and your trend
+  match: null, // the same game as a row of the match history
   loading: false,
   error: null,
-  retries: 0,
+  waits: [],
+  timer: null,
   hidden: false,
-  lastGameId: 0,
+  openedFor: "",
 };
 
 const POSTGAME_HISTORY_KEY = "loc_postgame_history";
@@ -399,50 +401,96 @@ function recordPostGame(res) {
 // ---------------------------------------------------------------------------
 // Requests and LCU flow
 // ---------------------------------------------------------------------------
-function requestPostGame(gameId) {
+// The client has the end screen's numbers within seconds and the whole game a little later. The game is
+// asked for by its number, because the client's own list of games lags behind.
+const POSTGAME_WAITS_MS = [500, 1500, 2000, 2000, 3000, 3000, 5000, 5000, 10000, 15000, 30000, 60000, 120000];
+const IN_GAME_PHASES = ["GameStart", "InProgress", "Reconnect"];
+
+function requestPostGame() {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   POSTGAME_STATE.requestId++;
-  POSTGAME_STATE.loading = true;
-  POSTGAME_STATE.error = null;
-  POSTGAME_STATE.hidden = false;
-  renderPostGamePanel();
-  window.chrome.webview.postMessage("get-post-game:" + JSON.stringify({ requestId: POSTGAME_STATE.requestId, gameId: gameId || 0 }));
+  window.chrome.webview.postMessage("get-post-game:" + JSON.stringify({ requestId: POSTGAME_STATE.requestId, gameId: 0 }));
+}
+
+function askForFinishedGame() {
+  clearTimeout(POSTGAME_STATE.timer);
+  if (POSTGAME_STATE.waits.length) POSTGAME_STATE.timer = setTimeout(requestPostGame, POSTGAME_STATE.waits.shift());
+  else if (POSTGAME_STATE.loading) {
+    Object.assign(POSTGAME_STATE, { loading: false, error: "The League client did not give the numbers of this game" });
+    renderPostGamePanel();
+  }
 }
 
 function onPostGamePhase(phase, prev) {
-  if (phase === "EndOfGame" && prev !== "EndOfGame") {
-    POSTGAME_STATE.retries = 0;
-    // The end-of-game block appears a moment after the phase changes.
-    setTimeout(() => requestPostGame(0), 1500);
-  } else if (phase === "ChampSelect" || phase === "InProgress") {
-    POSTGAME_STATE.hidden = true;
+  const inGame = IN_GAME_PHASES.includes(phase), wasInGame = IN_GAME_PHASES.includes(prev);
+  if (inGame && !wasInGame && window.chrome && window.chrome.webview) window.chrome.webview.postMessage("note-running-game");
+  // Any way out of the game counts: the end screen can be skipped. Or the app was opened on the end screen.
+  if ((wasInGame && !inGame) || (phase === "EndOfGame" && !prev)) {
+    Object.assign(POSTGAME_STATE, { waits: POSTGAME_WAITS_MS.slice(), result: null, match: null, error: null, loading: true, hidden: false });
+    renderPostGamePanel();
+    askForFinishedGame();
+  } else if (phase === "ChampSelect" || inGame) {
+    POSTGAME_STATE.hidden = true; // still asked for: the match history wants it too
     renderPostGamePanel();
   }
 }
 
 function handlePostGameMessage(data) {
-  if (!data || data.postGameType !== "game") return;
-  if (Number(data.requestId) !== POSTGAME_STATE.requestId) return;
-  POSTGAME_STATE.loading = false;
+  if (!data || data.postGameType !== "game" || Number(data.requestId) !== POSTGAME_STATE.requestId) return;
+  if (data.match) POSTGAME_STATE.waits = [];
   const merged = mergeGameSources(data.eog, data.game);
-  if (!merged) {
-    POSTGAME_STATE.error = data.error || "No finished game found yet";
+  if (merged) {
+    POSTGAME_STATE.loading = false;
+    POSTGAME_STATE.result = analyzeGame(merged, data.myPuuid);
+    POSTGAME_STATE.match = data.match || matchFromEndScreen(merged, data);
+    if (data.match) recordPostGame(POSTGAME_STATE.result);
+    if (POSTGAME_STATE.match) {
+      POSTGAME_STATE.match.owner = data.myId; // the open profile may be somebody else's
+      if (typeof fillMatchChampionNames === "function") fillMatchChampionNames(POSTGAME_STATE.match);
+      MATCH_VIEW.details[matchKey(POSTGAME_STATE.match)] = { status: "ready", data: data.detail || detailFromEndScreen(merged) };
+      if (typeof onFinishedGame === "function") onFinishedGame(POSTGAME_STATE.match, data);
+    }
     renderPostGamePanel();
-    return;
   }
-  const res = analyzeGame(merged, data.myPuuid);
-  POSTGAME_STATE.result = res;
-  POSTGAME_STATE.lastGameId = res ? res.gameId : 0;
-  recordPostGame(res);
-  renderPostGamePanel();
-  // Right after a game the full match details may not be in history yet: retry for them.
-  if (!data.game && data.eog && POSTGAME_STATE.retries < 3) {
-    POSTGAME_STATE.retries++;
-    const gid = Number(data.gameId) || 0;
-    setTimeout(() => {
-      if (POSTGAME_STATE.lastGameId === gid && !POSTGAME_STATE.hidden) requestPostGame(gid);
-    }, 10000);
-  }
+  if (!data.match) askForFinishedGame();
+}
+
+// The end screen's numbers as a row of the match history, until the client has the game itself.
+function matchFromEndScreen(g, data) {
+  const me = g.players.find((p) => p.puuid && p.puuid === data.myPuuid);
+  if (!me || !g.gameId || !data.platform) return null;
+  const row = (p) => ({
+    gameName: p.name, tagLine: p.tag, puuid: p === me ? data.myId || p.puuid : p.puuid, championId: p.championId, championName: lolChampionName(p.championId),
+    teamId: p.teamId, win: p.win, kills: p.k, deaths: p.d, assists: p.a, totalDamageDealtToChampions: p.dmg, goldEarned: p.gold, items: p.items,
+    position: p.role || "", cs: p.cs, damageTaken: p.taken, visionScore: p.vision, objectiveDamage: p.objDmg, spells: p.spells,
+  });
+  const m = {
+    gameId: `${data.platform}_${g.gameId}`, provisional: true, source: "client", queueId: g.queueId, gameType: g.gameMode || "CLASSIC",
+    queue: lolQueueLabel(g.queueId, g.gameMode, 11), map: "Summoner's Rift", createdAt: new Date(Date.now() - g.duration * 1000).toISOString(),
+    durationSec: g.duration, gameDuration: g.duration, win: me.win, championId: me.championId, championName: lolChampionName(me.championId), championLevel: me.level,
+    position: me.role || "", kills: me.k, deaths: me.d, assists: me.a, cs: me.cs, gold: me.gold, damageDealt: me.dmg, damageTaken: me.taken,
+    wardsPlaced: me.wards, controlWards: me.controlWards, items: me.items, spell1Id: me.spells[0], spell2Id: me.spells[1],
+    primaryRune: me.keystone, subRuneStyle: me.subStyle, participants: g.players.map(row),
+  };
+  if (["ARAM", "ARAM: Mayhem"].includes(m.queue)) m.map = "Howling Abyss";
+  if (typeof g.remake === "boolean") m.remake = g.remake;
+  return m;
+}
+
+function detailFromEndScreen(g) {
+  const team = (id) => {
+    const list = g.players.filter((p) => p.teamId === id);
+    return {
+      key: id === 100 ? "BLUE" : "RED",
+      isWin: list.some((p) => p.win),
+      participants: list.map((p) => ({
+        gameName: p.name, tagLine: p.tag, puuid: p.puuid, championId: p.championId, level: p.level, kills: p.k, deaths: p.d, assists: p.a, win: p.win,
+        cs: p.cs, gold: p.gold, damageDealt: p.dmg, damageTaken: p.taken, visionScore: p.vision, objectiveDamage: p.objDmg, position: p.role || "",
+        items: p.items, spells: p.spells, primaryRune: p.keystone, subRuneStyle: p.subStyle,
+      })),
+    };
+  };
+  return { source: "client", teams: [team(100), team(200)] };
 }
 
 function closePostGamePanel() {
@@ -451,7 +499,7 @@ function closePostGamePanel() {
 }
 
 // ---------------------------------------------------------------------------
-// Rendering
+// Rendering: the game looks as in the match history, with the tips below it
 // ---------------------------------------------------------------------------
 function pgDuration(sec) {
   const m = Math.floor(sec / 60);
@@ -463,66 +511,13 @@ function pgScoreClass(score) {
   return score >= 7.5 ? "great" : score >= 5 ? "ok" : "low";
 }
 
-function renderPgTeam(res, teamId) {
-  const team = res.players.filter((p) => p.teamId === teamId).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
-  if (!team.length) return "";
-  const win = team[0].win;
-  const maxDmg = Math.max(1, ...res.players.map((p) => p.dmg));
-  const kills = team.reduce((s, p) => s + p.k, 0);
-  const gold = team.reduce((s, p) => s + p.gold, 0);
-  const rows = team
-    .map((p) => {
-      const items = p.items
-        .concat(p.questItem || [])
-        .map((id) => (id ? `<img src="${lolItemIconUrl(id)}" alt="" data-item-tip="${id}" title="${escapeHtml(lolItemName(id))}" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
-        .join("");
-      const ks = p.keystone ? lolRuneById(p.keystone) : null;
-      const sub = p.subStyle ? lolRuneById(p.subStyle) : null;
-      const loadout = `
-          <div class="pg-loadout">
-            ${p.spells.map((sid) => (lolSpellIconUrl(sid) ? `<img src="${lolSpellIconUrl(sid)}" alt="" title="${escapeHtml((lolSpellById(sid) || {}).name || "")}">` : `<span></span>`)).join("")}
-            ${ks ? `<img class="pg-ks" src="${lolRuneIconUrl(ks)}" alt="" title="${escapeHtml(ks.name)}">` : ""}
-            ${sub ? `<img class="pg-sub" src="${lolRuneIconUrl(sub)}" alt="" title="${escapeHtml(sub.name)}">` : ""}
-          </div>`;
-      const roleIcon = lolPositionIconUrl(p.role);
-      return `
-      <tr class="${p.isMe ? "pg-me" : ""}">
-        <td><div class="pg-player">
-          <img class="pg-champ" src="${lolChampionIconUrl(p.championId)}" alt="" title="${escapeHtml(lolChampionName(p.championId))}">
-          <span class="pg-lvl">${p.level || ""}</span>
-          ${loadout}
-          <div class="pg-name-wrap">
-            <span class="pg-name" title="${escapeHtml(p.name)}${p.tag ? "#" + escapeHtml(p.tag) : ""}">${escapeHtml(p.name)}</span>
-            <span class="pg-role">${roleIcon ? `<img src="${roleIcon}" alt="">` : ""}${escapeHtml(ROLE_LABEL[p.role] || "")}</span>
-          </div>
-        </div></td>
-        <td><span class="pg-score ${pgScoreClass(p.score)}">${p.score.toFixed(1)}</span>${p.badge ? `<span class="pg-badge ${p.badge.toLowerCase()}">${p.badge}</span>` : `<span class="pg-rank">#${p.rank}</span>`}</td>
-        <td class="pg-kda"><b>${p.k}/${p.d}/${p.a}</b><small>${p.d === 0 ? "Perfect" : p.kda.toFixed(2) + ":1"} • ${Math.round(p.kp * 100)}% KP</small></td>
-        <td class="pg-dmg"><span>${fmtK(p.dmg)}</span><i style="width:${Math.round((p.dmg / maxDmg) * 100)}%"></i></td>
-        <td>${p.cs}<small>${p.csm.toFixed(1)}/m</small></td>
-        <td>${fmtK(p.gold)}</td>
-        <td>${p.vision}<small>${p.controlWards} pink</small></td>
-        <td class="pg-items">${items}</td>
-      </tr>`;
-    })
-    .join("");
-  return `
-    <div class="pg-team ${win ? "win" : "loss"}">
-      <div class="pg-team-head"><b>${win ? "VICTORY" : "DEFEAT"}</b> • ${teamId === 100 ? "Blue" : "Red"} side • ${kills} kills • ${fmtK(gold)} gold</div>
-      <div class="pg-table-wrap"><table class="pg-table">
-        <thead><tr><th>Player</th><th>Score</th><th>KDA</th><th>Damage</th><th>CS</th><th>Gold</th><th>Vision</th><th>Items</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>
-    </div>`;
-}
-
 function renderPgTrend() {
   const hist = loadPostGameHistory().slice(0, 10);
   if (hist.length < 2) return "";
   const avg = hist.reduce((s, h) => s + h.s, 0) / hist.length;
   const wins = hist.filter((h) => h.w).length;
   const csm = hist.reduce((s, h) => s + h.csm, 0) / hist.length;
-  return `<div class="pg-trend" title="Games analyzed by League of Customs on this PC">Last ${hist.length} analyzed: <b>${wins}W ${hist.length - wins}L</b> • avg score <b>${avg.toFixed(1)}</b> • ${csm.toFixed(1)} CS/min</div>`;
+  return `<span class="pg-trend" title="Games analyzed by League of Customs on this PC">Last ${hist.length} analyzed: <b>${wins}W ${hist.length - wins}L</b> \u2022 average score <b>${avg.toFixed(1)}</b> \u2022 ${csm.toFixed(1)} CS/min</span>`;
 }
 
 function renderPostGamePanel() {
@@ -530,50 +525,31 @@ function renderPostGamePanel() {
   const el = document.getElementById("postGamePanel");
   if (!el) return;
   const st = POSTGAME_STATE;
-  if (st.hidden || (!st.loading && !st.result && !st.error)) {
+  if (st.hidden || (!st.loading && !st.match && !st.error)) {
     el.style.display = "none";
     el.innerHTML = "";
     return;
   }
   el.style.display = "";
-  const closeBtn = `<button type="button" class="pg-close" onclick="closePostGamePanel()" title="Hide">&times;</button>`;
-  if (st.loading && !st.result) {
-    el.innerHTML = `${closeBtn}<div class="pg-loading">Analyzing your last game...</div>`;
-    return;
-  }
-  if (!st.result) {
-    el.innerHTML = `${closeBtn}<div class="pg-loading pg-error">${escapeHtml(st.error || "No game data")}</div>`;
+  const closeBtn = `<button type="button" class="pg-close" onclick="closePostGamePanel()" title="Hide" aria-label="Hide">&times;</button>`;
+  if (!st.match) {
+    el.innerHTML = `${closeBtn}<div class="pg-loading${st.loading ? "" : " pg-error"}">${st.loading ? "Loading your last game..." : escapeHtml(st.error)}</div>`;
     return;
   }
   const r = st.result;
-  const me = r.me;
-  const mode = lolMode(r.queueId, r.gameMode).name;
-  const header = me
-    ? `
-      <div class="pg-hero ${me.win ? "win" : "loss"}">
-        <img class="pg-hero-champ" src="${lolChampionIconUrl(me.championId)}" alt="">
-        <div class="pg-hero-text">
-          <div class="pg-result">${r.remake ? "REMAKE" : me.win ? "VICTORY" : "DEFEAT"} <span>${escapeHtml(mode)} • ${pgDuration(r.duration)}</span></div>
-          <div class="pg-hero-sub">${escapeHtml(lolChampionName(me.championId))}${me.role ? " • " + ROLE_LABEL[me.role] : ""} • ${me.k}/${me.d}/${me.a} • ${me.cs} CS • ${fmtK(me.dmg)} damage</div>
-          ${renderPgTrend()}
-        </div>
-        <div class="pg-grade grade-${r.grade.replace("+", "plus")}" title="Performance score ${me.score.toFixed(1)}/10, rank #${me.rank} of ${r.players.length}">
-          <b>${r.grade}</b><span>${me.score.toFixed(1)} • #${me.rank}${me.badge ? " " + me.badge : ""}</span>
-        </div>
-      </div>`
-    : `<div class="pg-hero"><div class="pg-hero-text"><div class="pg-result">POST GAME <span>${escapeHtml(mode)} • ${pgDuration(r.duration)}</span></div></div></div>`;
-  const tips = r.remake
-    ? `<div class="pg-tips"><div class="pg-tip info">Remake: stats are not analyzed.</div></div>`
-    : r.tips.length
-      ? `<div class="pg-tips">${r.tips.map((t) => `<div class="pg-tip ${t.type}">${escapeHtml(t.text)}</div>`).join("")}</div>`
-      : "";
-  const myTeam = me ? me.teamId : 100;
+  const tips = r && !r.remake && r.tips.length ? `<div class="pg-tips">${r.tips.map((t) => `<div class="pg-tip ${t.type}">${escapeHtml(t.text)}</div>`).join("")}</div>` : "";
+  // Open at first; a click on the row closes it, as in the match history.
+  if (st.openedFor !== st.match.gameId) {
+    st.openedFor = st.match.gameId;
+    MATCH_VIEW.openKey = matchKey(st.match);
+    MATCH_VIEW.tab = "board";
+    if (typeof loadRuneStats === "function") loadRuneStats();
+  }
   el.innerHTML = `
+    <div class="pg-last-head"><span>Last game</span>${renderPgTrend()}</div>
     ${closeBtn}
-    ${header}
-    ${tips}
-    ${renderPgTeam(r, myTeam)}
-    ${renderPgTeam(r, myTeam === 100 ? 200 : 100)}`;
+    <div class="mh-list">${matchRowHtml(st.match)}</div>
+    ${tips}`;
 }
 
 if (typeof window !== "undefined") {
@@ -583,5 +559,5 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { normalizeMatchDetails, normalizeEog, mergeGameSources, inferRoles, analyzeGame, gradeFor, percentileRanks, buildTips };
+  module.exports = { matchFromEndScreen, detailFromEndScreen, normalizeMatchDetails, normalizeEog, mergeGameSources, inferRoles, analyzeGame, gradeFor, percentileRanks, buildTips };
 }

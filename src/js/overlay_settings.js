@@ -79,13 +79,45 @@ function renderOverlaySettings() {
   set("ovsControls",
     ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow and hide it with the X. Clicks go through the rest of it to the game.",
       APP_SETTINGS.overlayMouse !== false, "setOverlaySetting('overlayMouse', this.checked)") +
-    ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey"));
+    ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey") +
+    ovsToggle("Run the app as administrator", "Only needed when League runs as administrator: Windows then keeps the keys from other apps. Windows asks you each time the app opens.",
+      OVERLAY_KEYS.always, "setRunAsAdmin(this.checked)"));
   requestOverlayPreview();
 }
 
 // ---------------------------------------------------------------------------
 // Keys
 // ---------------------------------------------------------------------------
+// What Windows allows: { blocked, admin, always }, from the host.
+let OVERLAY_KEYS = {};
+
+function askOverlayKeys() {
+  try {
+    window.chrome.webview.postMessage("get-overlay-keys");
+  } catch (e) {}
+}
+
+function handleOverlayKeys(data) {
+  const before = OVERLAY_KEYS.always;
+  OVERLAY_KEYS = data;
+  const note = document.getElementById("overlayKeysNote");
+  if (note) {
+    note.hidden = !data.blocked || !overlayOn("game");
+    note.innerHTML = note.hidden ? "" : `<span>League runs as administrator, so Windows keeps the overlay keys from this app. The mouse still works on the overlay's title bar.</span>
+      <button type="button" class="stg-btn" onclick="setRunAsAdmin(true)">Run as administrator</button>`;
+  }
+  const pane = document.getElementById("ovsControls");
+  if (pane && pane.innerHTML && before !== data.always) renderOverlaySettings();
+}
+
+function setRunAsAdmin(on) {
+  OVERLAY_KEYS.always = null; // drawn again with the answer, also when Windows was told no
+  try {
+    window.chrome.webview.postMessage("run-as-admin:" + (on ? 1 : 0));
+    if (!on && OVERLAY_KEYS.admin) showToast("The app opens normally from the next start");
+  } catch (e) {}
+}
+
 const OVERLAY_PLAIN_KEYS = ["Insert", "Delete", "Home", "End", "PageUp", "PageDown"];
 
 // The key of a keydown event as text ("Ctrl+Shift+Z"), "" while only Ctrl, Alt or Shift are down,
@@ -130,6 +162,11 @@ function overlayExampleModel(view) {
   const row = (id, name, tier, division, role, champWr, champGames, champKda, form, mains, tags, isMe) => ({
     champ: view === "lobby" ? "" : lolChampionName(id), name, isMe: !!isMe, games: 20, wr: champWr, champGames: view === "lobby" ? 0 : champGames, champWr, champKda, form, tags: tags || [],
     rank: `${tier} ${division}`, crest: overlayCrestUrl(tier), role: overlayRoleUrl(role),
+    season: { Gold: "54% of 210 ranked", Silver: "49% of 96 ranked", Platinum: "52% of 340 ranked", Emerald: "56% of 188 ranked", Diamond: "53% of 412 ranked" }[tier],
+    roles: { TOP: ["TOP", "MIDDLE"], JUNGLE: ["JUNGLE"], MIDDLE: ["MIDDLE", "TOP"], BOTTOM: ["BOTTOM"], UTILITY: ["UTILITY", "MIDDLE"] }[role].map(overlayRoleUrl),
+    average: { TOP: "6.9 CS/min", JUNGLE: "6.1 CS/min", MIDDLE: "7.4 CS/min", BOTTOM: "7.8 CS/min", UTILITY: "2.3 vision/min" }[role],
+    spells: [4, { TOP: 12, JUNGLE: 11, MIDDLE: 14, BOTTOM: 7, UTILITY: 14 }[role]].map(lolSpellIconUrl),
+    runes: ({ TOP: [8010, 8400], JUNGLE: [8010, 8300], MIDDLE: [8005, 8200], BOTTOM: [8008, 8300], UTILITY: [8439, 8300] }[role]).map((r) => lolRuneIconUrl(lolRuneById(r))),
     icon: view === "lobby" ? "" : lolChampionIconUrl(id), mains: view === "lobby" ? mains.map(lolChampionIconUrl) : [],
   });
   const allies = [
@@ -141,9 +178,9 @@ function overlayExampleModel(view) {
   ];
   const enemies = [
     row(86, "Example 5", "Gold", "IV", "TOP", 44, 9, "1.9", "LWLLWLWL", [86, 122, 54]),
-    row(121, "Example 6", "Emerald", "IV", "JUNGLE", 71, 14, "4.1", "WWWWLWWW", [121, 64, 107], [tag("HOT", "hot")]),
-    row(157, "Example 7", "Diamond", "IV", "MIDDLE", 61, 18, "2.8", "WLWWWLWL", [157, 777, 238], [tag("ONE TRICK", "otp")]),
-    row(51, "Example 8", "Silver", "II", "BOTTOM", 50, 6, "2.2", "LWWLLWWL", [51, 222, 202]),
+    row(121, "Example 6", "Emerald", "IV", "JUNGLE", 71, 14, "4.1", "WWWWLWWW", [121, 64, 107], [tag("8W", "hot"), tag("HIGH CS", "style")]),
+    row(157, "Example 7", "Diamond", "IV", "MIDDLE", 61, 18, "2.8", "WLWWWLWL", [157, 777, 238], [tag("OTP", "otp"), tag("HIGH DAMAGE", "style")]),
+    row(51, "Example 8", "Silver", "II", "BOTTOM", 50, 6, "2.2", "LWWLLWWL", [51, 222, 202], [tag("OFF ROLE", "offrole")]),
     row(99, "Example 9", "Gold", "II", "UTILITY", 53, 15, "3.4", "WLLWWWLW", [99, 101, 143]),
   ];
   const model = { view, title: { lobby: "Lobby", select: "Champion select", game: "" }[view], allies, enemies: view === "select" ? [] : enemies, build: null };
@@ -151,6 +188,8 @@ function overlayExampleModel(view) {
     Object.assign(model, { allyTitle: "Blue team", enemyTitle: "Red team" });
     if (!show("form")) allies.concat(enemies).forEach((r) => (r.form = ""));
     if (!show("mains")) allies.concat(enemies).forEach((r) => (r.mains = []));
+    if (!show("season")) allies.concat(enemies).forEach((r) => (r.season = ""));
+    if (!show("roles")) allies.concat(enemies).forEach((r) => (r.roles = []));
     if (!show("enemies")) Object.assign(model, { allyTitle: "Your party", enemies: [] });
     model.allies = allies.slice(1, 4);
     model.enemies = model.enemies.slice(0, 2);
@@ -169,9 +208,16 @@ function overlayExampleModel(view) {
       },
     });
     model.build = overlayBuild(view, { enemies: view === "game" ? [{ championId: 157 }] : [] });
+    if (model.build && view === "game" && show("lane")) model.build.lane = { me: lolChampionIconUrl(166), foe: lolChampionIconUrl(157), name: "Yasuo", rate: 42, games: "3,120 games" };
+    if (model.build && view === "select" && show("matchups")) model.build.picks = [{ icon: lolChampionIconUrl(157), rate: 42 }, { icon: lolChampionIconUrl(99), rate: 52 }];
   } finally {
     Object.assign(BUILD_STATE, saved);
   }
+  if (model.build && show("versus")) {
+    const items = (list) => list.map(([id, note]) => ({ icon: lolItemIconUrl(id), note }));
+    Object.assign(model.build, { versusTitle: "Built against Yasuo, win rate", versus: items([[3006, "52%"], [3047, "53%"], [6676, "52%"], [3031, "55%"], [3036, "50%"]]), fits: items([[3033, "heal"], [3026, "AD"]]) });
+  }
+  if (view === "select" && show("suggest")) Object.assign(model, { suggestTitle: "Picks against Yasuo, probably your lane", suggest: [[166, 54, true], [90, 54], [127, 53], [80, 53], [4, 52]].map(([id, rate, here]) => ({ icon: lolChampionIconUrl(id), rate, here: !!here })) });
   if (show("damage")) Object.assign(model, { allyDamage: { p: 4, m: 1, x: 0 }, enemyDamage: { p: 3, m: 1, x: 1 } });
   if (view === "select") {
     if (model.build && show("record")) Object.assign(model.build, { mine: "your 14 games, 3.2 KDA", mineRate: 64, mineGames: 14 });
@@ -179,6 +225,9 @@ function overlayExampleModel(view) {
     return model;
   }
   if (!show("labels")) allies.concat(enemies).forEach((r) => (r.tags = []));
+  if (!show("loadout")) allies.concat(enemies).forEach((r) => (r.spells = r.runes = []));
+  model.details = show("details");
+  if (show("average")) Object.assign(model, { allyRank: "Average Gold II", enemyRank: "Average Platinum IV" });
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
   return model;
@@ -228,5 +277,5 @@ function resetOverlayPosition() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", onOverlayKeyDown, true);
-  Object.assign(window, { renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
+  Object.assign(window, { askOverlayKeys, handleOverlayKeys, setRunAsAdmin, renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
 }

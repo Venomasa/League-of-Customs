@@ -75,6 +75,7 @@ namespace LoLRandomizer
         private bool _userVisible = true, _userToggled;
         private DateTime _gameStartUtc = DateTime.MinValue;
         private bool _keysOn, _gameInFront, _gameFolded;
+        private bool _keysBlocked;   // League runs as administrator and this app does not: no key press arrives
         private readonly KeyWatch _hideKey = new KeyWatch(HotkeyHideId), _moveKey = new KeyWatch(HotkeyMoveId);
         private bool _moveMode;
         private const double StartX = 0.012, StartY = 0.10;
@@ -93,7 +94,7 @@ namespace LoLRandomizer
         private class KeyWatch
         {
             public readonly int Id;
-            public bool Registered, Down;
+            public bool Registered, Down, Noted;
             public int HotkeyAt = Environment.TickCount - 5000, StateAt = Environment.TickCount - 5000;
             public KeyWatch(int id) { Id = id; }
         }
@@ -144,7 +145,7 @@ namespace LoLRandomizer
                 foreach (var k in new[] { _hideKey, _moveKey })
                 {
                     if (k.Registered) UnregisterHotKey(Handle, k.Id);
-                    k.Registered = k.Down = false;
+                    k.Registered = k.Down = k.Noted = false;
                 }
                 _inputTimer.Stop();
                 return;
@@ -152,10 +153,16 @@ namespace LoLRandomizer
             _hideKey.Registered = RegisterHotKey(Handle, _hideKey.Id, _options.HideKey.Mods | ModNoRepeat, _options.HideKey.Code);
             _moveKey.Registered = RegisterHotKey(Handle, _moveKey.Id, _options.MoveKey.Mods | ModNoRepeat, _options.MoveKey.Code);
             AppLog.Info("overlay", "Game: hide " + _options.HideKey.Label + (_hideKey.Registered ? "" : " (used by another program)") + ", move " + _options.MoveKey.Label + (_moveKey.Registered ? "" : " (used by another program)"));
+            _keysBlocked = ProcessRights.LeagueKeepsKeys();
+            if (_keysBlocked) AppLog.Warn("overlay", "League runs as administrator and this app does not, so Windows keeps the overlay keys from it.");
+            _dirty = true;
             _inputTimer.Start();
         }
 
         private static bool IsDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+        // Also a press that came and went since the last look.
+        private static bool WasPressed(int vk) { return (GetAsyncKeyState(vk) & 0x8001) != 0; }
 
         // Every 30 ms while a game runs.
         private void WatchInput()
@@ -171,7 +178,7 @@ namespace LoLRandomizer
 
         private void WatchKey(KeyWatch watch, OverlayKey key)
         {
-            bool down = IsDown((int)key.Code)
+            bool down = WasPressed((int)key.Code)
                 && IsDown(0x11) == ((key.Mods & OverlayKey.Ctrl) != 0)
                 && IsDown(0x10) == ((key.Mods & OverlayKey.Shift) != 0)
                 && IsDown(0x12) == ((key.Mods & OverlayKey.Alt) != 0);
@@ -179,7 +186,16 @@ namespace LoLRandomizer
             watch.Down = down;
             if (!pressed || !_gameInFront || Environment.TickCount - watch.HotkeyAt < SamePressMs) return;
             watch.StateAt = Environment.TickCount;
+            NoteKey(watch, "key state");
             OnKey(watch.Id);
+        }
+
+        // Once per game and key, so a report shows which way they arrive.
+        private void NoteKey(KeyWatch watch, string way)
+        {
+            if (watch.Noted) return;
+            watch.Noted = true;
+            AppLog.Info("overlay", (watch == _hideKey ? "Hide" : "Move") + " key arrived as " + way + ".");
         }
 
         private void OnKey(int id)
@@ -219,6 +235,7 @@ namespace LoLRandomizer
                 {
                     if (Environment.TickCount - watch.StateAt < SamePressMs) return;
                     watch.HotkeyAt = Environment.TickCount;
+                    NoteKey(watch, "hotkey");
                     OnKey(id);
                     return;
                 }
@@ -576,6 +593,7 @@ namespace LoLRandomizer
 
         private string Hint()
         {
+            if (_keysBlocked && !_moveMode) return "Keys off: League runs as administrator";
             if (_moveMode) return "Drag to move, then " + _options.MoveKey.Label + " to lock";
             return _options.HideKey.Label + " hide     " + _options.MoveKey.Label + " move";
         }

@@ -364,6 +364,14 @@ function mergeLoadedMatches(list) {
       return;
     }
     const known = m.gameId && ids.get(m.gameId);
+    if (known && known.provisional && !m.provisional) {
+      // The end screen's numbers make way for the game itself.
+      delete known.provisional;
+      Object.assign(known, m);
+      MATCH_RATINGS.known.delete(known);
+      added++;
+      return;
+    }
     if (known) {
       // The same game, read again with the role quest slot, all runes, its queue and Riot's remake mark.
       if ((known.questItem === undefined && m.questItem !== undefined) || (known.remake === undefined && m.remake !== undefined) || (!hasRatingData(known) && hasRatingData(m))) Object.assign(known, m);
@@ -1157,9 +1165,25 @@ function handleMyGames(data) {
   }
   if (!arrived) return askForMyGames();
   MY_GAMES.waits = [];
+  clearTimeout(MY_GAMES.timer);
   // Rank and LP change with a ranked game. A profile from OP.GG cannot take the client's games in.
   const last = games.find((m) => matchTimeMs(m) === newest);
-  if (mine && (!isRiotProxyProfile() || (MY_GAMES.afterGame && [420, 440, 710].includes(last.queueId)))) searchProfile(true);
+  if (mine && (!isRiotProxyProfile() || (MY_GAMES.afterGame && [420, 440, 710].includes(last.queueId)))) {
+    const again = () => {
+      const p = currentProfileData;
+      if (p && (p.puuid === data.puuid || isMyProfile(p))) searchProfile(true);
+    };
+    if (MY_GAMES.afterGame) setTimeout(again, 15000); // the game is there sooner than the new LP
+    else again();
+  }
+}
+
+// The game that just ended, straight from the client (post_game.js). First maybe only the end screen's numbers.
+function onFinishedGame(match, data) {
+  if (!match.provisional) return handleMyGames({ myGamesType: "games", puuid: data.myId, matches: [Object.assign({}, match)] });
+  if (!currentProfileData || currentProfileData.puuid !== data.myId || !isRiotProxyProfile() || !mergeLoadedMatches([Object.assign({}, match)])) return;
+  renderMatchCards();
+  renderProfileStats();
 }
 
 // Any way out of the game counts: the end screen can be skipped.

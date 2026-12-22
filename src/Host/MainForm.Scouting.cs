@@ -100,6 +100,8 @@ namespace LoLRandomizer
                 int queue = LcuInt(g, "queueId");
                 if (queue == 0) continue; // custom games say little, and Riot asks not to show those of others
                 if (!isMe && IsMayhemQueue(queue)) continue; // Riot keeps these private: they are not in its API either
+                string mode = LcuStr(g, "gameMode");
+                if (mode == "JADE" || mode == "BRAWL" || (queue >= 4300 && queue < 4400)) continue; // no statistics about League Classic and Brawl
                 rows.Add(new Dictionary<string, object>
                 {
                     { "id", g.ContainsKey("gameId") ? g["gameId"] : 0 },
@@ -112,7 +114,14 @@ namespace LoLRandomizer
                     { "w", st.ContainsKey("win") && Convert.ToBoolean(st["win"]) },
                     { "k", st.ContainsKey("kills") ? st["kills"] : 0 },
                     { "de", st.ContainsKey("deaths") ? st["deaths"] : 0 },
-                    { "a", st.ContainsKey("assists") ? st["assists"] : 0 }
+                    { "a", st.ContainsKey("assists") ? st["assists"] : 0 },
+                    { "cs", LcuInt(st, "totalMinionsKilled") + LcuInt(st, "neutralMinionsKilled") },
+                    { "dm", LcuInt(st, "totalDamageDealtToChampions") },
+                    { "vs", LcuInt(st, "visionScore") },
+                    // What tells the role of a game: Smite, the role quest, the support item.
+                    { "s", new[] { LcuInt(me, "spell1Id"), LcuInt(me, "spell2Id") } },
+                    { "qi", LcuInt(st, "roleBoundItem") },
+                    { "it", LcuItems(st) }
                 });
             }
             result["games"] = rows;

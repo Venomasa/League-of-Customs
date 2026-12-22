@@ -27,8 +27,8 @@ namespace LoLRandomizer
         private static readonly Color SkillQ = Color.FromArgb(79, 195, 247), SkillW = Color.FromArgb(61, 220, 151);
         private static readonly Color SkillE = Color.FromArgb(242, 166, 90), SkillR = Color.FromArgb(232, 96, 106);
 
-        public const int GameWidth = 660, SideWidth = 304;
-        private const int Shadow = 8, HeaderH = 32, Pad = 12;
+        public const int GameWidth = 780, SideWidth = 304;
+        private const int Shadow = 8, HeaderH = 32, Pad = 12, DetailRow = 65;
 
         private readonly Font _title = Px("Segoe UI Semibold", 13), _name = Px("Segoe UI Semibold", 14), _body = Px("Segoe UI", 12);
         private readonly Font _strong = Px("Segoe UI Semibold", 12), _small = Px("Segoe UI", 11), _tag = Px("Segoe UI Semibold", 10);
@@ -53,7 +53,7 @@ namespace LoLRandomizer
         public Bitmap Render(OverlayModel m, float scale, bool collapsed, bool moving, string hint, out OverlayButtons buttons)
         {
             bool game = m.View == "game";
-            int width = collapsed ? 212 : IsWide(m) ? GameWidth : SideWidth;
+            int width = collapsed ? 212 : WidthOf(m);
             int height;
             using (var probe = new Bitmap(1, 1, PixelFormat.Format32bppPArgb))
             using (_g = Graphics.FromImage(probe))
@@ -123,6 +123,12 @@ namespace LoLRandomizer
         }
 
         // In game both teams stand side by side. With one of them, or only the build, a narrow column is enough.
+        private static int WidthOf(OverlayModel m)
+        {
+            if (IsWide(m)) return GameWidth;
+            return m.View == "game" && m.Allies.Count + m.Enemies.Count > 0 ? (GameWidth + Pad) / 2 : SideWidth; // one team as wide as in the big one
+        }
+
         private static bool IsWide(OverlayModel m) { return m.View == "game" && m.Allies.Count > 0 && m.Enemies.Count > 0; }
 
         // Returns the height of the whole panel.
@@ -132,7 +138,7 @@ namespace LoLRandomizer
             if (IsWide(m))
             {
                 int col = (w - Pad * 3) / 2;
-                int a = Team(m.Allies, m.AllyTitle, m.AllyDamage, Blue, Pad, y, col), b = Team(m.Enemies, m.EnemyTitle, m.EnemyDamage, Red, Pad * 2 + col, y, col);
+                int a = Team(m, false, m.Allies, Pad, y, col), b = Team(m, true, m.Enemies, Pad * 2 + col, y, col);
                 y = Math.Max(a, b);
                 if (m.Build != null) y = GameBuild(m.Build, y + 4, w);
                 return y + 8;
@@ -144,11 +150,12 @@ namespace LoLRandomizer
                 if (m.Note.Length > 0) y = NoteLine(m.Note, y, w);
                 return y + 6;
             }
+            if (m.Suggest.Count > 0) { MatchupGroup(m.SuggestTitle, m.Suggest, Color.Empty, Pad, y); y += 70; }
             if (m.Build != null) y = SideBuild(m.Build, y, w);
             if (m.Note.Length > 0) y = NoteLine(m.Note, y, w);
             bool select = m.View == "select";
-            if (ShowsTeam(m.Allies, m.AllyDamage)) y = Team(select ? Known(m.Allies) : m.Allies, m.AllyTitle, m.AllyDamage, Blue, Pad, y + 2, w - Pad * 2);
-            if (ShowsTeam(m.Enemies, m.EnemyDamage)) y = Team(select ? Known(m.Enemies) : m.Enemies, m.EnemyTitle, m.EnemyDamage, Red, Pad, y + 6, w - Pad * 2);
+            if (ShowsTeam(m.Allies, m.AllyDamage)) y = Team(m, false, select ? Known(m.Allies) : m.Allies, Pad, y + 2, w - Pad * 2);
+            if (ShowsTeam(m.Enemies, m.EnemyDamage)) y = Team(m, true, select ? Known(m.Enemies) : m.Enemies, Pad, y + 6, w - Pad * 2);
             return y + 8;
         }
 
@@ -167,8 +174,12 @@ namespace LoLRandomizer
         }
 
         // ---- teams ----
-        private int Team(List<OverlayRow> rows, string title, OverlayDamage damage, Color accent, int x, int y, int w)
+        private int Team(OverlayModel m, bool enemy, List<OverlayRow> rows, int x, int y, int w)
         {
+            var damage = enemy ? m.EnemyDamage : m.AllyDamage;
+            Color accent = enemy ? Red : Blue;
+            string title = enemy ? m.EnemyTitle : m.AllyTitle, rank = enemy ? m.EnemyRank : m.AllyRank;
+            if (rank.Length > 0) WriteRight(rank, _body, Muted, x + w - 4, y);
             using (var b = new SolidBrush(accent)) _g.FillRectangle(b, x, y + 3, 3, 11);
             Write(title, _strong, accent, x + 9, y);
             if (damage != null)
@@ -185,7 +196,7 @@ namespace LoLRandomizer
                 Legend(damage.Mixed, "mixed", Mixed, tx, y);
             }
             y += 21;
-            for (int i = 0; i < rows.Count; i++, y += 48) PlayerRow(rows[i], x, y, w, accent, i > 0);
+            for (int i = 0; i < rows.Count; i++, y += m.Details ? DetailRow : 48) PlayerRow(rows[i], x, y, w, m.Details, i > 0);
             return y;
         }
 
@@ -198,13 +209,24 @@ namespace LoLRandomizer
             return x + 11 + Width(t, _small) + 14;
         }
 
-        private void PlayerRow(OverlayRow r, int x, int y, int w, Color accent, bool line)
+        private void PlayerRow(OverlayRow r, int x, int y, int w, bool details, bool line)
         {
             if (line) Line(x, y - 1, x + w, Color.FromArgb(18, 255, 255, 255));
-            if (r.IsMe) Fill(Color.FromArgb(24, 200, 170, 110), x, y + 1, w, 45, 4);
-            Icon(r.Icon, x + 4, y + 5, 36, 4, GoldLine);
-            if (r.Role.Length > 0) RoleBadge(r.Role, x + 28, y + 29);
-            float tx = x + 50, right = x + w - 4;
+            if (r.IsMe) Fill(Color.FromArgb(24, 200, 170, 110), x, y + 1, w, details ? DetailRow - 3 : 45, 4);
+            int size = details ? 44 : 36;
+            Icon(r.Icon, x + 4, y + (details ? 9 : 5), size, 4, GoldLine);
+            if (r.Role.Length > 0) RoleBadge(r.Role, x + size - 8, y + size - (details ? 3 : 7));
+            float tx = x + size + 14, right = x + w - 4;
+            if (r.Spells.Count + r.Runes.Count > 0)
+            {
+                // Spells, then the keystone and the second tree, like on the loading screen.
+                float ix = tx - 5, iy = y + (details ? 11 : 6);
+                for (int i = 0; i < r.Spells.Count; i++) Icon(r.Spells[i], ix, iy + i * 20, 18, 3, GoldLine);
+                if (r.Spells.Count > 0) ix += 21;
+                if (r.Runes.Count > 0) { Icon(r.Runes[0], ix - 1, iy - 1, 20, 0, Color.Empty); ix += 21; }
+                if (r.Runes.Count > 1) Icon(r.Runes[1], ix - 18, iy + 22, 14, 0, Color.Empty);
+                tx = ix + 5;
+            }
 
             // Line 1: champion, player, rank.
             float rank = right;
@@ -224,16 +246,19 @@ namespace LoLRandomizer
                 WriteIn(who, _body, Muted, nx, y + 5, rank - nx - 6);
             }
 
-            // Line 2: the record on this champion, tags on the right.
-            float ly = y + 25, tagX = right;
-            for (int i = r.Tags.Count - 1; i >= 0; i--)
+            // Line 2: the record on this champion. Recent form on the right, or the tags when there is no third line.
+            float ly = y + (details ? 24 : 25), tagX = right;
+            if (details)
             {
-                float tw = Width(r.Tags[i].Text, _tag) + 10;
-                tagX -= tw;
-                Fill(Color.FromArgb(40, r.Tags[i].Color), tagX, ly + 1, tw, 15, 3);
-                Write(r.Tags[i].Text, _tag, r.Tags[i].Color, tagX + 5, ly + 2);
-                tagX -= 4;
+                if (r.Form.Length > 0 && r.Champ.Length > 0)
+                {
+                    tagX = right - r.Form.Length * 9 + 2;
+                    for (int i = 0; i < r.Form.Length; i++) Fill(r.Form[i] == 'W' ? Green : Red, tagX + i * 9, ly + 5, 7, 7, 2);
+                    tagX -= 6;
+                }
+                ThirdLine(r, tx, y + 44, right);
             }
+            else tagX = Tags(r, tx + 104, ly, right);
             if (r.Hidden) Write("Name hidden by the game", _body, Muted, tx, ly);
             else if (r.ChampGames > 0 && r.ChampWinRate >= 0)
             {
@@ -249,10 +274,54 @@ namespace LoLRandomizer
             }
             else if (r.Games > 0)
             {
-                string games = r.Games + (r.Games == 1 ? " game" : " games"), text = "Not played in the last " + games;
-                WriteIn(Width(text, _body) < tagX - tx - 4 ? text : "0 of " + games, _body, Muted, tx, ly, tagX - tx - 4);
+                string games = r.Games + (r.Games == 1 ? " game" : " games");
+                WriteIn(Fitting(tagX - tx - 4, r.Mastery.Length > 0 ? "Not in the last " + games + ", " + r.Mastery : "", "Not played in the last " + games, "0 of " + games), _body, Muted, tx, ly, tagX - tx - 4);
             }
             else WriteIn("No recent games found", _body, Muted, tx, ly, tagX - tx - 4);
+        }
+
+        // The first text that fits.
+        private string Fitting(float w, params string[] texts)
+        {
+            foreach (string s in texts) if (s.Length > 0 && Width(s, _body) < w) return s;
+            return texts[texts.Length - 1];
+        }
+
+        // Tags against the right edge, the most important first, as many as there is room for. Returns where they start.
+        private float Tags(OverlayRow r, float left, float y, float right)
+        {
+            int n = 0;
+            float room = right - left, used = 0;
+            while (n < r.Tags.Count && used + Width(r.Tags[n].Text, _tag) + 14 <= room) used += Width(r.Tags[n++].Text, _tag) + 14;
+            float x = right - Math.Max(0, used - 4);
+            for (int i = 0; i < n; i++)
+            {
+                float w = Width(r.Tags[i].Text, _tag) + 10;
+                Fill(Color.FromArgb(40, r.Tags[i].Color), x, y + 1, w, 15, 3);
+                Write(r.Tags[i].Text, _tag, r.Tags[i].Color, x + 5, y + 2);
+                x += w + 4;
+            }
+            return right - used;
+        }
+
+        // Main roles, ranked season, CS or vision, and the tags.
+        private void ThirdLine(OverlayRow r, float x, float y, float right)
+        {
+            if (r.Hidden) return;
+            foreach (string role in r.Roles)
+            {
+                var img = OverlayIcons.Get(role);
+                if (img != null) _g.DrawImage(img, x, y + 1, 14, 14);
+                x += 18;
+            }
+            if (r.Roles.Count > 0) x += 3;
+            float season = r.Season.Length > 0 ? Width(r.Season, _small) + 10 : 0;
+            // The numbers may cost the third tag, never the first two.
+            float average = r.Average.Length > 0 ? Width(r.Average, _small) + 10 : 0, two = 0;
+            for (int i = 0; i < r.Tags.Count && i < 2; i++) two += Width(r.Tags[i].Text, _tag) + 14;
+            float end = Tags(r, x + season + (two <= right - x - season - average ? average : 0), y, right);
+            if (r.Season.Length > 0) { WriteIn(r.Season, _small, Muted, x, y + 1, end - x); x += season; }
+            if (r.Average.Length > 0 && Width(r.Average, _small) <= end - x) Write(r.Average, _small, Muted, x, y + 1);
         }
 
         private float RateBar(int rate, int games, float x, float y)
@@ -288,6 +357,15 @@ namespace LoLRandomizer
                 for (int k = r.Mains.Count - 1; k >= 0; k--) { mx -= 24; Icon(r.Mains[k], mx, y + 6, 22, 3, GoldLine); }
                 WriteIn(r.Name.Length > 0 ? r.Name : r.Champ, _name, Text, x + 50, y + 3, mx - x - 56);
                 WriteIn(r.Rank, _body, Gold, x + 50, y + 20, mx - x - 56);
+                float sx = x + 50 + Width(r.Rank, _body) + 8;
+                if (r.Season.Length > 0 && Width(r.Season, _small) <= mx - sx - 4) Write(r.Season, _small, Muted, sx, y + 21);
+                float rx = right - 4;
+                for (int k = r.Roles.Count - 1; k >= 0; k--)
+                {
+                    var role = OverlayIcons.Get(r.Roles[k]);
+                    rx -= 18;
+                    if (role != null) _g.DrawImage(role, rx, y + 36, 14, 14);
+                }
                 if (r.Games > 0 && r.WinRate >= 0)
                 {
                     float fx = x + 50;
@@ -390,23 +468,62 @@ namespace LoLRandomizer
         // Win rate of the pick against the champions it meets most clearly well or badly.
         private int Matchups(OverlayBuild b, int y, int w)
         {
-            if (b.Good.Count + b.Bad.Count == 0) return y;
+            if (b.Picks.Count > 0)
+            {
+                MatchupGroup("Your win rate against their picks", b.Picks, Color.Empty, Pad, y);
+                y += 66;
+            }
+            bool wide = w > 600;
+            if (!wide)
+            {
+                if (b.Versus.Count > 0) { MatchupGroup(b.VersusTitle, b.Versus, Color.Empty, Pad, y); y += 66; }
+                if (b.Fits.Count > 0) { MatchupGroup("Fits against their team", b.Fits, Color.Empty, Pad, y); y += 66; }
+            }
+            int items = wide ? b.Versus.Count + b.Fits.Count : 0;
+            if (b.Good.Count + b.Bad.Count + items == 0 && b.Lane == null) return y;
             float x = Pad;
-            if (b.Good.Count > 0) { MatchupGroup("Good against", b.Good, Green, x, y); x += w > 400 ? 150 : (w - Pad * 2) / 2f; }
+            if (b.Lane != null) { Lane(b.Lane, x, y); x += 220; }
+            if (items > 0)
+            {
+                if (b.Versus.Count > 0) { MatchupGroup(b.VersusTitle, b.Versus, Color.Empty, x, y); x += Math.Max(b.Versus.Count * 40, (int)Width(b.VersusTitle, _small)) + 14; }
+                if (b.Fits.Count > 0) { MatchupGroup("Fits against their team", b.Fits, Color.Empty, x, y); x += Math.Max(b.Fits.Count * 40, 130) + 14; }
+                if (b.Good.Count + b.Bad.Count == 0) return y + 66;
+                x = Pad; y += 66; // the general matchups get a row of their own
+            }
+            if (!wide && b.Lane != null && b.Good.Count + b.Bad.Count > 0) { x = Pad; y += 60; }
+            if (b.Good.Count > 0) { MatchupGroup("Good against", b.Good, Green, x, y); x += w > 320 ? 150 : (w - Pad * 2) / 2f; }
             if (b.Bad.Count > 0) MatchupGroup("Hard against", b.Bad, Red, x, y);
-            return y + 66;
+            return y + (b.Good.Count + b.Bad.Count > 0 ? 66 : 60);
         }
 
-        private void MatchupGroup(string label, List<OverlayMatchup> list, Color c, float x, float y)
+        private void Lane(OverlayLane l, float x, float y)
+        {
+            Write("Your lane, on OP.GG", _small, Muted, x, y);
+            Icon(l.Me, x, y + 17, 34, 3, GoldLine);
+            Icon(l.Foe, x + 38, y + 17, 34, 3, GoldLine);
+            string t = l.Rate + "%";
+            Color c = LaneColor(l.Rate);
+            Write(t, _name, c, x + 80, y + 16);
+            WriteIn("against " + l.Name, _body, Text, x + 80 + Width(t, _name) + 6, y + 18, 210 - 86 - Width(t, _name));
+            Write(l.Games, _small, Muted, x + 80, y + 35);
+        }
+
+        // Thousands of games: a few percent already count.
+        private static Color LaneColor(int rate) { return rate >= 52 ? Green : rate <= 48 ? Red : Text; }
+
+        // c: one color for all of them, or none to go by each win rate.
+        private void MatchupGroup(string label, List<OverlayMatchup> list, Color all, float x, float y)
         {
             Write(label, _small, Muted, x, y);
             foreach (var m in list)
             {
+                Color c = all.IsEmpty ? LaneColor(m.Rate) : all;
                 Icon(m.Icon, x, y + 17, 30, 3, GoldLine);
                 if (m.Here) // on the enemy team right now
                     using (var path = Rounded(x - 1, y + 16, 32, 32, 4))
                     using (var p = new Pen(c, 2f)) _g.DrawPath(p, path);
-                string t = m.Rate + "%";
+                string t = m.Note.Length > 0 ? m.Note : m.Rate + "%";
+                if (m.Note.Length > 0) c = Gold;
                 Write(t, _tag, c, x + (30 - Width(t, _tag)) / 2, y + 49);
                 x += 40;
             }
