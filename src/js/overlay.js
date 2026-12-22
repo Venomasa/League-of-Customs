@@ -9,6 +9,8 @@
 
 let _overlayLastJson = "";
 let _overlayLastOptions = "";
+let _overlayGameShown = false; // this game's players were sent
+let _overlayOldGame = null; // the data of the game before, until the new one is read
 
 const OVERLAY_VIEWS = {
   Lobby: "lobby", Matchmaking: "lobby", ReadyCheck: "lobby",
@@ -376,8 +378,21 @@ function overlayTeamRank(players) {
 function pushOverlayModel() {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   const view = overlayView();
+  let data = typeof _currentLobbyData !== "undefined" ? _currentLobbyData : null;
+  const source = data && data.status === "active" ? OVERLAY_VIEWS[data.phase] : "";
+  if (view !== "game") {
+    _overlayGameShown = false;
+    if (source === "game") _overlayOldGame = data;
+  }
   if (!overlayOn(view)) return;
-  const json = JSON.stringify(overlayModel(view, typeof _currentLobbyData !== "undefined" ? _currentLobbyData : null));
+  if (view === "game") {
+    if (data === _overlayOldGame) data = null;
+    const players = !!data && (source === "game" || source === "select");
+    // The game did not answer for a moment: what is on screen is still right.
+    if (!players && _overlayGameShown) return;
+    if (players) _overlayGameShown = true;
+  }
+  const json = JSON.stringify(overlayModel(view, data));
   if (json === _overlayLastJson) return;
   _overlayLastJson = json;
   try {

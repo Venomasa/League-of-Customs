@@ -49,19 +49,25 @@ namespace LoLRandomizer
         // The result includes a soft shadow of ShadowSize(scale) pixels on every side.
         public static int ShadowSize(float scale) { return (int)Math.Ceiling(Shadow * scale); }
 
-        // collapsed: only the title bar. hint: small text on the right of the title (the hotkeys in game).
-        public Bitmap Render(OverlayModel m, float scale, bool collapsed, bool moving, string hint, out OverlayButtons buttons)
+        // The size at scale 1, without the shadow.
+        public Size Measure(OverlayModel m, bool collapsed)
         {
-            bool game = m.View == "game";
             int width = collapsed ? 212 : WidthOf(m);
-            int height;
+            if (collapsed) return new Size(width, HeaderH);
             using (var probe = new Bitmap(1, 1, PixelFormat.Format32bppPArgb))
             using (_g = Graphics.FromImage(probe))
             {
                 _g.TextRenderingHint = TextRenderingHint.AntiAlias;
-                height = collapsed ? HeaderH : Content(m, width);
+                return new Size(width, Content(m, width));
             }
+        }
 
+        // collapsed: only the title bar. hint: small text on the right of the title (the hotkeys in game).
+        public Bitmap Render(OverlayModel m, float scale, bool collapsed, bool moving, string hint, out OverlayButtons buttons)
+        {
+            bool game = m.View == "game";
+            var full = Measure(m, collapsed);
+            int width = full.Width, height = full.Height;
             int s = ShadowSize(scale);
             var bmp = new Bitmap((int)Math.Ceiling(width * scale) + s * 2, (int)Math.Ceiling(height * scale) + s * 2, PixelFormat.Format32bppPArgb);
             using (_g = Graphics.FromImage(bmp))

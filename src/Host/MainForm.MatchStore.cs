@@ -205,7 +205,8 @@ namespace LoLRandomizer
                         { "error", "Riot did not answer. Try again in a moment." }
                     });
                 }
-                PostToWeb(json);
+                // The page only takes the answer it waits for.
+                PostToWeb("{\"request\":" + NewBigSerializer().Serialize(paramStr) + "," + json.Substring(1));
             });
         }
 
@@ -263,6 +264,10 @@ namespace LoLRandomizer
             }
             int offset = afterClient ? AfterClientStart : 0;
             start -= offset;
+            string asked = puuid; // the page knows the profile by this one
+            puuid = ApiPuuid(puuid);
+            var session = PuuidRe.IsMatch(puuid) ? null : GetLcuSession();
+            if (session != null && session.Puuid == puuid) puuid = AccountId(session); // ask again
             if (!PuuidRe.IsMatch(puuid)) // the proxy did not answer when your account was looked up
                 return ser.Serialize(new Dictionary<string, object> { { "matchPageType", "error" }, { "error", "The Riot API proxy does not answer. Try again in a moment." } });
             if (!_useProxy || string.IsNullOrEmpty(_proxyUrl))
@@ -290,7 +295,7 @@ namespace LoLRandomizer
                 }
             }
 
-            if (ids == null) return BuildLegacyMatchPageJson(ser, q, puuid, start, offset, store);
+            if (ids == null) return BuildLegacyMatchPageJson(ser, q, asked, puuid, start, offset, store);
 
             // 2) Walk the ids in Riot's order: saved games are free, others are downloaded (at most 20 per page).
             var toFetch = new List<string>();
@@ -343,7 +348,7 @@ namespace LoLRandomizer
             }
 
             return ser.Serialize(new Dictionary<string, object> {
-                { "matchPageType", "page" }, { "puuid", puuid }, { "start", start + offset }, { "nextStart", nextStart + offset },
+                { "matchPageType", "page" }, { "puuid", asked }, { "start", start + offset }, { "nextStart", nextStart + offset },
                 { "done", done }, { "failed", failed }, { "fromDisk", page.Count - (toFetch.Count - failed) }, { "downloaded", toFetch.Count - failed },
                 { "matches", page }
             });
@@ -351,7 +356,7 @@ namespace LoLRandomizer
 
         // Older Worker without /api/match-ids: page by start/count. The cursor moves by the page size
         // (not by how many games came back), so a failed download can never make pages overlap.
-        private static string BuildLegacyMatchPageJson(JavaScriptSerializer ser, string q, string puuid, int start, int offset, Dictionary<string, Dictionary<string, object>> store)
+        private static string BuildLegacyMatchPageJson(JavaScriptSerializer ser, string q, string asked, string puuid, int start, int offset, Dictionary<string, Dictionary<string, object>> store)
         {
             var root = ser.Deserialize<Dictionary<string, object>>(ProxyGetJson("/api/matches" + q + "&start=" + start + "&count=20", 45000));
             var matches = MatchesOf(root);
@@ -359,7 +364,7 @@ namespace LoLRandomizer
             int nextStart = start + 20;
             if (root != null && root.ContainsKey("nextStart")) int.TryParse(root["nextStart"].ToString(), out nextStart);
             return ser.Serialize(new Dictionary<string, object> {
-                { "matchPageType", "page" }, { "puuid", puuid }, { "start", start + offset }, { "nextStart", nextStart + offset },
+                { "matchPageType", "page" }, { "puuid", asked }, { "start", start + offset }, { "nextStart", nextStart + offset },
                 { "done", matches.Count == 0 }, { "failed", 0 }, { "fromDisk", 0 }, { "downloaded", matches.Count },
                 { "matches", matches }
             });

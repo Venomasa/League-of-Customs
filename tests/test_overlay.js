@@ -88,7 +88,7 @@ assert.strictEqual(run("sent.length"), 0);
 assert.strictEqual(run("overlayNeedsLobby()"), false);
 run("syncOverlaySettings()");
 assert.deepStrictEqual(JSON.parse(run("sent[0]").slice("overlay-settings:".length)), {
-  mouse: true, size: 100, opacity: 100, autoHide: 3, hideKey: "Ctrl+Shift+Z", moveKey: "Ctrl+Shift+X", lobby: true, select: false, game: true,
+  mouse: true, size: 100, opacity: 100, autoHide: 0, hideKey: "Ctrl+Shift+Z", moveKey: "Ctrl+Shift+X", lobby: true, select: false, game: true,
 });
 
 // Nothing in the messages may look like live game information.
@@ -240,6 +240,28 @@ assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHA
   assert.deepStrictEqual(fit([238, 222]), [], "two champions are not a team yet");
   const facts = get(`readChampionFacts({ tacticalInfo: { damageType: "kMagic" }, playstyleInfo: { durability: 1 }, passive: { description: "" }, spells: [{ dynamicDescription: "<healing>Heals</healing>" }, { dynamicDescription: "Deals damage" }] })`);
   assert.deepStrictEqual(facts, { type: "m", heals: 1, tank: false });
+}
+{
+  // The overlay stays the whole game: a moment without an answer changes nothing, a new game starts clean.
+  const get = (code) => JSON.parse(vm.runInContext(`JSON.stringify(${code})`, ctx));
+  vm.runInContext(`var out = [], keep = window.chrome, keepBuild = BUILD_STATE.build, keepId = BUILD_STATE.champId;
+    window.chrome = { webview: { postMessage: (m) => /^overlay-update/.test(m) && out.push(JSON.parse(m.slice(15))) } };
+    var team = (n) => ({ status: "active", phase: "InProgress", allies: [{ championId: n, gameName: "P" + n, puuid: "z" + n }], enemies: [] });
+    window._lcuPhase = "None"; _currentLobbyData = null; pushOverlayModel();
+    BUILD_STATE.champId = 103; BUILD_STATE.build = { games: 900, core: [1], runes: {} };
+    window._lcuPhase = "InProgress"; _currentLobbyData = team(1); pushOverlayModel();
+    _currentLobbyData = { status: "idle", phase: "InProgress" }; pushOverlayModel();
+    window._lcuLive = true; handleLcuEvent({ lcuEvent: "connection", connected: false });`, ctx);
+  assert.deepStrictEqual(get("[out.length, out[0].allies[0].name, window._lcuPhase, BUILD_STATE.champId]"), [1, "P1", "InProgress", 103]);
+  vm.runInContext(`keepGameFresh({ status: "not_running" })`, ctx);
+  assert.deepStrictEqual(get("[window._lcuPhase, BUILD_STATE.champId]"), ["None", 0], "the client is really gone");
+  vm.runInContext(`_currentLobbyData = team(1); APP_SETTINGS.overlaySelect = false; window._lcuPhase = "ChampSelect"; pushOverlayModel();
+    window._lcuPhase = "GameStart"; pushOverlayModel(); _currentLobbyData = team(2); pushOverlayModel()`, ctx);
+  assert.deepStrictEqual(get("out.slice(1).map((m) => m.allies.map((r) => r.name))"), [[], ["P2"]], "not the players of the game before");
+  // Whoever still had the old default of 3 minutes gets the new one; a choice made since then stays.
+  const load = (saved) => { ctx.__saved = JSON.stringify(saved); return get(`(localStorage.setItem("loc_user_settings", __saved), loadAppSettings(), APP_SETTINGS.overlayAutoHide)`); };
+  assert.deepStrictEqual([load({ overlayAutoHide: 3 }), load({ overlayAutoHide: 10 }), load({ overlayAutoHide: 3, overlayStays: true })], [0, 10, 3]);
+  vm.runInContext(`localStorage.removeItem("loc_user_settings"); APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS); window.chrome = keep; BUILD_STATE.build = keepBuild; BUILD_STATE.champId = keepId; window._lcuPhase = "None"; _currentLobbyData = null`, ctx);
 }
 {
   // League as administrator: the app says why the keys are off, and offers the way out.

@@ -54,6 +54,25 @@ assert.strictEqual(ctx.summarizeMatches([game({ queue: "Co-op vs AI" })]).total.
   run("setTimeout = realTimeout; searchProfile = realSearch; _lcuMe = null; localStorage.removeItem('loc_my_accounts')");
 }
 
+{
+  // A click while the app is loading games by itself waits for that page: it is not asked for twice.
+  const run = (code) => vm.runInContext(code, ctx);
+  ctx.__p = (from, n) => Array.from({ length: n }, (_, i) => game({ gameId: `EUN1_${9000 - from - i}`, createdAt: new Date(1.7e12 - (from + i) * 1e7).toISOString() }));
+  run(`var sent = [], toasts = [], keepChrome = window.chrome, keepToast = showToast, keepTimeout = setTimeout, keepCards = renderMatchCards, keepStats = renderProfileStats;
+    window.chrome = { webview: { postMessage: (m) => /^get-match-page/.test(m) && sent.push(m.slice(15)) } };
+    showToast = (m) => toasts.push(m); setTimeout = () => 0; renderMatchCards = renderProfileStats = () => {};
+    currentProfileData = { profileType: "riot_proxy", puuid: "p9", region: "eune", gameName: "A", tagLine: "B" };
+    renderProfileMatches(__p(0, 20)); loadMoreMatches(true, true); loadMoreMatches(true);`);
+  assert.deepStrictEqual(plain(run("[sent, matchesBusy]")), [["eune|p9|20"], true]);
+  run(`loadMoreMatches(true, true); handleMatchPage({ matchPageType: "page", request: sent[0], puuid: "p9", nextStart: 40, done: false, matches: __p(20, 20) })`);
+  assert.deepStrictEqual(plain(run("[toasts, allLoadedMatches.length, matchesBusy]")), [["Loaded 20 more games (40 total)."], 40, false]);
+  run(`loadMoreMatches(true); handleMatchPage({ matchPageType: "page", request: "eune|p9|20", puuid: "p9", nextStart: 40, matches: __p(20, 20) })`);
+  assert.deepStrictEqual(plain(run("[sent.length, toasts.length, matchesBusy]")), [2, 1, true], "a late answer is not taken for the new page");
+  run(`renderProfileMatches(__p(0, 20)); loadMoreMatches(true)`);
+  assert.strictEqual(run("sent.length"), 3, "a profile opened again starts over");
+  run("window.chrome = keepChrome; showToast = keepToast; setTimeout = keepTimeout; renderMatchCards = keepCards; renderProfileStats = keepStats; renderProfileMatches([])");
+}
+
 // Custom games only show on your own profile, also when the client connects after the profile opened.
 vm.runInContext('currentProfileData = { profileType: "riot_proxy", puuid: "p1" }; allLoadedMatches = [];', ctx);
 ctx.__c = [game({ queue: "Custom", queueId: 0 }), game({ queueId: 420 })];

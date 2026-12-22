@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.5";
+const APP_VERSION = "v0.8.6";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -1396,7 +1396,8 @@ const DEFAULT_SETTINGS = {
   overlayHidden: ["select.levels", "game.matchups"], // parts that are not shown, "place.part" (OVERLAY_PARTS)
   overlaySize: 100, // percent, 70 to 140
   overlayOpacity: 100, // percent, 40 to 100
-  overlayAutoHide: 3, // minutes in game before it hides itself, 0: never
+  overlayAutoHide: 0, // minutes in game before it hides itself, 0: never
+  overlayStays: true, // saved from v0.8.6 on; before that the 3 minutes were the default, not a choice
   overlayMouse: true, // boolean: the title bar takes clicks in game
   overlayHideKey: "Ctrl+Shift+Z",
   overlayMoveKey: "Ctrl+Shift+X",
@@ -1409,6 +1410,7 @@ function loadAppSettings() {
     const saved = localStorage.getItem("loc_user_settings");
     if (saved) {
       const parsed = JSON.parse(saved);
+      if (!parsed.overlayStays && parsed.overlayAutoHide === 3) delete parsed.overlayAutoHide;
       APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS, parsed);
     }
   } catch (e) {}

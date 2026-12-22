@@ -96,6 +96,16 @@ namespace LoLRandomizer
             catch (Exception ex) { AppLog.Swallowed(ex); }
         }
 
+        // The puuid Riot's API knows, for a profile that was opened while the proxy did not answer.
+        private static string ApiPuuid(string puuid)
+        {
+            lock (_accountsLock)
+            {
+                string api = LcuStr(LoadAccounts().FirstOrDefault(a => LcuStr(a, "client") == puuid), "api");
+                return api.Length > 0 ? api : puuid;
+            }
+        }
+
         private static bool IsMyAccount(string puuid)
         {
             lock (_accountsLock) return LoadAccounts().Any(a => LcuStr(a, "api") == puuid || LcuStr(a, "client") == puuid);
@@ -123,6 +133,9 @@ namespace LoLRandomizer
                             int listed, failed;
                             var page = LcuMatchPage(s, start, out listed, out failed);
                             if (page == null || listed == 0) break;
+                            var have = new HashSet<string>(games.Select(m => LcuStr(m, "gameId")));
+                            page.RemoveAll(m => have.Contains(LcuStr(m, "gameId")));
+                            if (page.Count == 0 && games.Count > 0) break; // the client repeats itself after its oldest game
                             games.AddRange(page);
                             start += listed;
                             if (!whole && page.Any(m => known.Contains(LcuStr(m, "gameId")))) break;

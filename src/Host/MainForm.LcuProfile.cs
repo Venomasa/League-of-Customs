@@ -468,13 +468,33 @@ namespace LoLRandomizer
         }
 
         // ---- load more from the client; null when it has nothing more (the proxy takes over) ----
+        private static readonly object _clientWalkLock = new object();
+        private static readonly HashSet<string> _clientWalk = new HashSet<string>(); // games of the pages before, in this walk
+        private static string _clientWalkOf = "";
+        private static int _clientWalkAt;
+
+        // Past its oldest game the client may repeat games instead of listing none. Without this the
+        // button would go round in the same games and never reach the older ones at Riot.
+        private static bool IsRepeatedClientPage(string puuid, int start, List<Dictionary<string, object>> matches)
+        {
+            lock (_clientWalkLock)
+            {
+                if (_clientWalkOf != puuid || start <= _clientWalkAt) _clientWalk.Clear();
+                _clientWalkOf = puuid;
+                _clientWalkAt = start;
+                int before = _clientWalk.Count;
+                foreach (var m in matches) _clientWalk.Add(LcuStr(m, "gameId"));
+                return matches.Count > 0 && _clientWalk.Count == before;
+            }
+        }
+
         private static string TryLcuMatchPageJson(JavaScriptSerializer ser, string region, string puuid, int start)
         {
             var s = GetLcuSession();
-            if (s == null || s.Region != region || puuid != s.Id) return null;
+            if (s == null || s.Region != region || (puuid != s.Id && puuid != s.Puuid)) return null;
             int listed, failed;
             var matches = LcuMatchPage(s, start, out listed, out failed);
-            if (matches == null || listed == 0) return null;
+            if (matches == null || listed == 0 || IsRepeatedClientPage(puuid, start, matches)) return null;
             return ser.Serialize(new Dictionary<string, object> {
                 { "matchPageType", "page" }, { "puuid", puuid }, { "start", start }, { "nextStart", start + listed },
                 { "done", false }, { "failed", failed }, { "fromDisk", 0 }, { "downloaded", matches.Count },

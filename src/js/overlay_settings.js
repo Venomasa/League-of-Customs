@@ -5,7 +5,7 @@
 // ============================================================================
 
 const OVERLAY_PLACES = [
-  ["game", "In game", "Shown on the loading screen and in the first minutes."],
+  ["game", "In game", "Shown from the loading screen on."],
   ["select", "Champion select", "Shown next to the League client while you pick."],
   ["lobby", "Lobby", "Shown next to the League client: your party before the game."],
 ];
@@ -73,7 +73,7 @@ function renderOverlaySettings() {
     ovsRange("Opacity", "Lower lets more of the game show through.", "overlayOpacity", 40, 100) +
     `<div class="stg-row">
       <div class="stg-text"><span class="stg-label">Hide in game after</span><span class="stg-desc">Bring it back with its key at any time.</span></div>
-      <div class="stg-segment" role="radiogroup" aria-label="Hide in game after">${[[1, "1 min"], [3, "3 min"], [10, "10 min"], [0, "Never"]].map(([min, label]) =>
+      <div class="stg-segment" role="radiogroup" aria-label="Hide in game after">${[[0, "Never"], [1, "1 min"], [3, "3 min"], [10, "10 min"]].map(([min, label]) =>
         `<label><input type="radio" name="ovsAutoHide" onchange="setOverlaySetting('overlayAutoHide', ${min})" ${hide === min ? "checked" : ""} /><span>${label}</span></label>`).join("")}</div>
     </div>`);
   set("ovsControls",

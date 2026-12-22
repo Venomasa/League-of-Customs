@@ -49,6 +49,13 @@ function scheduleLobbyRefresh(delayMs) {
   }, delayMs);
 }
 
+const GAME_PHASES = ["GameStart", "InProgress", "Reconnect"];
+
+function forgetClientPhase() {
+  window._lcuPhase = "None";
+  if (typeof resetBuildState === "function") resetBuildState();
+}
+
 function handleLcuEvent(evt) {
   if (!evt || !evt.lcuEvent) return;
 
@@ -56,9 +63,10 @@ function handleLcuEvent(evt) {
     window._lcuLive = !!evt.connected;
     if (typeof onProfileLcuConnection === "function") onProfileLcuConnection(!!evt.connected);
     if (typeof askOverlayKeys === "function") askOverlayKeys();
-    if (!evt.connected) {
-      window._lcuPhase = "None";
-      if (typeof resetBuildState === "function") resetBuildState();
+    if (!evt.connected && GAME_PHASES.includes(window._lcuPhase)) {
+      scheduleLobbyRefresh(4000); // often only a moment: the game goes on, and your build cannot be read again
+    } else if (!evt.connected) {
+      forgetClientPhase();
       if (isLobbyPageActive()) renderCurrentLobbyView({ status: "not_running" });
     } else {
       scheduleLobbyRefresh(300);
@@ -362,7 +370,8 @@ function handleCurrentLobbyResult(data) {
 // The client sends no event when loading ends or while the game runs: look again until the game's own
 // player list is there (names of the enemy team), then now and then for the scores on the open page.
 function keepGameFresh(data) {
-  if (!["GameStart", "InProgress", "Reconnect"].includes(window._lcuPhase)) return;
+  if (!GAME_PHASES.includes(window._lcuPhase)) return;
+  if (data.status === "not_running" && !window._lcuLive) return forgetClientPhase();
   const started = data.status === "active" && typeof data.gameTime === "number";
   if (!started) scheduleLobbyRefresh(4000);
   else if (isLobbyPageActive()) scheduleLobbyRefresh(30000);

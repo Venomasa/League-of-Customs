@@ -2,6 +2,19 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.8.6] — 2026-12-23
+
+### Overlay
+- **It stays on screen for the whole game.** Until now it hid itself after 3 minutes. Settings, Overlay still has 1, 3 and 10 minutes, and you can fold or hide it at any time.
+- It no longer goes empty when the game does not answer for a moment, and keeps your build when the connection to the League client drops shortly.
+- It is never larger than the game or the screen: with many parts or a large size the bottom was cut off.
+- A new game no longer starts with the players of the game before.
+
+### Match History
+- **"Load more games" works again on every click.** A click while the app was still loading games by itself asked for the same page twice, and from then on every second click said "No new games found".
+- With the League client open it goes on to the older games at Riot, also when the client repeats its oldest games instead of ending its list.
+- It also works when the online service did not answer while the profile was opened.
+
 ## [v0.8.5] — 2026-12-23
 
 ### Overlay

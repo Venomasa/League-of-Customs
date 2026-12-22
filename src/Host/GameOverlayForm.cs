@@ -14,7 +14,7 @@ namespace LoLRandomizer
     // The overlay window, in three places:
     //   lobby            next to the client: your party, or both teams of a custom game
     //   champion select  next to the client: the build for your pick, damage of both teams
-    //   in game          on top of the game: both teams and your build, for the first minutes
+    //   in game          on top of the game: both teams and your build
     // Riot policy: only static data that was available before the game. No timers, no cooldowns, no live
     // enemy information, nobody the game hides, and it never presses anything for the player.
     // It is a normal window of its own: nothing is injected and the game's memory is not read.
@@ -66,7 +66,7 @@ namespace LoLRandomizer
         private OverlayModel _model = new OverlayModel();
         private OverlayOptions _options = new OverlayOptions();
         private string _phase = "None", _view = "";
-        private Size _size = new Size(1, 1);
+        private Size _size = new Size(1, 1), _full; // drawn, and at scale 1
         private OverlayButtons _buttons = new OverlayButtons();
         private bool _dirty = true, _drawnCollapsed;
         private float _scale = 1f;
@@ -558,13 +558,17 @@ namespace LoLRandomizer
                 // Same look on every resolution.
                 float scale = _view == "game" ? Math.Max(0.75f, Math.Min(1.6f, target.Height / 1080f)) : Math.Max(0.9f, Math.Min(1.15f, target.Height / 720f));
                 scale *= _options.Scale;
-                if (Math.Abs(scale - _scale) > 0.01f) { _scale = scale; _dirty = true; }
                 UpdateClickThrough();
 
                 bool room;
                 DockPosition(target, _size, out room);
                 bool collapsed = _view == "game" ? _gameFolded && !_moveMode : _collapsed ?? (!room && _clientPos == null);
                 if (collapsed != _drawnCollapsed) _dirty = true;
+                // Never larger than the game, or the screen next to the client.
+                if (_dirty) _full = _painter.Measure(_model, collapsed);
+                var space = _view == "game" ? target.Size : Screen.FromRectangle(target).WorkingArea.Size;
+                scale = Math.Max(0.5f, Math.Min(scale, Math.Min(space.Width / (float)_full.Width, space.Height / (float)_full.Height)));
+                if (Math.Abs(scale - _scale) > 0.004f) { _scale = scale; _dirty = true; }
                 if (_dirty) Draw(collapsed);
 
                 Point loc;

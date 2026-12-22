@@ -56,7 +56,7 @@ namespace LoLRandomizer
         public bool Lobby = true, Select = true, Game = true;
         public bool Mouse = true;          // in game: the title bar takes clicks
         public float Scale = 1f, Opacity = 1f;
-        public int AutoHideMinutes = 3;    // 0: stays until it is hidden
+        public int AutoHideMinutes = 0;    // 0: stays until it is hidden
         public OverlayKey HideKey = OverlayKey.Parse("Ctrl+Shift+Z"), MoveKey = OverlayKey.Parse("Ctrl+Shift+X");
 
         public static OverlayOptions Parse(string json)
@@ -70,7 +70,7 @@ namespace LoLRandomizer
             o.Mouse = Flag(d, "mouse", true);
             o.Scale = Percent(d, "size", 70, 140);
             o.Opacity = Percent(d, "opacity", 40, 100);
-            o.AutoHideMinutes = (int)Number(d, "autoHide", 3, 0, 60);
+            o.AutoHideMinutes = (int)Number(d, "autoHide", 0, 0, 60);
             o.HideKey = OverlayKey.Parse(d.ContainsKey("hideKey") ? Convert.ToString(d["hideKey"]) : "") ?? o.HideKey;
             o.MoveKey = OverlayKey.Parse(d.ContainsKey("moveKey") ? Convert.ToString(d["moveKey"]) : "") ?? o.MoveKey;
             return o;

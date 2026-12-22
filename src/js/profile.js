@@ -398,6 +398,13 @@ function handleStoredMatches(data) {
 }
 
 let matchesBusy = false; // a load the user asked for is running
+let pageRequest = ""; // the page of games being waited for; it is asked for once, also when the user clicks meanwhile
+
+function askForPage(message, request = message) {
+  if (pageRequest === request) return;
+  pageRequest = request;
+  window.chrome.webview.postMessage(message);
+}
 
 // Both load buttons always say what a click does right now.
 function refreshLoadMoreButtons() {
@@ -429,6 +436,8 @@ function hideStatsAutoIndicator() {
 let skippedMatchPages = 0;
 
 function handleMatchPage(data) {
+  if (data.request !== undefined && data.request !== pageRequest) return; // for a page nobody waits for any more
+  pageRequest = "";
   const wasSilent = isAutoFetchingMatches;
   isAutoFetchingMatches = false;
   matchesBusy = false;
@@ -439,7 +448,7 @@ function handleMatchPage(data) {
     if (!wasSilent) showToast(data.error || "Could not load more games.");
     return;
   }
-  if (!isRiotProxyProfile() || data.puuid !== currentProfileData.puuid) return;
+  if (!isRiotProxyProfile() || data.puuid !== currentProfileData.puuid) return refreshLoadMoreButtons();
 
   const before = riotMatchCursor;
   if (typeof data.nextStart === "number" && data.nextStart > riotMatchCursor) riotMatchCursor = data.nextStart;
@@ -474,6 +483,9 @@ function renderProfileMatches(matches) {
   allLoadedMatches = [];
   withheldCustoms = [];
   matchesBusy = false;
+  isAutoFetchingMatches = false;
+  pageRequest = "";
+  hideStatsAutoIndicator();
   skippedMatchPages = 0;
   mergeLoadedMatches(matches || []);
   riotMatchCursor = (matches || []).length;
@@ -549,6 +561,7 @@ function loadMoreMatches(forceFetchMore, isSilentAuto = false) {
   }
 
   if (!window.chrome || !window.chrome.webview || !currentProfileData || riotHistoryDone) return;
+  if (isSilentAuto && matchesBusy) return;
 
   if (isSilentAuto) {
     isAutoFetchingMatches = true;
@@ -564,22 +577,22 @@ function loadMoreMatches(forceFetchMore, isSilentAuto = false) {
   }
 
   if (isRiotProxyProfile()) {
-    window.chrome.webview.postMessage(
-      `get-match-page:${currentProfileData.region}|${currentProfileData.puuid}|${riotMatchCursor}`,
-    );
+    const request = `${currentProfileData.region}|${currentProfileData.puuid}|${riotMatchCursor}`;
+    askForPage("get-match-page:" + request, request);
     return;
   }
 
   // OP.GG profile: page by OP.GG's own dates. No puuid, so it never mixes in Riot-format games.
   const oldest = allLoadedMatches[allLoadedMatches.length - 1];
   const endedAt = oldest ? oldest.createdAt || "" : "";
-  window.chrome.webview.postMessage(
+  askForPage(
     `get-more-matches:${currentProfileData.gameName}|${currentProfileData.tagLine}|${currentProfileData.region}|${endedAt}||${allLoadedMatches.length}`,
   );
 }
 
 // Next page of an OP.GG profile.
 function handleMoreMatchesResult(data) {
+  pageRequest = "";
   const wasSilent = isAutoFetchingMatches;
   isAutoFetchingMatches = false;
   matchesBusy = false;
