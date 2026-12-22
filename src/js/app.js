@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.3";
+const APP_VERSION = "v0.8.4";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -159,6 +159,8 @@ if (window.chrome && window.chrome.webview) {
         handleMatchImageResult(data);
       } else if (data && data.lcuMeType) {
         if (typeof handleLcuMe === "function") handleLcuMe(data);
+      } else if (data && data.myGamesType) {
+        handleMyGames(data);
       } else if (data && data.storedMatchesType) {
         handleStoredMatches(data);
       } else if (data && data.matchPlayersType) {

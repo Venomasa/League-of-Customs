@@ -56,6 +56,43 @@ assert.strictEqual(m.scoutRegionFromPlatform("EUW1"), "euw");
   vm.runInContext('SCOUT_STATE.pending.add("X"); SCOUT_STATE.asked[7] = ["X"]; applyScoutingToCards = () => {}; handleScoutMessage({ scoutType: "players", requestId: 7, players: [] });', ctx);
   assert.strictEqual(vm.runInContext('SCOUT_STATE.pending.has("X")', ctx), false);
 }
+// Somebody joins the lobby: the client has no games for them at first. The page asks again by itself.
+{
+  const vm = require("vm");
+  const ctx = require("./helpers/browser_sandbox").loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "overlay.js"]);
+  const run = (code) => vm.runInContext(code, ctx);
+  ctx.__g = g([1, 2, 3], 100);
+  run(`
+    var clock = 1e12, timers = [], sent = []; Date.now = () => clock; setTimeout = (fn, ms) => timers.push({ fn, at: clock + ms }); clearTimeout = (id) => { if (timers[id - 1]) timers[id - 1].fn = null; };
+    var pass = (ms) => { clock += ms; timers.forEach((t) => { if (t.fn && t.at <= clock) { const fn = t.fn; t.fn = null; fn(); } }); };
+    window.chrome = { webview: { postMessage: (m) => m.startsWith("scout-players:") && sent.push(JSON.parse(m.slice(14))) } };
+    window._lcuPhase = "Lobby"; applyScoutingToCards = () => {};
+    var lobby = (...ids) => requestScouting({ allies: ids.map((puuid) => ({ puuid, gameName: puuid, soloTier: "GOLD" })) });
+    var answer = (p) => handleScoutMessage({ scoutType: "players", requestId: sent[sent.length - 1].requestId, players: p });
+    var row = (puuid) => { const r = overlayRowFor({ puuid, gameName: puuid, soloTier: "GOLD" }); return [!!r.loading, r.games]; };
+  `);
+  const get = (code) => JSON.parse(run(`JSON.stringify(${code})`));
+  run(`lobby("me"); answer([{ puuid: "me", games: __g }]); lobby("me", "friend")`);
+  assert.deepStrictEqual(get("sent[1].puuids"), ["friend"]);
+  run(`answer([{ puuid: "friend", games: [], empty: true }])`);
+  assert.deepStrictEqual(get(`row("friend")`), [true, 0], "still loading, not an empty row");
+  run("pass(1900)"); assert.strictEqual(run("sent.length"), 2);
+  run("pass(200)"); assert.deepStrictEqual(get("sent[2].puuids"), ["friend"]);
+  run("answer([])"); // too slow this time
+  run("pass(4100)"); assert.strictEqual(run("sent.length"), 4);
+  run(`answer([{ puuid: "friend", games: __g }])`);
+  assert.deepStrictEqual(get(`row("friend")`), [false, 3]);
+  run("pass(60000)"); assert.strictEqual(run("sent.length"), 4, "nothing more to ask");
+  // A failed refresh keeps the games that are there.
+  run(`pass(SCOUT_TTL_MS); lobby("me", "friend"); answer([{ puuid: "me", games: __g }, { puuid: "friend", error: "x" }])`);
+  assert.deepStrictEqual(get(`row("friend")`), [false, 3]);
+  // An account without games: says so after half a minute.
+  run(`lobby("me", "new"); for (let i = 0; i < 5; i++) { if (SCOUT_STATE.pending.has("new")) answer([{ puuid: "new", games: [], empty: true }, { puuid: "friend", games: __g }]); pass(16000); }`);
+  assert.deepStrictEqual(get(`(SCOUT_STATE.pending.clear(), row("new"))`), [false, 0]);
+  // Nobody is asked for once the lobby is gone.
+  run(`window._lcuLive = true; window._lcuPhase = "None"; sent.length = 0; pass(400000)`);
+  assert.strictEqual(run("sent.length"), 0);
+}
 // Same-queue comparison: 10 ARAM wins + 8 ranked losses on Ahri.
 const Q = [];
 for (let i = 0; i < 10; i++) Q.push({ ...mk(i, 103, true, 100, 8000 + i), q: 450 });
@@ -69,5 +106,13 @@ assert.strictEqual(qall.scope, "All"); assert.strictEqual(qall.champGames, 18);
 // Too few comparable games -> fall back to all queues
 const few = m.analyzeScout(Q.slice(0, 13), 103, null, 420);
 assert.strictEqual(few.scope, "All");
-assert.strictEqual(m.queueGroupFor(440), "ranked"); assert.strictEqual(m.queueGroupFor(1700), null);
+assert.strictEqual(m.queueGroupFor(440), "ranked"); assert.strictEqual(m.queueGroupFor(1700), "arena"); assert.strictEqual(m.queueGroupFor(2400), "mayhem"); assert.strictEqual(m.queueGroupFor(0), null);
+// Mayhem is compared with Mayhem, with both ARAMs when there is too little of it, and never with the Rift.
+{
+  const many = (q, n, w) => Array.from({ length: n }, (_, i) => ({ id: q * 100 + i, c: 103, w: i < w, k: 1, de: 1, a: 1, t: Date.now() - i * 1e6, d: 900, q, tm: 100 }));
+  const own = m.analyzeScout(many(2400, 8, 6).concat(many(420, 20, 0), many(450, 8, 0)), 103, null, 2400);
+  assert.deepStrictEqual([own.scope, own.games, own.wins, own.recent.length], ["Mayhem", 8, 6, 8]);
+  const both = m.analyzeScout(many(2400, 3, 3).concat(many(420, 20, 0), many(450, 5, 1)), 103, null, 2400);
+  assert.deepStrictEqual([both.scope, both.games, both.wins], ["ARAM", 8, 4]);
+}
 console.log("scouting: ok");

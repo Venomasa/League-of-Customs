@@ -127,6 +127,8 @@ namespace LoLRandomizer
         {
             if (id <= 0) return "";
             EnsureChampionIdMap();
+            // The Classic modes have their own copy of each old champion: Ahri is 103, and 60103 there.
+            if (id > 60000 && id < 62000) id -= 60000;
             if (_champIdToName != null && _champIdToName.ContainsKey(id)) return _champIdToName[id];
             return "";
         }
@@ -208,10 +210,7 @@ namespace LoLRandomizer
                     var liveData = TryGetLiveClientData(lcuPort, auth, currentPuuid, serializer);
                     if (liveData != null)
                     {
-                        liveData["lobbyType"] = "current-lobby-data";
-                        liveData["status"] = "active";
-                        liveData["phase"] = "InProgress";
-                        return serializer.Serialize(liveData);
+                        return ActiveLobbyJson(liveData, "InProgress", lcuPort, auth, serializer);
                     }
                 }
 
@@ -220,10 +219,7 @@ namespace LoLRandomizer
                     var csData = TryGetChampSelectData(lcuPort, auth, currentPuuid, serializer);
                     if (csData != null)
                     {
-                        csData["lobbyType"] = "current-lobby-data";
-                        csData["status"] = "active";
-                        csData["phase"] = "ChampSelect";
-                        return serializer.Serialize(csData);
+                        return ActiveLobbyJson(csData, "ChampSelect", lcuPort, auth, serializer);
                     }
                 }
 
@@ -232,10 +228,7 @@ namespace LoLRandomizer
                     var lobbyData = TryGetLobbyData(lcuPort, auth, phase, currentPuuid, serializer);
                     if (lobbyData != null)
                     {
-                        lobbyData["lobbyType"] = "current-lobby-data";
-                        lobbyData["status"] = "active";
-                        lobbyData["phase"] = phase;
-                        return serializer.Serialize(lobbyData);
+                        return ActiveLobbyJson(lobbyData, phase, lcuPort, auth, serializer);
                     }
                 }
 
@@ -243,28 +236,19 @@ namespace LoLRandomizer
                 var probeLive = TryGetLiveClientData(lcuPort, auth, currentPuuid, serializer);
                 if (probeLive != null && HasPlayers(probeLive))
                 {
-                    probeLive["lobbyType"] = "current-lobby-data";
-                    probeLive["status"] = "active";
-                    probeLive["phase"] = "InProgress";
-                    return serializer.Serialize(probeLive);
+                    return ActiveLobbyJson(probeLive, "InProgress", lcuPort, auth, serializer);
                 }
 
                 var probeCs = TryGetChampSelectData(lcuPort, auth, currentPuuid, serializer);
                 if (probeCs != null && HasPlayers(probeCs))
                 {
-                    probeCs["lobbyType"] = "current-lobby-data";
-                    probeCs["status"] = "active";
-                    probeCs["phase"] = "ChampSelect";
-                    return serializer.Serialize(probeCs);
+                    return ActiveLobbyJson(probeCs, "ChampSelect", lcuPort, auth, serializer);
                 }
 
                 var probeLobby = TryGetLobbyData(lcuPort, auth, "Lobby", currentPuuid, serializer);
                 if (probeLobby != null && HasPlayers(probeLobby))
                 {
-                    probeLobby["lobbyType"] = "current-lobby-data";
-                    probeLobby["status"] = "active";
-                    probeLobby["phase"] = "Lobby";
-                    return serializer.Serialize(probeLobby);
+                    return ActiveLobbyJson(probeLobby, "Lobby", lcuPort, auth, serializer);
                 }
 
                 return serializer.Serialize(new Dictionary<string, object>
@@ -285,6 +269,33 @@ namespace LoLRandomizer
                     { "message", "Error connecting to League Client: " + ex.Message }
                 });
             }
+        }
+
+        // The queue, mode and map go with it: ARAM: Mayhem is not Summoner's Rift, and the page has to know.
+        private static string ActiveLobbyJson(Dictionary<string, object> data, string phase, int lcuPort, string auth, JavaScriptSerializer serializer)
+        {
+            data["lobbyType"] = "current-lobby-data";
+            data["status"] = "active";
+            data["phase"] = phase;
+            if (!data.ContainsKey("modeId")) AddMode(data, "https://127.0.0.1:" + lcuPort, auth, serializer);
+            return serializer.Serialize(data);
+        }
+
+        private static void AddMode(Dictionary<string, object> data, string client, string auth, JavaScriptSerializer serializer)
+        {
+            try
+            {
+                string json = LcuGet(client + "/lol-gameflow/v1/session", auth, 2500);
+                if (string.IsNullOrEmpty(json) || !json.StartsWith("{")) return;
+                var session = serializer.Deserialize<Dictionary<string, object>>(json);
+                var queue = LcuDict(LcuDict(session, "gameData"), "queue");
+                var map = LcuDict(session, "map");
+                string mode = LcuStr(queue, "gameMode");
+                data["queueId"] = LcuInt(queue, "id");
+                data["modeId"] = mode.Length > 0 ? mode : LcuStr(map, "gameMode");
+                data["mapId"] = LcuInt(queue, "mapId") > 0 ? LcuInt(queue, "mapId") : LcuInt(map, "id");
+            }
+            catch (Exception ex) { AppLog.Swallowed(ex); }
         }
 
         private static bool HasPlayers(Dictionary<string, object> data)
@@ -703,7 +714,6 @@ namespace LoLRandomizer
                 {
                     { "gameMode", gameMode },
                     { "gameTime", gameTime },
-                    { "mapName", (gameMode == "ARAM" ? "Howling Abyss" : "Summoner's Rift") },
                     { "allies", allies },
                     { "enemies", enemies },
                     { "allyTeamName", myTeam == "ORDER" ? "Blue Team (Order)" : "Red Team (Chaos)" },
@@ -895,6 +905,7 @@ namespace LoLRandomizer
 
                 bool isCustom = false;
                 string gameMode = "Lobby";
+                var config = LcuDict(lDict, "gameConfig");
                 if (lDict.ContainsKey("gameConfig") && lDict["gameConfig"] is Dictionary<string, object>)
                 {
                     var gc = (Dictionary<string, object>)lDict["gameConfig"];
@@ -1055,6 +1066,7 @@ namespace LoLRandomizer
                 var result = new Dictionary<string, object>
                 {
                     { "gameMode", isCustom ? "Custom Game Lobby" : (gameMode + " Lobby") },
+                    { "queueId", LcuInt(config, "queueId") }, { "modeId", LcuStr(config, "gameMode") }, { "mapId", LcuInt(config, "mapId") },
                     { "mapName", isCustom ? "Custom Match" : gameMode },
                     { "allies", allies },
                     { "enemies", enemies },

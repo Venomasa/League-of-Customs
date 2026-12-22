@@ -677,7 +677,7 @@ function matchRowHtml(m) {
   return `
     <article class="mh-game ${r.cls}${open ? " open" : ""}" data-key="${escapeHtml(key)}">
       <div class="mh-row" role="button" tabindex="0" aria-expanded="${open}" onclick="toggleMatch(this.parentElement.getAttribute('data-key'))" onkeydown="onMatchRowKey(event, this)">
-        <div class="mh-result"><b>${r.label[0] + r.label.slice(1).toLowerCase()}</b><span>${escapeHtml(m.queue || "Normal")}</span><small>${[sec ? pgDuration(sec) : "", escapeHtml(matchTimeAgo(m))].filter(Boolean).join(" \u2022 ")}</small></div>
+        <div class="mh-result"><b>${r.label[0] + r.label.slice(1).toLowerCase()}</b><span>${escapeHtml(matchModeName(m))}</span><small>${[sec ? pgDuration(sec) : "", escapeHtml(matchTimeAgo(m))].filter(Boolean).join(" \u2022 ")}</small></div>
         <div class="mh-champ">
           <span class="mh-portrait"><img src="${lolChampionIconUrl(m.championId)}" alt="">${m.championLevel ? `<i>${m.championLevel}</i>` : ""}</span>
           ${matchLoadoutHtml([m.spell1Id, m.spell2Id], m.primaryRune, m.subRuneStyle)}

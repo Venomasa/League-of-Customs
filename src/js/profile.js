@@ -48,7 +48,8 @@ function refreshCurrentProfile() {
   searchProfile(true);
 }
 
-function searchProfile(force = false) {
+// force: never show what is saved. reload: show it, but always ask for the newest games too.
+function searchProfile(force = false, reload = false) {
   isAutoFetchingMatches = false;
 
   const nameInput = document.getElementById("profNameInput");
@@ -98,10 +99,10 @@ function searchProfile(force = false) {
     const cachedEntry = _cachedProfiles[cacheKey];
     if (Date.now() - cachedEntry.timestamp < PROFILE_CACHE_TTL_MS) {
       handleProfileResult(cachedEntry.data, true);
-      return;
+      if (!reload) return;
     }
   }
-  if (!force) {
+  if (!force && !(reload && _cachedProfiles[cacheKey])) {
     try {
       const lsCached = localStorage.getItem("loc_prof_" + cacheKey);
       if (lsCached) {
@@ -110,7 +111,7 @@ function searchProfile(force = false) {
           // Shown at once; anything older than a few minutes is then loaded again below.
           _cachedProfiles[cacheKey] = parsed;
           handleProfileResult(parsed.data, true);
-          if (Date.now() - (parsed.timestamp || 0) < PROFILE_CACHE_TTL_MS) return;
+          if (!reload && Date.now() - (parsed.timestamp || 0) < PROFILE_CACHE_TTL_MS) return;
         }
       }
     } catch (e) {}
@@ -1030,12 +1031,10 @@ function requestLcuMe() {
 }
 
 function isMyProfile(p) {
-  return !!(
-    _lcuMe && p && p.puuid
-      ? p.puuid === _lcuMe.puuid
-      : _lcuMe && p && String(p.gameName || "").toLowerCase() === _lcuMe.gameName.toLowerCase() &&
-        String(p.tagLine || "").toLowerCase() === _lcuMe.tagLine.toLowerCase()
-  );
+  if (!_lcuMe || !p) return false;
+  // The name counts too: the client and Riot's API do not give an account the same puuid.
+  const same = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+  return (!!p.puuid && p.puuid === _lcuMe.puuid) || (same(p.gameName, _lcuMe.gameName) && same(p.tagLine, _lcuMe.tagLine) && same(p.region, _lcuMe.region));
 }
 
 // Accounts the client was signed in to on this PC: they stay yours while the client is closed.
@@ -1093,6 +1092,8 @@ function handleLcuMe(data) {
   _lcuMeRetries = 0;
   _lcuMe = { gameName: data.gameName, tagLine: data.tagLine, puuid: data.puuid, region: data.region };
   rememberMyAccount(data.puuid);
+  if (isMyProfile(currentProfileData)) rememberMyAccount(currentProfileData.puuid);
+  safeLocalStorageSet(MY_PROFILE_KEY, JSON.stringify({ name: data.gameName, tag: data.tagLine, region: data.region }));
   if (withheldCustoms.length && ownsProfile(currentProfileData) && mergeLoadedMatches(withheldCustoms.splice(0))) {
     renderMatchCards();
     renderProfileStats();
@@ -1104,9 +1105,10 @@ function handleLcuMe(data) {
   }
   if (_lcuMeAutoLoaded) return;
   _lcuMeAutoLoaded = true;
+  refreshMyGames(MY_GAMES_AT_START_MS, 0);
   // Never replace a profile you opened yourself (a default profile counts as your choice).
   const shown = typeof currentProfileData !== "undefined" ? currentProfileData : null;
-  if (shown && !isMyProfile(shown)) return;
+  if (shown && (!isMyProfile(shown) || shown.source === "client")) return;
   const typed = (document.getElementById("profNameInput") || {}).value || "";
   if (!shown && typed.trim() && typed.trim().toLowerCase() !== _lcuMe.gameName.toLowerCase()) return;
   openMyProfile(true);
@@ -1122,15 +1124,52 @@ function onProfileLcuConnection(connected) {
   }
 }
 
-// After a game the host saves the new game to disk; refresh your profile so it shows up.
+// ---- Your newest games: when the app opens and after every game ----
+// The client lists a finished game after a few seconds, sometimes minutes, and lists nothing right after the
+// login. So it is asked several times, until there is a game newer than the ones known before.
+const MY_PROFILE_KEY = "loc_my_profile"; // opened at the start while the client is closed
+const MY_GAMES_AT_START_MS = [0, 10000, 20000, 40000, 60000];
+const MY_GAMES_AFTER_GAME_MS = [4000, 8000, 15000, 30000, 60000, 120000];
+const PHASES_IN_GAME = ["GameStart", "InProgress", "Reconnect"];
+const MY_GAMES = { waits: [], timer: null, newest: 0, newerThan: 0, gameStart: 0, afterGame: false };
+
+function refreshMyGames(waits, newerThan, afterGame = false) {
+  Object.assign(MY_GAMES, { waits: waits.slice(), newerThan, afterGame });
+  askForMyGames();
+}
+
+function askForMyGames() {
+  clearTimeout(MY_GAMES.timer);
+  if (!MY_GAMES.waits.length || !window.chrome || !window.chrome.webview) return;
+  MY_GAMES.timer = setTimeout(() => window.chrome.webview.postMessage("get-my-games"), MY_GAMES.waits.shift());
+}
+
+function handleMyGames(data) {
+  const games = data.matches || [];
+  const newest = Math.max(0, ...games.map(matchTimeMs));
+  const shown = currentProfileData;
+  const mine = data.myGamesType === "games" && games.length && shown && (shown.puuid === data.puuid || isMyProfile(shown));
+  const arrived = newest > MY_GAMES.newerThan;
+  MY_GAMES.newest = Math.max(MY_GAMES.newest, newest);
+  if (mine && isRiotProxyProfile() && mergeLoadedMatches(games)) {
+    renderMatchCards();
+    renderProfileStats();
+  }
+  if (!arrived) return askForMyGames();
+  MY_GAMES.waits = [];
+  // Rank and LP change with a ranked game. A profile from OP.GG cannot take the client's games in.
+  const last = games.find((m) => matchTimeMs(m) === newest);
+  if (mine && (!isRiotProxyProfile() || (MY_GAMES.afterGame && [420, 440, 710].includes(last.queueId)))) searchProfile(true);
+}
+
+// Any way out of the game counts: the end screen can be skipped.
 function onProfileGamePhase(phase, prev) {
-  if (phase !== "EndOfGame" || prev === "EndOfGame") return;
-  const shown = typeof currentProfileData !== "undefined" ? currentProfileData : null;
-  if (!shown || !isMyProfile(shown)) return;
-  setTimeout(() => {
-    const now = typeof currentProfileData !== "undefined" ? currentProfileData : null;
-    if (now && isMyProfile(now)) searchProfile(true);
-  }, 25000);
+  const inGame = PHASES_IN_GAME.includes(phase);
+  if (inGame && !PHASES_IN_GAME.includes(prev)) MY_GAMES.gameStart = Date.now();
+  if (inGame || !PHASES_IN_GAME.includes(prev)) return;
+  // The game's own time is a little before the app saw it start; the PC's clock may be off a bit too.
+  const start = MY_GAMES.gameStart ? MY_GAMES.gameStart - 15 * 60000 : 0;
+  refreshMyGames(MY_GAMES_AFTER_GAME_MS, MY_GAMES.newest || start, true);
 }
 
 if (typeof window !== "undefined") {
@@ -1138,12 +1177,23 @@ if (typeof window !== "undefined") {
   window.openMyProfile = openMyProfile;
   window.onProfileLcuConnection = onProfileLcuConnection;
   window.onProfileGamePhase = onProfileGamePhase;
+  window.handleMyGames = handleMyGames;
 }
 
-function checkAndAutoLoadDefaultProfile() {
-  const def = getDefaultProfile();
+// Runs at the start, and again when the saved settings arrive from disk.
+let _autoLoadedProfile = "";
 
-  if (def && def.name && def.tag) {
+function checkAndAutoLoadDefaultProfile() {
+  let def = getDefaultProfile();
+  if (!def || !def.name || !def.tag) {
+    try {
+      def = JSON.parse(localStorage.getItem(MY_PROFILE_KEY) || "null");
+    } catch (e) {}
+  }
+
+  const key = def ? `${def.name}#${def.tag}|${def.region}` : "";
+  if (def && def.name && def.tag && key !== _autoLoadedProfile) {
+    _autoLoadedProfile = key;
     const nameInput = document.getElementById("profNameInput");
 
     const tagInput = document.getElementById("profTagInput");
@@ -1156,7 +1206,7 @@ function checkAndAutoLoadDefaultProfile() {
 
     if (regSelect && def.region) regSelect.value = def.region.toLowerCase();
 
-    searchProfile();
+    searchProfile(false, true);
   }
 }
 

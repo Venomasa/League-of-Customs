@@ -38,7 +38,7 @@ namespace LoLRandomizer
         private static readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>> _scoutCache =
             new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>>();
 
-        private static Dictionary<string, object> ScoutOnePlayer(int port, string authToken, string puuid)
+        private static Dictionary<string, object> ScoutOnePlayer(int port, string authToken, string puuid, bool isMe)
         {
             lock (_scoutCache)
             {
@@ -60,54 +60,60 @@ namespace LoLRandomizer
             if (root != null && root.ContainsKey("platformId") && root["platformId"] != null) result["platformId"] = root["platformId"].ToString();
             var gamesWrap = root != null && root.ContainsKey("games") ? root["games"] as Dictionary<string, object> : null;
             var games = gamesWrap != null && gamesWrap.ContainsKey("games") ? gamesWrap["games"] as System.Collections.ArrayList : null;
-            if (games != null)
+            if (games == null || games.Count == 0)
             {
-                foreach (var gObj in games)
-                {
-                    var g = gObj as Dictionary<string, object>;
-                    if (g == null) continue;
-                    var parts = g.ContainsKey("participants") ? g["participants"] as System.Collections.ArrayList : null;
-                    if (parts == null || parts.Count == 0) continue;
+                // Usually somebody who just joined: the client has not loaded their history yet. Never kept, the page asks again.
+                result["empty"] = true;
+                result["games"] = rows;
+                return result;
+            }
+            foreach (var gObj in games)
+            {
+                var g = gObj as Dictionary<string, object>;
+                if (g == null) continue;
+                var parts = g.ContainsKey("participants") ? g["participants"] as System.Collections.ArrayList : null;
+                if (parts == null || parts.Count == 0) continue;
 
-                    // The list endpoint only includes the requested player; still match by identity when present.
-                    Dictionary<string, object> me = parts[0] as Dictionary<string, object>;
-                    var ids = g.ContainsKey("participantIdentities") ? g["participantIdentities"] as System.Collections.ArrayList : null;
-                    if (ids != null && parts.Count > 1)
+                // The list endpoint only includes the requested player; still match by identity when present.
+                Dictionary<string, object> me = parts[0] as Dictionary<string, object>;
+                var ids = g.ContainsKey("participantIdentities") ? g["participantIdentities"] as System.Collections.ArrayList : null;
+                if (ids != null && parts.Count > 1)
+                {
+                    foreach (var idObj in ids)
                     {
-                        foreach (var idObj in ids)
+                        var idDict = idObj as Dictionary<string, object>;
+                        var pl = idDict != null && idDict.ContainsKey("player") ? idDict["player"] as Dictionary<string, object> : null;
+                        if (pl != null && pl.ContainsKey("puuid") && Convert.ToString(pl["puuid"]) == puuid)
                         {
-                            var idDict = idObj as Dictionary<string, object>;
-                            var pl = idDict != null && idDict.ContainsKey("player") ? idDict["player"] as Dictionary<string, object> : null;
-                            if (pl != null && pl.ContainsKey("puuid") && Convert.ToString(pl["puuid"]) == puuid)
+                            int pid = Convert.ToInt32(idDict["participantId"]);
+                            foreach (var pObj in parts)
                             {
-                                int pid = Convert.ToInt32(idDict["participantId"]);
-                                foreach (var pObj in parts)
-                                {
-                                    var pd = pObj as Dictionary<string, object>;
-                                    if (pd != null && pd.ContainsKey("participantId") && Convert.ToInt32(pd["participantId"]) == pid) me = pd;
-                                }
+                                var pd = pObj as Dictionary<string, object>;
+                                if (pd != null && pd.ContainsKey("participantId") && Convert.ToInt32(pd["participantId"]) == pid) me = pd;
                             }
                         }
                     }
-                    if (me == null) continue;
-                    var st = me.ContainsKey("stats") ? me["stats"] as Dictionary<string, object> : null;
-                    if (st == null) continue;
-                    if (LcuInt(g, "queueId") == 0) continue; // custom games say little, and Riot asks not to show those of others
-                    rows.Add(new Dictionary<string, object>
-                    {
-                        { "id", g.ContainsKey("gameId") ? g["gameId"] : 0 },
-                        { "t", g.ContainsKey("gameCreation") ? g["gameCreation"] : 0 },
-                        { "d", g.ContainsKey("gameDuration") ? g["gameDuration"] : 0 },
-                        { "q", g.ContainsKey("queueId") ? g["queueId"] : 0 },
-                        { "c", me.ContainsKey("championId") ? me["championId"] : 0 },
-                        { "tm", me.ContainsKey("teamId") ? me["teamId"] : 0 },
-                        { "r", LcuBool(st, "gameEndedInEarlySurrender") },
-                        { "w", st.ContainsKey("win") && Convert.ToBoolean(st["win"]) },
-                        { "k", st.ContainsKey("kills") ? st["kills"] : 0 },
-                        { "de", st.ContainsKey("deaths") ? st["deaths"] : 0 },
-                        { "a", st.ContainsKey("assists") ? st["assists"] : 0 }
-                    });
                 }
+                if (me == null) continue;
+                var st = me.ContainsKey("stats") ? me["stats"] as Dictionary<string, object> : null;
+                if (st == null) continue;
+                int queue = LcuInt(g, "queueId");
+                if (queue == 0) continue; // custom games say little, and Riot asks not to show those of others
+                if (!isMe && IsMayhemQueue(queue)) continue; // Riot keeps these private: they are not in its API either
+                rows.Add(new Dictionary<string, object>
+                {
+                    { "id", g.ContainsKey("gameId") ? g["gameId"] : 0 },
+                    { "t", g.ContainsKey("gameCreation") ? g["gameCreation"] : 0 },
+                    { "d", g.ContainsKey("gameDuration") ? g["gameDuration"] : 0 },
+                    { "q", g.ContainsKey("queueId") ? g["queueId"] : 0 },
+                    { "c", me.ContainsKey("championId") ? me["championId"] : 0 },
+                    { "tm", me.ContainsKey("teamId") ? me["teamId"] : 0 },
+                    { "r", LcuBool(st, "gameEndedInEarlySurrender") },
+                    { "w", st.ContainsKey("win") && Convert.ToBoolean(st["win"]) },
+                    { "k", st.ContainsKey("kills") ? st["kills"] : 0 },
+                    { "de", st.ContainsKey("deaths") ? st["deaths"] : 0 },
+                    { "a", st.ContainsKey("assists") ? st["assists"] : 0 }
+                });
             }
             result["games"] = rows;
 
@@ -161,6 +167,7 @@ namespace LoLRandomizer
                     res["players"] = new List<object>();
                     return ser.Serialize(res);
                 }
+                string myPuuid = GetCurrentSummonerPuuid(port, authToken, ser);
                 // Up to 10 players, fetched in parallel.
                 var tasks = new List<Task<Dictionary<string, object>>>();
                 foreach (string pu in puuids.GetRange(0, Math.Min(10, puuids.Count)))
@@ -168,7 +175,7 @@ namespace LoLRandomizer
                     string cp = pu;
                     tasks.Add(Task.Run(() =>
                     {
-                        try { return ScoutOnePlayer(port, authToken, cp); }
+                        try { return ScoutOnePlayer(port, authToken, cp, cp == myPuuid); }
                         catch (Exception ex) { return new Dictionary<string, object> { { "puuid", cp }, { "error", ex.Message } }; }
                     }));
                 }

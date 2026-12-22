@@ -27,9 +27,16 @@ function lolDdragonVersion() {
   return typeof LOL_DATA !== "undefined" && LOL_DATA.version ? LOL_DATA.version : "16.20.1";
 }
 
+// The Classic modes have their own copy of each old champion: Ahri is 103, and 60103 there.
+function lolBaseChampionId(id) {
+  const n = Number(id);
+  return n > 60000 && n < 62000 ? n - 60000 : n;
+}
+
 function lolChampionById(id) {
   if (typeof LOL_DATA === "undefined" || !LOL_DATA.champions) return null;
-  return LOL_DATA.champions.find((c) => Number(c.key) === Number(id)) || null;
+  const key = lolBaseChampionId(id);
+  return LOL_DATA.champions.find((c) => Number(c.key) === key) || null;
 }
 
 function lolChampionName(id) {
@@ -160,6 +167,60 @@ function lolAssignRoles(team) {
   return best.roles;
 }
 
+// Every mode by the name Riot's client gives it: [group, name, played in lanes, OP.GG numbers that fit].
+// Without numbers of its own a mode gets no build: a wrong one is worse than none.
+const LOL_MODES = {
+  CLASSIC: ["rift", "Summoner's Rift", true, "ranked"],
+  SWIFTPLAY: ["rift", "Swiftplay", true, "ranked"],
+  PRACTICETOOL: ["rift", "Practice Tool", true, "ranked"],
+  TUTORIAL: ["rift", "Tutorial", true, "ranked"],
+  ARAM: ["aram", "ARAM", false, "aram"],
+  KIWI: ["mayhem", "ARAM: Mayhem", false, "aram"],
+  KIWI_JADE: ["mayhem", "ARAM: Mayhem Classic-ish", false, null],
+  KINGPORO: ["special", "Legend of the Poro King", false, null],
+  FIRSTBLOOD: ["special", "Showdown", false, null],
+  JADE: ["classic", "Classic Rift", true, null],
+  CHERRY: ["arena", "Arena", false, null],
+  TFT: ["tft", "Teamfight Tactics", false, null],
+  URF: ["urf", "URF", false, null],
+  ARURF: ["urf", "ARURF", false, null],
+  SNOWURF: ["urf", "Snow Battle ARURF", false, null],
+  ULTBOOK: ["special", "Ultimate Spellbook", false, "ranked"],
+  ONEFORALL: ["special", "One for All", false, "ranked"],
+  ASSASSINATE: ["special", "Blood Moon", false, "ranked"],
+  ARSR: ["special", "All Random Summoner's Rift", false, "ranked"],
+  DOOMBOTSTEEMO: ["special", "Doom Bots", true, "ranked"],
+  RUBY: ["special", "Doom Bots", true, "ranked"],
+  BRAWL: ["special", "Brawl", false, null],
+  NEXUSBLITZ: ["special", "Nexus Blitz", false, null],
+  GAMEMODEX: ["special", "Nexus Blitz", false, null],
+  STRAWBERRY: ["special", "Swarm", false, null],
+};
+const LOL_QUEUE_NAMES = { 400: "Normal Draft", 420: "Ranked Solo/Duo", 430: "Normal Blind", 440: "Ranked Flex", 480: "Swiftplay", 490: "Quickplay", 700: "Clash", 710: "Ranked 5s", 720: "ARAM Clash" };
+
+// { group, name, lanes, build } of a game. The mode's name says most; queue and map fill in when it is missing.
+function lolMode(queueId, gameMode, mapId) {
+  const q = Number(queueId) || 0;
+  const map = Number(mapId) || 0;
+  let id = String(gameMode || "").toUpperCase();
+  if (/^TUTORIAL/.test(id)) id = "TUTORIAL";
+  else if (/^RUBY/.test(id)) id = "RUBY";
+  if (!id || (id === "ARAM" && q >= 2400 && q < 2500) || (id === "CLASSIC" && map && map !== 11)) {
+    if (map === 22) id = "TFT";
+    else if (map === 30 || (q >= 1700 && q < 1800)) id = "CHERRY";
+    else if (map === 453 || (q >= 4300 && q < 4400)) id = "JADE";
+    else if (q === 2450 || q === 3280) id = "KIWI_JADE";
+    else if ((q >= 2400 && q < 2500) || q === 3240 || q === 3270) id = "KIWI";
+    else if (map === 12 || q === 450 || q === 100) id = "ARAM";
+    else if (!id && [318, 319, 900, 1010, 1900].includes(q)) id = "URF";
+    else if (!id) id = "CLASSIC";
+  }
+  // A mode nobody has heard of yet: only its name.
+  const [group, name, lanes, build] = LOL_MODES[id] || ["special", id.charAt(0) + id.slice(1).toLowerCase().replace(/_/g, " "), false, null];
+  const bots = q >= 800 && q < 900;
+  return { id, group, name: bots ? `${group === "aram" ? "ARAM" : "Co-op"} vs AI` : LOL_QUEUE_NAMES[q] || name, lanes, build };
+}
+
 const LOL_QUEUES = { 420: "Ranked Solo", 440: "Ranked Flex", 710: "Ranked 5s", 450: "ARAM", 0: "Custom", 400: "Normal", 430: "Normal", 480: "Normal", 490: "Normal", 700: "Normal" };
 
 // Bot games and special modes (URF, One for All, Swarm...) have their own names: their numbers do not
@@ -170,14 +231,16 @@ function lolQueueLabel(queueId, gameMode, mapId) {
   if (mode === "CHERRY" || (id >= 1700 && id < 1800)) return "Arena";
   if (id !== null && LOL_QUEUES[id]) return LOL_QUEUES[id];
   if ((id >= 800 && id <= 899) || (id >= 31 && id <= 33)) return "Co-op vs AI";
-  if (mode === "ARAM" || Number(mapId) === 12) return "ARAM";
+  const group = lolMode(id, mode, mapId).group;
+  if (group === "mayhem") return "ARAM: Mayhem";
+  if (mode === "ARAM" || (Number(mapId) === 12 && group !== "special")) return "ARAM";
   if ((mode && !["CLASSIC", "SWIFTPLAY"].includes(mode)) || (id >= 4300 && id < 4400)) return "Other modes";
   return "Normal";
 }
 
 if (typeof window !== "undefined") {
   Object.assign(window, {
-    lolProvenRole, lolAssignRoles, lolQueueLabel,
+    lolProvenRole, lolAssignRoles, lolQueueLabel, lolMode, lolBaseChampionId,
     lolDdragonVersion, lolChampionById, lolChampionName, lolChampionIconUrl, lolItemIconUrl, lolItemName,
     lolSpellById, lolSpellIconUrl, lolRuneById, lolRuneIconUrl, lolRankCrestUrl, lolPositionIconUrl,
     lolRankedRecord,

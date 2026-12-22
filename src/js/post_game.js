@@ -161,7 +161,8 @@ function mergeGameSources(eog, game) {
       if (e && !p.subStyle && e.subStyle) p.subStyle = e.subStyle;
     });
   }
-  if (base.gameMode !== "ARAM" && base.gameMode !== "CHERRY") inferRoles(base.players);
+  if (lolMode(base.queueId, base.gameMode).lanes) inferRoles(base.players);
+  else base.players.forEach((p) => (p.role = ""));
   return base;
 }
 
@@ -278,7 +279,7 @@ function analyzeGame(game, myPuuid) {
     me,
     opponent,
     grade: me ? gradeFor(me.score) : null,
-    tips: me ? buildTips(me, opponent, mins) : [],
+    tips: me ? buildTips(me, opponent, mins, lolMode(game.queueId, game.gameMode).lanes) : [],
   };
 }
 
@@ -299,7 +300,8 @@ function signed(n, f) {
   return (n >= 0 ? "+" : "-") + (f ? f(Math.abs(n)) : Math.abs(Math.round(n)));
 }
 
-function buildTips(me, opp, mins) {
+// lanes: false in ARAM and the like, where there is nothing to ward, no dragon and dying often is normal.
+function buildTips(me, opp, mins, lanes = true) {
   const tips = [];
   const role = me.role;
   const sup = role === "support";
@@ -317,17 +319,21 @@ function buildTips(me, opp, mins) {
 
   // Deaths
   const dp10 = (me.d / mins) * 10;
-  if (me.d >= 8 || (me.d >= 5 && dp10 >= 3)) {
+  if (!lanes) {
+    if (dp10 <= 3 && mins >= 12) tips.push({ type: "good", text: `Only ${me.d} death${me.d === 1 ? "" : "s"} in ${Math.round(mins)} minutes. Great survival.` });
+  } else if (me.d >= 8 || (me.d >= 5 && dp10 >= 3)) {
     tips.push({ type: "bad", text: `Deaths: ${me.d} (${dp10.toFixed(1)} per 10 min). Each death gives ~300 gold plus lost farm and XP. Ward before pushing and track the enemy jungler.` });
   } else if (me.d <= 2 && mins >= 20) {
     tips.push({ type: "good", text: `Only ${me.d} death${me.d === 1 ? "" : "s"} in ${Math.round(mins)} minutes. Great survival.` });
   }
 
   // Kill participation
-  const kpLow = role === "top" ? 0.3 : 0.4;
-  if (me.kp < kpLow) {
+  const kpLow = !lanes ? 0.5 : role === "top" ? 0.3 : 0.4;
+  if (me.kp < kpLow && !lanes) {
+    tips.push({ type: "bad", text: `Kill participation ${Math.round(me.kp * 100)}%. You were missing from many of your team's fights.` });
+  } else if (me.kp < kpLow) {
     tips.push({ type: "bad", text: `Kill participation ${Math.round(me.kp * 100)}%. You were missing from most fights; group for dragons and Baron after your lane is pushed.` });
-  } else if (me.kp >= 0.65) {
+  } else if (me.kp >= (lanes ? 0.65 : 0.8)) {
     tips.push({ type: "good", text: `Kill participation ${Math.round(me.kp * 100)}%. You were part of almost every fight.` });
   }
 
@@ -340,7 +346,9 @@ function buildTips(me, opp, mins) {
 
   // Vision
   const vTarget = sup ? 1.8 : 0.6;
-  if (me.vpm < vTarget * 0.75) {
+  if (!lanes) {
+    // no wards there
+  } else if (me.vpm < vTarget * 0.75) {
     tips.push({ type: "bad", text: `Vision score ${me.vision} (${me.vpm.toFixed(2)}/min, aim for ${vTarget}+).${me.controlWards === 0 ? " You bought 0 control wards; one per back is cheap insurance." : ""}` });
   } else if (me.controlWards === 0 && mins >= 15) {
     tips.push({ type: "bad", text: "You bought 0 control wards. One per back denies enemy vision around objectives." });
@@ -539,7 +547,7 @@ function renderPostGamePanel() {
   }
   const r = st.result;
   const me = r.me;
-  const mode = r.gameMode === "ARAM" ? "ARAM" : r.queueId === 420 ? "Ranked Solo/Duo" : r.queueId === 440 ? "Ranked Flex" : r.queueId === 710 ? "Ranked 5s" : r.gameMode === "CLASSIC" ? "Summoner's Rift" : r.gameMode || "Game";
+  const mode = lolMode(r.queueId, r.gameMode).name;
   const header = me
     ? `
       <div class="pg-hero ${me.win ? "win" : "loss"}">

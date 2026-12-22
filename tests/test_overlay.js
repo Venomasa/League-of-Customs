@@ -44,7 +44,41 @@ assert.strictEqual(model("ReadyCheck", "null").title, "Match found");
 run(`Object.assign(BUILD_STATE, { champId: 103, champKey: "AHRI", position: "mid", mode: "ranked", build: { games: 1200, core: [1, 2, 3], situational: [4, 5, 6, 7, 8, 9], boots: [3020], skillMax: ["Q", "W", "E"], skillOrder: ["Q", "W"], runes: {} } })`);
 const b = get("overlayBuild()");
 assert.deepStrictEqual([b.core.length, b.options.length, b.role, b.source], [3, 5, "Mid", "Popular on OP.GG, 1,200 games"]);
-assert.strictEqual(run(`opggModeFromGameMode("CHERRY", false)`), null);
+// Every mode by Riot's own name for it, or by queue and map when the name is missing.
+[[2400, "KIWI", 12, "mayhem", "ARAM: Mayhem", "aram"], [2400, "ARAM", 12, "mayhem", "ARAM: Mayhem", "aram"], [2400, "", 0, "mayhem", "ARAM: Mayhem", "aram"], [2450, "KIWI_JADE", 12, "mayhem", "ARAM: Mayhem Classic-ish", null],
+  [450, "ARAM", 12, "aram", "ARAM", "aram"], [0, "", 12, "aram", "ARAM", "aram"], [1700, "CHERRY", 30, "arena", "Arena", null], [1900, "URF", 11, "urf", "URF", null], [4310, "JADE", 453, "classic", "Classic Rift", null],
+  [1100, "TFT", 22, "tft", "Teamfight Tactics", null], [420, "CLASSIC", 11, "rift", "Ranked Solo/Duo", "ranked"], [480, "SWIFTPLAY", 11, "rift", "Swiftplay", "ranked"], [0, "PRACTICETOOL", 11, "rift", "Practice Tool", "ranked"],
+  [undefined, "", undefined, "rift", "Summoner's Rift", "ranked"], [1400, "ULTBOOK", 11, "special", "Ultimate Spellbook", "ranked"], [9999, "NEW_MODE", 11, "special", "New mode", null]]
+  .forEach(([q, id, map, group, name, build]) => {
+    const x = get(`lolMode(${q}, "${id}", ${map})`);
+    assert.deepStrictEqual([x.group, x.name, x.build], [group, name, build], `${q} ${id} ${map}`);
+  });
+// ARAM: Mayhem takes the ARAM build and says where it is from; there is no lane in it.
+run(`handleMyChampSelect({ inChampSelect: true, championId: 103, queueId: 2400, modeId: "KIWI", mapId: 12, assignedPosition: "middle" })`);
+assert.deepStrictEqual(get("[BUILD_STATE.mode, buildModeLabel(), buildBorrowedFrom()]"), ["aram", "ARAM", "normal ARAM"]);
+assert.ok(run("sent.some((m) => m.startsWith('get-champion-build:') && JSON.parse(m.slice(19)).mode === 'aram')"));
+run("resetBuildState()");
+// Opened during the game: still ARAM, not Summoner's Rift.
+run(`ensureBuildForGame({ phase: "InProgress", gameMode: "KIWI", modeId: "KIWI", queueId: 2400, mapId: 12, allies: [player({ isMe: true })], enemies: [] })`);
+assert.strictEqual(run("BUILD_STATE.mode"), "aram");
+run(`resetBuildState(); handleMyChampSelect({ inChampSelect: true, championId: 103, queueId: 1900, modeId: "URF", mapId: 11 })`);
+assert.deepStrictEqual(get("[BUILD_STATE.champId, overlaySelectNote()]"), [0, "No build statistics for URF"]);
+run("resetBuildState()");
+// Teamfight Tactics: nothing at all. Arena: only your own team, whoever was with you in champion select.
+const tft = model("InProgress", `{ status: "active", phase: "InProgress", queueId: 1100, modeId: "TFT", mapId: 22, allies: [player()], enemies: [player()] }`);
+assert.deepStrictEqual([tft.title, tft.allies.length, tft.enemies.length, tft.build], ["", 0, 0, null]);
+run(`var realView = renderCurrentLobbyView, realFresh = keepGameFresh; renderCurrentLobbyView = keepGameFresh = () => {};
+  var arena = (phase, allies, enemies) => handleCurrentLobbyResult({ status: "active", phase, queueId: 1700, modeId: "CHERRY", mapId: 30, allies, enemies });
+  arena("ChampSelect", [player({ puuid: "me", isMe: true }), player({ puuid: "mate" })], []);
+  arena("InProgress", [player({ puuid: "x" }), player({ puuid: "me", isMe: true })], [player({ puuid: "mate" }), player({ puuid: "y" })]);
+  renderCurrentLobbyView = realView; keepGameFresh = realFresh;`);
+assert.deepStrictEqual(get("[_currentLobbyData.allies.map((p) => p.puuid), _currentLobbyData.enemies.length]"), [["me", "mate"], 2]);
+assert.strictEqual(model("InProgress", "_currentLobbyData").enemies.length, 0);
+// Ranked Flex shows the flex rank, and the Classic modes' own champion numbers have a name.
+assert.strictEqual(run(`SCOUT_STATE.queueId = 440, overlayRankShort(player({ flexTier: "SILVER", flexDivision: "I" }))`), "Silver I Flex");
+assert.strictEqual(run(`SCOUT_STATE.queueId = 0, overlayRankShort(player({ flexTier: "SILVER", flexDivision: "I" }))`), "Gold II");
+assert.strictEqual(run("lolChampionName(60103)"), "Ahri");
+run(`Object.assign(BUILD_STATE, { champId: 103, champKey: "AHRI", position: "mid", mode: "ranked", build: { games: 1200, core: [1, 2, 3], runes: {} } })`);
 run(`handleMyChampSelect({ inChampSelect: true, championId: 103, gameMode: "CHERRY" })`);
 assert.strictEqual(run("BUILD_STATE.champId"), 0);
 

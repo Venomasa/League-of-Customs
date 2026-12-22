@@ -183,7 +183,7 @@ function overviewGamesHtml() {
       const role = isRiftMatch(m) ? normalizeStatsRole(m.position) : null;
       const icon = role && typeof ROLE_ICONS !== "undefined" ? ROLE_ICONS[STATS_ROLE_ICON_KEYS[role]] : "";
       const min = Math.round(matchSeconds(m) / 60);
-      const sub = [escapeHtml(m.queue || "Normal"), min ? `${min} min` : "", matchTimeAgo(m)].filter(Boolean).join(" &bull; ");
+      const sub = [escapeHtml(matchModeName(m)), min ? `${min} min` : "", matchTimeAgo(m)].filter(Boolean).join(" &bull; ");
       const rating = matchRating(m);
       const kda = m.deaths ? (((m.kills || 0) + (m.assists || 0)) / m.deaths).toFixed(1) + " KDA" : "Perfect KDA";
       return `

@@ -81,29 +81,12 @@ namespace LoLRandomizer
                     }
                 }
 
-                string gameMode = "";
-                try
-                {
-                    string gf = LcuGet("https://127.0.0.1:" + port + "/lol-gameflow/v1/session", auth, 2500);
-                    if (!string.IsNullOrEmpty(gf))
-                    {
-                        var gfo = ser.Deserialize<Dictionary<string, object>>(gf);
-                        var gd = gfo != null && gfo.ContainsKey("gameData") ? gfo["gameData"] as Dictionary<string, object> : null;
-                        var q = gd != null && gd.ContainsKey("queue") ? gd["queue"] as Dictionary<string, object> : null;
-                        if (q != null)
-                        {
-                            if (q.ContainsKey("gameMode")) gameMode = Convert.ToString(q["gameMode"]);
-                            if (q.ContainsKey("id")) result["queueId"] = Convert.ToInt32(q["id"]);
-                        }
-                    }
-                }
-                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                AddMode(result, "https://127.0.0.1:" + port, auth, ser);
 
                 result["championId"] = championId > 0 ? championId : intentId;
                 result["locked"] = championId > 0 && locked;
                 result["hovering"] = championId == 0 && intentId > 0;
                 result["assignedPosition"] = assigned;
-                result["gameMode"] = gameMode;
             }
             catch (Exception ex)
             {

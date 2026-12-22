@@ -15,12 +15,43 @@ const many = (count, o) => Array.from({ length: count }, () => game(o));
 
 // Queues by Riot's queue id. Bot games and special modes are not normal games.
 [[420, "CLASSIC", 11, "Ranked Solo"], [440, "CLASSIC", 11, "Ranked Flex"], [450, "ARAM", 12, "ARAM"], [1700, "CHERRY", 30, "Arena"], [480, "SWIFTPLAY", 11, "Normal"], [400, "CLASSIC", 11, "Normal"],
-  [870, "CLASSIC", 11, "Co-op vs AI"], [900, "URF", 11, "Other modes"], [0, "CLASSIC", 11, "Custom"], [undefined, "CLASSIC", 11, "Normal"]]
+  [870, "CLASSIC", 11, "Co-op vs AI"], [900, "URF", 11, "Other modes"], [2400, "KIWI", 12, "ARAM: Mayhem"], [1300, "NEXUSBLITZ", 11, "Other modes"], [0, "CLASSIC", 11, "Custom"], [undefined, "CLASSIC", 11, "Normal"]]
   .forEach(([id, mode, map, want]) => assert.strictEqual(ctx.lolQueueLabel(id, mode, map), want, `queue ${id}`));
 const withBots = ctx.summarizeMatches([game({ win: false }), game({ queue: "Co-op vs AI", kills: 40, deaths: 0 })]);
 assert.strictEqual(withBots.total.games, 1, "games against bots do not count");
 assert.strictEqual(withBots.bots, 1);
 assert.strictEqual(ctx.summarizeMatches([game({ queue: "Co-op vs AI" })]).total.games, 1, "unless there is nothing else");
+
+// Your newest games: at the start, after every game, and also when the profile came from Riot's API, where your
+// account has another puuid than in the client.
+{
+  const run = (code) => vm.runInContext(code, ctx);
+  ctx.__g = (id, o) => game({ gameId: `EUN1_${id}`, queueId: 2400, gameType: "KIWI", map: "Howling Abyss", createdAt: new Date(1.7e12 + id * 1e6).toISOString(), ...o });
+  run(`var asked = 0, timers = [], realTimeout = setTimeout, reloads = 0, realSearch = searchProfile;
+    window.chrome = { webview: { postMessage: (m) => { if (m === "get-my-games") asked++; } } };
+    setTimeout = (fn, ms) => timers.push([fn, ms]); var fire = () => { const t = timers.pop(); timers = []; t[0](); return t[1]; };
+    renderMatchCards = renderProfileStats = () => {}; searchProfile = () => reloads++;
+    _lcuMeAutoLoaded = false; currentProfileData = { profileType: "riot_proxy", puuid: "api", gameName: "Me", tagLine: "T", region: "eune", source: "proxy" };
+    allLoadedMatches = [];
+    handleLcuMe({ lcuMeType: "me", gameName: "Me", tagLine: "T", region: "eune", puuid: "client" });`);
+  assert.ok(run("isMyProfile(currentProfileData)")); assert.ok(run("ownsProfile({ puuid: 'api' })"));
+  assert.strictEqual(run(`isMyProfile({ gameName: "Me", tagLine: "T", region: "euw", puuid: "other" })`), false);
+  const answer = (...ids) => run(`handleMyGames({ myGamesType: "games", puuid: "client", matches: [${ids.map((i) => `__g(${i})`)}] })`);
+  assert.strictEqual(run("fire(), asked"), 1);
+  answer(); // nothing right after the login
+  run("fire()"); answer(2, 1);
+  assert.deepStrictEqual(plain(run("[asked, allLoadedMatches.length, allLoadedMatches[0].queue, timers.length]")), [2, 2, "ARAM: Mayhem", 0]);
+  assert.strictEqual(ctx.summarizeMatches(run("allLoadedMatches")).total.games, 2, "Mayhem games count");
+  run(`reloads = 0; onProfileGamePhase("InProgress", "ChampSelect"); onProfileGamePhase("WaitingForStats", "InProgress")`);
+  assert.strictEqual(run("fire()"), 4000); answer(2, 1); // not listed yet
+  assert.strictEqual(run("fire()"), 8000); answer(3, 2, 1);
+  assert.deepStrictEqual(plain(run("[allLoadedMatches.length, timers.length, reloads]")), [3, 0, 0]);
+  run(`onProfileGamePhase("EndOfGame", "WaitingForStats")`);
+  assert.strictEqual(run("timers.length"), 0, "asked once per game");
+  run(`onProfileGamePhase("InProgress", "GameStart"); onProfileGamePhase("None", "InProgress"); fire(); handleMyGames({ myGamesType: "games", puuid: "client", matches: [__g(4, { queueId: 420, gameType: "CLASSIC", map: "Summoner's Rift" })] })`);
+  assert.strictEqual(run("reloads"), 1, "a ranked game changes the rank");
+  run("setTimeout = realTimeout; searchProfile = realSearch; _lcuMe = null; localStorage.removeItem('loc_my_accounts')");
+}
 
 // Custom games only show on your own profile, also when the client connects after the profile opened.
 vm.runInContext('currentProfileData = { profileType: "riot_proxy", puuid: "p1" }; allLoadedMatches = [];', ctx);

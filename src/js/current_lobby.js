@@ -300,6 +300,26 @@ function fetchCurrentLobby(showLoader = true) {
   }
 }
 
+// What is being played, from the queue and mode the client names.
+function lobbyMode(data) {
+  if (!data) return null;
+  // Without an answer from the client there is still the mode the game itself reports.
+  const id = data.modeId || (/^[A-Z][A-Z0-9_]+$/.test(data.gameMode || "") ? data.gameMode : "");
+  return id || Number(data.queueId) > 0 || data.mapId ? lolMode(data.queueId, id, data.mapId) : null;
+}
+
+// Arena has many small teams and the game only knows two sides: your team is who was with you in champion select.
+let _arenaTeam = [];
+function splitArenaTeams(data) {
+  if (data.phase === "ChampSelect") _arenaTeam = (data.allies || []).map((p) => p.puuid).filter(Boolean);
+  if (data.phase !== "InProgress") return;
+  const everyone = (data.allies || []).concat(data.enemies || []);
+  const mine = (p) => p.isMe || (p.puuid && _arenaTeam.includes(p.puuid));
+  data.allies = everyone.filter(mine);
+  data.enemies = everyone.filter((p) => !mine(p));
+  Object.assign(data, { allyTeamName: "Your team", enemyTeamName: "Other players" });
+}
+
 function handleCurrentLobbyResult(data) {
   const refreshBtn = document.getElementById("btnRefreshLobby");
   if (refreshBtn) {
@@ -318,6 +338,13 @@ function handleCurrentLobbyResult(data) {
       if (champ) p.championId = Number(champ.key);
     }
   });
+  const mode = lobbyMode(data);
+  if (mode) {
+    data.modeName = /custom/i.test(data.gameMode || "") ? `Custom: ${mode.name}` : mode.name;
+    if (mode.group === "arena") splitArenaTeams(data);
+    // The client may still name a lane where there are none.
+    if (!mode.lanes) (data.allies || []).concat(data.enemies || []).forEach((p) => !p.isBot && Object.assign(p, { role: "", assignedPosition: "" }));
+  }
   _currentLobbyData = data;
   renderCurrentLobbyView(data);
   keepGameFresh(data);
@@ -434,7 +461,7 @@ function renderCurrentLobbyView(data) {
   }
 
   if (modeBadge) {
-    const mode = data.gameMode || "Custom Match";
+    const mode = data.modeName || data.gameMode || "Custom Match";
     modeBadge.style.display = mode === phaseLabel ? "none" : "inline-flex";
     modeBadge.textContent = mode;
   }
@@ -665,7 +692,7 @@ function copyLobbyToDiscord() {
 
   const allies = _currentLobbyData.allies || [];
   const enemies = _currentLobbyData.enemies || [];
-  let text = `[LoC] **League of Customs - Live Match Intel** (${_currentLobbyData.gameMode || 'Match'})\n\n`;
+  let text = `[LoC] **League of Customs - Live Match Intel** (${_currentLobbyData.modeName || _currentLobbyData.gameMode || 'Match'})\n\n`;
 
   const line = (p) => {
     const champ = lobbyChampionName(p) || "Champion";

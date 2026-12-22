@@ -15,8 +15,14 @@ const SCOUT_STATE = {
   requestId: 0,
   queueId: 0, // queue being played (420 ranked solo, 450 ARAM...)
   pending: new Set(),
+  tries: {}, // puuid -> answers without games in a row
+  retryAt: {}, // puuid -> not before this time
   timer: null,
 };
+
+// The client often has nothing yet for somebody who just joined: it loads their history first.
+const SCOUT_RETRY_MS = [2000, 4000, 8000, 15000, 30000, 60000];
+const SCOUT_LOADING_TRIES = 4; // about half a minute, then it says there are no games but keeps looking
 
 const SCOUT_TTL_MS = 3 * 60 * 1000;
 const REMAKE_SECONDS = 240;
@@ -52,18 +58,21 @@ function scoutCurrentRegion() {
 // ---------------------------------------------------------------------------
 // Queues that are comparable with the one being played. Ranked stats are judged on
 // ranked games, ARAM on ARAM, normals on Summoner's Rift games.
+// wider: what is compared next when there are too few games.
+const MAYHEM_QUEUES = [2400, 2401, 2403, 2405, 2410, 2450];
 const QUEUE_GROUPS = {
-  ranked: { label: "Ranked", ids: [420, 440, 710] },
-  rift: { label: "SR", ids: [400, 420, 430, 440, 480, 490] },
-  aram: { label: "ARAM", ids: [450, 100] },
+  ranked: { label: "Ranked", ids: [420, 440, 710], wider: "rift" },
+  rift: { label: "SR", ids: [400, 420, 430, 440, 480, 490, 700, 710] },
+  aram: { label: "ARAM", ids: [450, 100, 720], wider: "abyss" },
+  mayhem: { label: "Mayhem", ids: MAYHEM_QUEUES, wider: "abyss" },
+  abyss: { label: "ARAM", ids: [450, 100, 720].concat(MAYHEM_QUEUES) },
+  arena: { label: "Arena", ids: [1700, 1704, 1710, 1740, 1750] },
+  urf: { label: "URF", ids: [318, 900, 1010, 1900] },
 };
 
 function queueGroupFor(queueId) {
   const q = Number(queueId) || 0;
-  if (q === 420 || q === 440 || q === 710) return "ranked";
-  if (q === 450 || q === 100) return "aram";
-  if ([400, 430, 480, 490].includes(q)) return "rift";
-  return null;
+  return ["ranked", "rift", "aram", "mayhem", "arena", "urf"].find((g) => QUEUE_GROUPS[g].ids.includes(q)) || null;
 }
 
 // At least this many comparable games, otherwise fall back to every queue.
@@ -73,18 +82,19 @@ function analyzeScout(games, championId, mastery, queueId) {
   const all = (games || []).filter((g) => !isScoutRemake(g)).sort((a, b) => Number(b.t) - Number(a.t));
   let valid = all;
   let scope = "All";
-  const group = queueGroupFor(queueId);
-  if (group) {
+  for (let group = queueGroupFor(queueId); group; group = QUEUE_GROUPS[group].wider) {
     const ids = QUEUE_GROUPS[group].ids;
     const same = all.filter((g) => ids.includes(Number(g.q)));
     if (same.length >= MIN_QUEUE_SAMPLE) {
       valid = same;
       scope = QUEUE_GROUPS[group].label;
+      break;
     }
   }
   const n = valid.length;
   const out = {
     scope,
+    recent: valid, // newest first, the games all of this is about
     games: n,
     wins: 0,
     winRate: null,
@@ -211,25 +221,58 @@ function scoutTags(a) {
 // ---------------------------------------------------------------------------
 // Requests
 // ---------------------------------------------------------------------------
+// Custom games and the practice tool have no queue: a game on Summoner's Rift is compared with those there.
+function scoutQueueOf(data) {
+  const q = Number(data.queueId) || 0;
+  if (q > 0 || typeof lolMode !== "function") return q;
+  return { rift: 400, aram: 450, mayhem: 2400 }[lolMode(q, data.modeId, data.mapId).group] || 0;
+}
+
 function requestScouting(lobbyData) {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   if (!lobbyData) return;
   const allies = lobbyData.allies || [];
   const enemies = lobbyData.enemies || [];
-  const now = Date.now();
-  const want = [];
+  if (lobbyData.queueId !== undefined) SCOUT_STATE.queueId = scoutQueueOf(lobbyData);
+  const before = SCOUT_STATE.teamOf;
   // Only the players who are here now, or a duo from the last game would show up in this one.
   SCOUT_STATE.teamOf = {};
   const remember = (p, side) => {
     if (!p || p.isBot || !p.puuid) return;
     SCOUT_STATE.champOf[p.puuid] = Number(p.championId) || 0;
     SCOUT_STATE.teamOf[p.puuid] = side;
-    const cached = SCOUT_STATE.data[p.puuid];
-    if ((!cached || now - cached.fetchedAt > SCOUT_TTL_MS) && !SCOUT_STATE.pending.has(p.puuid)) want.push(p.puuid);
+    if (!before[p.puuid]) {
+      // Joined just now, maybe for the second time: start over.
+      delete SCOUT_STATE.tries[p.puuid];
+      delete SCOUT_STATE.retryAt[p.puuid];
+    }
   };
   allies.forEach((p) => remember(p, "ally"));
   enemies.forEach((p) => remember(p, "enemy"));
   recomputePremades();
+  askForScouting();
+}
+
+// The client had no games for this player, but it is still being asked.
+function isScoutLoading(puuid) {
+  const d = SCOUT_STATE.data[puuid];
+  if (d && !d.failed) return false;
+  return SCOUT_STATE.pending.has(puuid) || (!!d && !!SCOUT_STATE.teamOf[puuid] && (SCOUT_STATE.tries[puuid] || 0) <= SCOUT_LOADING_TRIES);
+}
+
+// Asks for everyone here whose games are missing or old, and comes back for those the client had nothing for.
+function askForScouting() {
+  clearTimeout(SCOUT_STATE.timer);
+  if (window._lcuLive && window._lcuPhase === "None") SCOUT_STATE.teamOf = {}; // the lobby is gone
+  const now = Date.now();
+  const here = Object.keys(SCOUT_STATE.teamOf).filter((pu) => !SCOUT_STATE.pending.has(pu));
+  const want = here.filter((pu) => {
+    const d = SCOUT_STATE.data[pu];
+    if (SCOUT_STATE.retryAt[pu]) return now >= SCOUT_STATE.retryAt[pu];
+    return !d || now - d.fetchedAt > SCOUT_TTL_MS;
+  });
+  const next = Math.min(...here.filter((pu) => !want.includes(pu) && SCOUT_STATE.retryAt[pu]).map((pu) => SCOUT_STATE.retryAt[pu]));
+  if (Number.isFinite(next)) SCOUT_STATE.timer = setTimeout(askForScouting, Math.max(250, next - now));
   if (!want.length) return;
   want.forEach((pu) => SCOUT_STATE.pending.add(pu));
   SCOUT_STATE.requestId++;
@@ -258,22 +301,38 @@ function premadeSize(puuid) {
 
 function handleScoutMessage(data) {
   if (!data || data.scoutType !== "players") return;
-  if (data.queueId !== undefined) SCOUT_STATE.queueId = Number(data.queueId) || 0;
-  // Whoever is missing from the answer (no client, too slow) can be asked for again.
-  (SCOUT_STATE.asked[data.requestId] || []).forEach((pu) => SCOUT_STATE.pending.delete(pu));
-  delete SCOUT_STATE.asked[data.requestId];
+  if (Number(data.queueId) > 0) SCOUT_STATE.queueId = Number(data.queueId);
   const now = Date.now();
-  (data.players || []).forEach((p) => {
-    if (!p || !p.puuid) return;
+  const players = (data.players || []).filter((p) => p && p.puuid);
+  // Whoever is missing from the answer (no client, too slow) is asked for again too.
+  (SCOUT_STATE.asked[data.requestId] || []).forEach((pu) => {
+    SCOUT_STATE.pending.delete(pu);
+    if (!players.some((p) => p.puuid === pu)) players.push({ puuid: pu, error: "The League client did not answer" });
+  });
+  delete SCOUT_STATE.asked[data.requestId];
+  players.forEach((p) => {
     SCOUT_STATE.pending.delete(p.puuid);
+    const old = SCOUT_STATE.data[p.puuid];
+    // empty: the client listed no game at all. That is an answer for a new account, and "not yet" for most.
+    const failed = !(p.games || []).length && !!(p.error || p.empty);
+    if (failed) {
+      const tries = (SCOUT_STATE.tries[p.puuid] = (SCOUT_STATE.tries[p.puuid] || 0) + 1);
+      SCOUT_STATE.retryAt[p.puuid] = now + (SCOUT_RETRY_MS[tries - 1] || SCOUT_TTL_MS);
+      if (old && !old.failed) return; // older games are better than none
+    } else {
+      delete SCOUT_STATE.tries[p.puuid];
+      delete SCOUT_STATE.retryAt[p.puuid];
+    }
     SCOUT_STATE.data[p.puuid] = {
       games: p.games || [],
       platformId: p.platformId || null,
       mastery: p.mastery || null,
       error: p.error || null,
+      failed,
       fetchedAt: now,
     };
   });
+  askForScouting();
   recomputePremades();
   applyScoutingToCards();
   if (typeof pushOverlayModel === "function") pushOverlayModel();
@@ -289,9 +348,8 @@ function pctScout(v) {
 function renderScoutRowHtml(puuid) {
   if (!puuid) return "";
   const d = SCOUT_STATE.data[puuid];
-  if (!d) {
-    return SCOUT_STATE.pending.has(puuid) ? `<span class="scout-loading">Scouting recent games...</span>` : "";
-  }
+  if (isScoutLoading(puuid)) return `<span class="scout-loading">Scouting recent games...</span>`;
+  if (!d) return "";
   if (d.error && !(d.games || []).length) return `<span class="scout-muted" title="${escapeHtml(d.error)}">Match history not loaded</span>`;
   const champId = SCOUT_STATE.champOf[puuid] || 0;
   const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId);
@@ -313,9 +371,7 @@ function renderScoutRowHtml(puuid) {
   if (group) tags.unshift({ cls: `premade premade-${((group - 1) % 4) + 1}`, label: `PREMADE ${group}`, title: `Probably queued together (${premadeSize(puuid)} players): on the same team in 2+ recent games, never against each other` });
   const tagHtml = tags.map((t) => `<span class="scout-tag ${t.cls}" title="${escapeHtml(t.title)}">${escapeHtml(t.label)}</span>`).join("");
 
-  const recent = (d.games || [])
-    .filter((g) => !isScoutRemake(g))
-    .sort((x, y) => Number(y.t) - Number(x.t))
+  const recent = a.recent
     .slice(0, 10)
     .map((g) => `<i class="${g.w ? "w" : "l"}"></i>`)
     .join("");

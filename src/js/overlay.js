@@ -68,14 +68,21 @@ function overlayNeedsLobby() {
   return overlayOn(overlayView());
 }
 
+// In Ranked Flex the flex rank counts, when there is one.
+function overlayRankOf(p) {
+  const flex = typeof SCOUT_STATE !== "undefined" && SCOUT_STATE.queueId === 440 && p.flexTier && !["UNRANKED", "NONE", "BOT"].includes(String(p.flexTier).toUpperCase());
+  return flex ? { tier: p.flexTier, division: p.flexDivision, lp: p.flexLp, flex } : { tier: p.soloTier, division: p.soloDivision, lp: p.soloLp, flex };
+}
+
 function overlayRankShort(p) {
-  const tier = String(p.soloTier || "").toUpperCase();
+  const r = overlayRankOf(p);
+  const tier = String(r.tier || "").toUpperCase();
   if (p.ranksKnown === false) return "Rank ?";
   if (!tier || tier === "UNRANKED" || tier === "NONE") return "Unranked";
   if (tier === "BOT") return "Bot";
   const t = tier.charAt(0) + tier.slice(1).toLowerCase();
-  if (["MASTER", "GRANDMASTER", "CHALLENGER"].includes(tier)) return `${t} ${p.soloLp || 0} LP`;
-  return `${t} ${p.soloDivision || ""}`.trim();
+  if (["MASTER", "GRANDMASTER", "CHALLENGER"].includes(tier)) return `${t} ${r.lp || 0} LP`;
+  return `${t} ${r.division || ""}`.trim() + (r.flex ? " Flex" : "");
 }
 
 // The overlay draws with GDI+, which cannot render SVG: use the PNG emblem for Emerald.
@@ -114,11 +121,11 @@ function overlayRowFor(p) {
     mains: [],
     form: "",
     icon: Number(p.championId) > 0 ? lolChampionIconUrl(p.championId) : "",
-    crest: p.hiddenByGame ? "" : overlayCrestUrl(p.soloTier),
+    crest: p.hiddenByGame ? "" : overlayCrestUrl(overlayRankOf(p).tier),
     role: overlayRoleUrl(p.assignedPosition || p.role),
   };
   const scout = typeof SCOUT_STATE !== "undefined" && p.puuid && !p.hiddenByGame ? SCOUT_STATE.data[p.puuid] : null;
-  if (!scout && typeof SCOUT_STATE !== "undefined" && SCOUT_STATE.pending.has(p.puuid)) row.loading = true;
+  if (p.puuid && !p.hiddenByGame && typeof isScoutLoading === "function" && isScoutLoading(p.puuid)) row.loading = true;
   if (scout && typeof analyzeScout === "function") {
     const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery, SCOUT_STATE.queueId);
     if (a.games) {
@@ -126,9 +133,7 @@ function overlayRowFor(p) {
       row.wr = Math.round(a.winRate * 100);
       row.champGames = a.champGames;
       row.mains = a.topChamps.map((c) => lolChampionIconUrl(c.c));
-      row.form = (scout.games || [])
-        .filter((g) => !isScoutRemake(g))
-        .sort((x, y) => Number(y.t) - Number(x.t))
+      row.form = a.recent
         .slice(0, 8)
         .map((g) => (g.w ? "W" : "L"))
         .join("");
@@ -188,8 +193,8 @@ function overlayBuild(view = "select", players = {}) {
   const build = {
     champ: lolChampionName(BUILD_STATE.champId),
     icon: lolChampionIconUrl(BUILD_STATE.champId),
-    role: BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.position] || "",
-    source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `Popular on OP.GG, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
+    role: buildModeLabel(),
+    source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
     status: imported ? "Runes, spells and items imported"
       : BUILD_STATE.importing ? "Importing..."
       : BUILD_STATE.locked ? (buildImportEnabled() ? "" : "Import it from Current Lobby")
@@ -253,6 +258,7 @@ function overlayMyRecord(me) {
 
 function overlaySelectNote() {
   if (typeof BUILD_STATE === "undefined" || BUILD_STATE.build) return "";
+  if (BUILD_STATE.none) return BUILD_STATE.none;
   if (!BUILD_STATE.champId) return "Pick a champion to see its build";
   if (BUILD_STATE.error) return `OP.GG does not answer, trying again...`;
   return BUILD_STATE.loading ? `Loading the ${lolChampionName(BUILD_STATE.champId)} build...` : "";
@@ -263,7 +269,11 @@ function overlayModel(view, data) {
   // Champion select fills the loading screen until the game's own list is there.
   const fits = phase === view || (view === "game" && phase === "select");
   const team = (list) => (fits ? (list || []).filter((p) => !p.isBot || p.championId).slice(0, 5) : []);
-  const allies = team(data && data.allies), enemies = team(data && data.enemies);
+  const mode = fits && typeof lobbyMode === "function" ? lobbyMode(data) : null;
+  // Teamfight Tactics runs in the same client and game, but nothing here is about it: an empty overlay stays away.
+  if (mode && mode.group === "tft") return { view, title: "", allyTitle: "", enemyTitle: "", allies: [], enemies: [], build: null };
+  const arena = !!mode && mode.group === "arena";
+  const allies = team(data && data.allies), enemies = arena ? [] : team(data && data.enemies);
   const custom = /custom/i.test((data && data.gameMode) || "");
   const model = {
     view,
@@ -274,6 +284,7 @@ function overlayModel(view, data) {
     enemies: enemies.map(overlayRowFor),
     build: view === "lobby" ? null : overlayBuild(view, { me: allies.find((p) => p.isMe), enemies }),
   };
+  if (model.title && mode && window._lcuPhase !== "ReadyCheck") model.title += `: ${mode.name}`;
   const show = (part) => overlayShows(view, part);
   const rows = model.allies.concat(model.enemies);
   if (view === "lobby") {

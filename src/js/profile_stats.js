@@ -24,7 +24,12 @@ function isRemakeMatch(m) {
 }
 
 function isRiftMatch(m) {
-  return !["ARAM", "Arena", "Co-op vs AI", "Other modes"].includes(m.queue) && m.map !== "Howling Abyss";
+  return !["ARAM", "ARAM: Mayhem", "Arena", "Co-op vs AI", "Other modes"].includes(m.queue) && m.map !== "Howling Abyss";
+}
+
+// "Other modes" is a group for the statistics; one game has a name.
+function matchModeName(m) {
+  return m.queue === "Other modes" && typeof lolMode === "function" ? lolMode(m.queueId, m.gameType).name : m.queue || "Normal";
 }
 
 const isBotMatch = (m) => m.queue === "Co-op vs AI";
@@ -226,7 +231,7 @@ function playstyleBadges(s) {
 const STATS_ROLE_NAMES = { TOP: "Top", JUNGLE: "Jungle", MID: "Mid", ADC: "Bot", SUPPORT: "Support" };
 const STATS_ROLE_ICON_KEYS = { TOP: "top", JUNGLE: "jungle", MID: "middle", ADC: "bottom", SUPPORT: "utility" };
 const STATS_QUEUES = [
-  ["SOLO", "Ranked Solo"], ["FLEX", "Ranked Flex"], ["FIVES", "Ranked 5s"], ["NORMAL", "Normal"], ["ARAM", "ARAM"], ["ARENA", "Arena"], ["OTHER", "Other modes"], ["BOTS", "Co-op vs AI"], ["CUSTOM", "Custom"],
+  ["SOLO", "Ranked Solo"], ["FLEX", "Ranked Flex"], ["FIVES", "Ranked 5s"], ["NORMAL", "Normal"], ["ARAM", "ARAM"], ["MAYHEM", "ARAM: Mayhem"], ["ARENA", "Arena"], ["OTHER", "Other modes"], ["BOTS", "Co-op vs AI"], ["CUSTOM", "Custom"],
 ];
 
 const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;

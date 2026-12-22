@@ -20,9 +20,11 @@ namespace LoLRandomizer
         private static readonly object _matchStoreLock = new object();
         private static readonly Regex RiotMatchIdRe = new Regex(@"^[A-Z0-9]{2,6}_\d{5,15}$", RegexOptions.Compiled);
         private static readonly Regex PuuidRe = new Regex(@"^[A-Za-z0-9_-]{40,100}$", RegexOptions.Compiled);
+        private static readonly Regex ClientPuuidRe = new Regex(@"^[A-Za-z0-9_-]{36,100}$", RegexOptions.Compiled); // the client's own are shorter
         private const int MatchStorePerPlayerCap = 1500;      // newest games kept per player
         private const long MatchStoreTotalCapBytes = 200L * 1024 * 1024;
         private const int MatchPageIdsBatch = 100;            // ids asked from Riot per page
+        private const int AfterClientStart = 1000000;         // page positions from here on count in Riot's list, before it in the client's
         private const int MatchPageMaxDownloads = 20;         // match downloads per page
         private static bool _proxyHasMatchIds = true;         // false once the Worker answers 404 (older Worker)
 
@@ -42,7 +44,7 @@ namespace LoLRandomizer
 
         private static string GetMatchStorePath(string puuid)
         {
-            if (string.IsNullOrEmpty(puuid) || !PuuidRe.IsMatch(puuid)) return null;
+            if (string.IsNullOrEmpty(puuid) || !ClientPuuidRe.IsMatch(puuid)) return null;
             return Path.Combine(GetMatchStoreDir(), puuid + ".json");
         }
 
@@ -181,7 +183,7 @@ namespace LoLRandomizer
             Task.Run(() =>
             {
                 var ser = NewBigSerializer();
-                var matches = PuuidRe.IsMatch(puuid) ? SortedNewestFirst(LoadMatchStore(puuid).Values) : new List<Dictionary<string, object>>();
+                var matches = ClientPuuidRe.IsMatch(puuid) ? SortedNewestFirst(LoadMatchStore(puuid).Values) : new List<Dictionary<string, object>>();
                 PostToWeb(ser.Serialize(new Dictionary<string, object> {
                     { "storedMatchesType", "stored" }, { "puuid", puuid }, { "matches", matches }
                 }));
@@ -246,12 +248,23 @@ namespace LoLRandomizer
             int start = 0;
             if (parts.Length > 2) int.TryParse(parts[2].Trim(), out start);
             if (start < 0) start = 0;
-            if (!PuuidRe.IsMatch(puuid) || !Regex.IsMatch(region, "^[a-z0-9]{2,5}$"))
+            if (!ClientPuuidRe.IsMatch(puuid) || !Regex.IsMatch(region, "^[a-z0-9]{2,5}$"))
                 throw new ArgumentException("Invalid match page request.");
             // The League client answers first while it has games for this range; then the proxy.
-            string fromClient = null;
-            try { fromClient = TryLcuMatchPageJson(ser, region, puuid, start); } catch (Exception ex) { AppLog.Swallowed(ex); }
-            if (fromClient != null) return fromClient;
+            // Riot leaves some games out that the client has, so its list is walked from its own beginning.
+            bool afterClient = start >= AfterClientStart;
+            if (!afterClient)
+            {
+                string fromClient = null;
+                try { fromClient = TryLcuMatchPageJson(ser, region, puuid, start); } catch (Exception ex) { AppLog.Swallowed(ex); }
+                if (fromClient != null) return fromClient;
+                afterClient = start > 0 && IsMyAccount(puuid);
+                if (afterClient) start = AfterClientStart;
+            }
+            int offset = afterClient ? AfterClientStart : 0;
+            start -= offset;
+            if (!PuuidRe.IsMatch(puuid)) // the proxy did not answer when your account was looked up
+                return ser.Serialize(new Dictionary<string, object> { { "matchPageType", "error" }, { "error", "The Riot API proxy does not answer. Try again in a moment." } });
             if (!_useProxy || string.IsNullOrEmpty(_proxyUrl))
                 return ser.Serialize(new Dictionary<string, object> { { "matchPageType", "error" }, { "error", "Turn on the Riot API proxy in Settings to load more games." } });
 
@@ -277,7 +290,7 @@ namespace LoLRandomizer
                 }
             }
 
-            if (ids == null) return BuildLegacyMatchPageJson(ser, q, puuid, start, store);
+            if (ids == null) return BuildLegacyMatchPageJson(ser, q, puuid, start, offset, store);
 
             // 2) Walk the ids in Riot's order: saved games are free, others are downloaded (at most 20 per page).
             var toFetch = new List<string>();
@@ -330,7 +343,7 @@ namespace LoLRandomizer
             }
 
             return ser.Serialize(new Dictionary<string, object> {
-                { "matchPageType", "page" }, { "puuid", puuid }, { "start", start }, { "nextStart", nextStart },
+                { "matchPageType", "page" }, { "puuid", puuid }, { "start", start + offset }, { "nextStart", nextStart + offset },
                 { "done", done }, { "failed", failed }, { "fromDisk", page.Count - (toFetch.Count - failed) }, { "downloaded", toFetch.Count - failed },
                 { "matches", page }
             });
@@ -338,7 +351,7 @@ namespace LoLRandomizer
 
         // Older Worker without /api/match-ids: page by start/count. The cursor moves by the page size
         // (not by how many games came back), so a failed download can never make pages overlap.
-        private static string BuildLegacyMatchPageJson(JavaScriptSerializer ser, string q, string puuid, int start, Dictionary<string, Dictionary<string, object>> store)
+        private static string BuildLegacyMatchPageJson(JavaScriptSerializer ser, string q, string puuid, int start, int offset, Dictionary<string, Dictionary<string, object>> store)
         {
             var root = ser.Deserialize<Dictionary<string, object>>(ProxyGetJson("/api/matches" + q + "&start=" + start + "&count=20", 45000));
             var matches = MatchesOf(root);
@@ -346,7 +359,7 @@ namespace LoLRandomizer
             int nextStart = start + 20;
             if (root != null && root.ContainsKey("nextStart")) int.TryParse(root["nextStart"].ToString(), out nextStart);
             return ser.Serialize(new Dictionary<string, object> {
-                { "matchPageType", "page" }, { "puuid", puuid }, { "start", start }, { "nextStart", nextStart },
+                { "matchPageType", "page" }, { "puuid", puuid }, { "start", start + offset }, { "nextStart", nextStart + offset },
                 { "done", matches.Count == 0 }, { "failed", 0 }, { "fromDisk", 0 }, { "downloaded", matches.Count },
                 { "matches", matches }
             });

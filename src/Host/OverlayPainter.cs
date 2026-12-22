@@ -297,6 +297,7 @@ namespace LoLRandomizer
                     Write("of " + r.Games + (r.Games == 1 ? " game" : " games"), _body, Muted, fx + 5 + Width(t, _strong) + 5, y + 36);
                 }
                 else if (r.Loading) Write("Loading recent games...", _body, Muted, x + 50, y + 36);
+                else if (r.Rank != "Bot") Write("No recent games found", _body, Muted, x + 50, y + 36);
             }
             return y;
         }

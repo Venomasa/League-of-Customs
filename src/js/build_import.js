@@ -12,7 +12,9 @@ const BUILD_STATE = {
   champId: 0,
   champKey: null, // OP.GG key, e.g. MONKEY_KING
   position: null, // top | jungle | mid | adc | support
-  mode: null, // ranked | aram | urf
+  mode: null, // ranked | aram: which OP.GG numbers are used
+  gameMode: null, // what is really played, from lolMode()
+  none: "", // why there is no build in this mode
   locked: false,
   build: null,
   loading: false,
@@ -153,15 +155,32 @@ function lcuToOpggPosition(assigned, champ) {
   return (lane && laneMap[lane]) || "mid";
 }
 
-function opggModeFromGameMode(gameMode, benchEnabled) {
-  const gm = (gameMode || "").toUpperCase();
-  if (gm === "CHERRY") return null; // Arena: its items and augments are not Summoner's Rift's
-  if (gm === "ARAM" || benchEnabled) return "aram";
-  if (gm === "URF" || gm === "ARURF") return "urf";
-  return "ranked";
+// The mode of champion select or a running game. Before the client names it, a bench of champions means ARAM.
+function buildGameMode(data) {
+  const id = data.modeId !== undefined ? data.modeId : data.gameMode;
+  return lolMode(data.queueId, id || (data.benchEnabled && !data.mapId ? "ARAM" : ""), data.mapId);
+}
+
+// No build is shown or imported where the numbers would be those of another mode.
+function buildNoneText(mode) {
+  if (mode.group === "arena") return "No builds for Arena: Riot does not allow its win rates";
+  return `No build statistics for ${mode.name}`;
 }
 
 const POSITION_LABELS = { top: "Top", jungle: "Jungle", mid: "Mid", adc: "ADC", support: "Support" };
+
+// The lane, or the mode where there are none.
+function buildModeLabel() {
+  if (BUILD_STATE.mode === "aram") return "ARAM";
+  return POSITION_LABELS[BUILD_STATE.lane || BUILD_STATE.position] || "";
+}
+
+// Modes without numbers of their own borrow those of the closest one, and it says so.
+function buildBorrowedFrom() {
+  const m = BUILD_STATE.gameMode;
+  if (!m) return "";
+  return m.group === "mayhem" ? "normal ARAM" : m.group === "special" ? "normal games" : "";
+}
 
 // Turn the parsed OP.GG tree into the build shape the UI and importer use.
 function buildFromOpgg(root) {
@@ -265,6 +284,8 @@ function resetBuildState() {
   BUILD_STATE.champKey = null;
   BUILD_STATE.position = null;
   BUILD_STATE.mode = null;
+  BUILD_STATE.gameMode = null;
+  BUILD_STATE.none = "";
   BUILD_STATE.locked = false;
   BUILD_STATE.build = null;
   BUILD_STATE.error = null;
@@ -285,11 +306,19 @@ function buildStateKey() {
 function handleMyChampSelect(data) {
   if (!data || !data.inChampSelect) return;
   const champ = lolChampionById(data.championId);
-  const mode = opggModeFromGameMode(data.gameMode, data.benchEnabled);
+  const gameMode = buildGameMode(data);
+  const mode = gameMode.build;
   if (!champ || !mode) {
-    if (BUILD_STATE.champId) resetBuildState();
+    const none = mode ? "" : buildNoneText(gameMode);
+    if (BUILD_STATE.champId || none !== BUILD_STATE.none) {
+      resetBuildState();
+      BUILD_STATE.none = none;
+      renderBuildPanel();
+    }
     return;
   }
+  BUILD_STATE.gameMode = gameMode;
+  BUILD_STATE.none = "";
   const key = opggChampionKey(champ);
   const position = mode === "ranked" ? lcuToOpggPosition(data.assignedPosition, champ) : "mid";
   const changed = key !== BUILD_STATE.champKey || position !== BUILD_STATE.position || mode !== BUILD_STATE.mode;
@@ -315,8 +344,10 @@ function ensureBuildForGame(data) {
   if (BUILD_STATE.champId || !data || /loading/i.test(data.gameMode || "") || !["GameStart", "InProgress", "Reconnect"].includes(data.phase)) return;
   const me = (data.allies || []).concat(data.enemies || []).find((p) => p.isMe);
   const champ = me && lolChampionById(me.championId);
-  const mode = champ && opggModeFromGameMode(data.gameMode, false);
+  const gameMode = champ && buildGameMode(data);
+  const mode = gameMode && gameMode.build;
   if (!mode) return;
+  BUILD_STATE.gameMode = gameMode;
   BUILD_STATE.champId = Number(champ.key);
   BUILD_STATE.champKey = opggChampionKey(champ);
   BUILD_STATE.position = mode === "ranked" ? lcuToOpggPosition(me.assignedPosition || me.role, champ) : "mid";
@@ -419,19 +450,21 @@ function importCurrentBuild(isAuto) {
     blocks[0] = Object.assign({}, blocks[0], { type: `Starter Items | Skills: ${b.skillMax.join(" > ")}` });
   }
 
+  const spellbook = BUILD_STATE.gameMode && BUILD_STATE.gameMode.id === "ULTBOOK";
   const payload = {
     championName: champ.name,
     championId: Number(champ.key),
     primaryTreeId: b.runes.primaryTreeId,
     secondaryTreeId: b.runes.secondaryTreeId,
     selectedPerkIds: [...b.runes.primary, ...b.runes.secondary, ...b.runes.shards],
-    spell1Id: b.spells[0] || 0,
-    spell2Id: b.spells[1] || 0,
+    // Ultimate Spellbook replaces the summoner spells.
+    spell1Id: spellbook ? 0 : b.spells[0] || 0,
+    spell2Id: spellbook ? 0 : b.spells[1] || 0,
     starterId: b.starter[0] || 0,
     bootsId: b.boots[0] || 0,
     coreItemIds: b.core,
     itemBlocks: blocks,
-    setTitle: `LoC: ${champ.name} ${POSITION_LABELS[BUILD_STATE.lane || BUILD_STATE.position] || ""} (OP.GG)`.trim(),
+    setTitle: `LoC: ${champ.name} ${buildModeLabel()} (OP.GG)`,
     skipHover: true,
     replacePageId: 0,
   };
@@ -498,13 +531,14 @@ function renderBuildPanel() {
   if (!panel) return;
   const champ = lolChampionById(BUILD_STATE.champId);
   if (!champ) {
-    panel.style.display = "none";
-    panel.innerHTML = "";
+    panel.style.display = BUILD_STATE.none ? "block" : "none";
+    panel.innerHTML = BUILD_STATE.none ? `<div class="bi-empty">${escapeHtml(BUILD_STATE.none)}</div>` : "";
     return;
   }
   panel.style.display = "block";
   const icon = lolChampionIconUrl(champ.key);
-  const posLabel = BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.lane || BUILD_STATE.position] || "";
+  const posLabel = buildModeLabel();
+  const borrowed = buildBorrowedFrom();
   const b = BUILD_STATE.build;
 
   let status = "";
@@ -535,6 +569,7 @@ function renderBuildPanel() {
     };
     body = `
       ${BUILD_STATE.savedDays !== null ? `<div class="bi-few">OP.GG does not answer right now. This is the build saved ${BUILD_STATE.savedDays < 1 ? "today" : BUILD_STATE.savedDays === 1 ? "yesterday" : `${BUILD_STATE.savedDays} days ago`}.</div>` : ""}
+      ${borrowed ? `<div class="bi-few">There are no build statistics for ${escapeHtml(BUILD_STATE.gameMode.name)}. This is the build from ${borrowed}.</div>` : ""}
       ${few ? `<div class="bi-few">Only ${Number(b.games).toLocaleString()} games of ${escapeHtml(champ.name)} ${escapeHtml(posLabel)} on this patch, so treat this build as a hint.</div>` : ""}
       <div class="bi-grid">
         <div class="bi-section">
@@ -577,5 +612,5 @@ if (typeof window !== "undefined") {
 
 // Node test hook (ignored in the app)
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { parseOpggToolText, buildFromOpgg, opggChampionKey, lcuToOpggPosition, opggModeFromGameMode };
+  module.exports = { parseOpggToolText, buildFromOpgg, opggChampionKey, lcuToOpggPosition };
 }

@@ -69,7 +69,7 @@ function matchImageModel(m, data) {
     owner: { name: (profile && profile.gameName) || (me && me.name) || "", tag: (profile && profile.tagLine) || (me && me.tag) || "" },
     championId: Number(m.championId) || 0, champion: m.championName || "",
     vision: showsVision(players),
-    meta: [m.queue || "", `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`, time ? new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""].filter(Boolean).join(" \u2022 "),
+    meta: [matchModeName(m), `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`, time ? new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""].filter(Boolean).join(" \u2022 "),
     matchId: isRiotMatchId(m.gameId) ? m.gameId : "",
     rated, me, facts, teams, minutes, total: players.length,
     runes: (me && me.runes) || m.runes || null,

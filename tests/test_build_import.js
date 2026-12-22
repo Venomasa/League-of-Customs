@@ -20,5 +20,4 @@ assert.strictEqual(m.opggChampionKey({ id: "AurelionSol" }), "AURELION_SOL");
 assert.strictEqual(m.opggChampionKey({ id: "KSante" }), "KSANTE");
 assert.strictEqual(m.lcuToOpggPosition("utility"), "support");
 assert.strictEqual(m.lcuToOpggPosition("", { lanes: ["Jungle"] }), "jungle");
-assert.strictEqual(m.opggModeFromGameMode("ARAM"), "aram");
 console.log("build_import: ok");

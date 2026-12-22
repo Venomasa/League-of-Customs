@@ -23,7 +23,7 @@ namespace LoLRandomizer
                 try
                 {
                     string region = parts[0].Trim().ToLowerInvariant();
-                    if (parts.Length == 3 && PuuidRe.IsMatch(puuid) && Regex.IsMatch(region, "^[a-z0-9]{2,5}$"))
+                    if (parts.Length == 3 && ClientPuuidRe.IsMatch(puuid) && Regex.IsMatch(region, "^[a-z0-9]{2,5}$"))
                         done = CompleteMatchPlayers(region, puuid, parts[2].Split(','));
                 }
                 catch (Exception ex) { AppLog.Swallowed(ex); }

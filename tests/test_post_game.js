@@ -4,10 +4,18 @@ const assert = require("assert");
 const SRC = path.join(__dirname, "..", "src", "js");
 const { loadScripts } = require("./helpers/browser_sandbox");
 const assets = loadScripts(["lol_data.js", "lol_assets.js"]);
-Object.assign(global, { lolAssignRoles: assets.lolAssignRoles, lolProvenRole: assets.lolProvenRole });
+Object.assign(global, { lolAssignRoles: assets.lolAssignRoles, lolProvenRole: assets.lolProvenRole, lolMode: assets.lolMode });
 const m = require(path.join(SRC, "post_game.js"));
 const fx = require(path.join(__dirname, "fixtures", "post_game_fixture.js"));
 const me = fx.pu("Tester");
+// ARAM: Mayhem (KIWI is Riot's name for it) has no lanes, wards or dragons to talk about.
+{
+  const g = m.mergeGameSources(null, Object.assign({}, fx.matchDetails(), { queueId: 2400, gameMode: "KIWI" }));
+  assert.ok(g.players.every((p) => !p.role));
+  const r = m.analyzeGame(g, me);
+  assert.strictEqual(r.opponent, null);
+  assert.ok(!r.tips.some((t) => /vision|control ward|dragon|jungler|CS\/min/i.test(t.text)), JSON.stringify(r.tips));
+}
 for (const [label, eog, game] of [["details+eog", fx.eogBlock(), fx.matchDetails()], ["eog only", fx.eogBlock(), null], ["details only", null, fx.matchDetails()]]) {
   const g = m.mergeGameSources(eog, game);
   assert.strictEqual(g.players.length, 10, label);

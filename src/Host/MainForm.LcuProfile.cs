@@ -18,6 +18,7 @@ namespace LoLRandomizer
         {
             public int Port;
             public string Auth, Puuid, GameName, TagLine, Region, PlatformId;
+            public string Id; // Riot's API has another puuid for the same account; everything outside the client goes by that one
             public int Level, IconId;
             public DateTime At;
             public string Base { get { return "https://127.0.0.1:" + Port; } }
@@ -103,7 +104,7 @@ namespace LoLRandomizer
             s.TagLine = LcuStr(me, "tagLine");
             s.Level = LcuInt(me, "summonerLevel");
             s.IconId = LcuInt(me, "profileIconId");
-            if (!PuuidRe.IsMatch(s.Puuid) || s.GameName.Length == 0) return null;
+            if (!ClientPuuidRe.IsMatch(s.Puuid) || s.GameName.Length == 0) return null;
 
             string platform = LcuGet(s.Base + "/lol-platform-config/v1/namespaces/LoginDataPacket/platformId", auth, 2000);
             platform = (platform ?? "").Trim().Trim('"');
@@ -115,6 +116,7 @@ namespace LoLRandomizer
             s.PlatformId = platform;
             s.Region = LcuRegionFromPlatform(platform);
             if (s.Region == null) return null;
+            s.Id = AccountId(s);
             lock (_lcuSessionLock) _lcuSessionCache = s;
             return s;
         }
@@ -133,7 +135,7 @@ namespace LoLRandomizer
                 }
                 PostToWeb(ser.Serialize(new Dictionary<string, object> {
                     { "lcuMeType", "me" }, { "gameName", s.GameName }, { "tagLine", s.TagLine },
-                    { "puuid", s.Puuid }, { "region", s.Region }
+                    { "puuid", s.Id }, { "region", s.Region }
                 }));
             });
         }
@@ -154,7 +156,8 @@ namespace LoLRandomizer
             if (queueId == 440) return "Ranked Flex";
             if (queueId == 710) return "Ranked 5s";
             if (queueId == 450) return "ARAM";
-            if (queueId == 1700 || gameMode == "CHERRY") return "Arena";
+            if (IsMayhemQueue(queueId) || gameMode.StartsWith("KIWI")) return "ARAM: Mayhem";
+            if ((queueId >= 1700 && queueId < 1800) || gameMode == "CHERRY") return "Arena";
             if (queueId == 0) return "Custom";
             if (gameMode == "ARAM" || mapId == 12) return "ARAM";
             return "Normal";
@@ -201,7 +204,8 @@ namespace LoLRandomizer
         }
 
         // A client game (list entry or full detail) in the same shape as the Worker's formatMatch.
-        private static Dictionary<string, object> FormatLcuGame(Dictionary<string, object> g, string puuid, out bool full)
+        // puuid: the player in the client's own numbering, id: how the app knows them.
+        private static Dictionary<string, object> FormatLcuGame(Dictionary<string, object> g, string puuid, string id, out bool full)
         {
             full = false;
             var parts = LcuList(g, "participants");
@@ -263,7 +267,7 @@ namespace LoLRandomizer
                     int pc = LcuInt(pd, "championId");
                     plist.Add(WithQuestItem(new Dictionary<string, object> {
                         { "gameName", pName.Length > 0 ? pName : "Unknown" }, { "tagLine", LcuStr(pl, "tagLine") },
-                        { "puuid", LcuStr(pl, "puuid") },
+                        { "puuid", LcuStr(pl, "puuid") == puuid ? id : LcuStr(pl, "puuid") },
                         { "championId", pc }, { "championName", ResolveChampionNameFromId(pc) },
                         { "teamId", LcuInt(pd, "teamId") }, { "win", LcuBool(ps, "win") },
                         { "kills", LcuInt(ps, "kills") }, { "deaths", LcuInt(ps, "deaths") }, { "assists", LcuInt(ps, "assists") },
@@ -280,7 +284,7 @@ namespace LoLRandomizer
             return WithRemake(WithQuestItem(new Dictionary<string, object> {
                 { "gameId", platform.ToUpperInvariant() + "_" + gameId },
                 { "createdAt", new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(creation).ToString("yyyy-MM-ddTHH:mm:ss.fffZ") },
-                { "map", mapId == 12 ? "Howling Abyss" : "Summoner's Rift" },
+                { "map", mapId == 12 ? "Howling Abyss" : mapId == 30 ? "Arena" : mapId == 453 ? "Classic Rift" : "Summoner's Rift" },
                 { "gameType", gameMode.Length > 0 ? gameMode : "CLASSIC" },
                 { "queue", LcuQueueLabel(queueId, mapId, gameMode) },
                 { "queueId", queueId },
@@ -311,23 +315,21 @@ namespace LoLRandomizer
             }, st), st);
         }
 
-        // One page of a player's history from the client, newest first. Games already on disk are
+        // One page of your own history from the client, newest first. Games already on disk are
         // reused; the rest get their full detail (all ten players) and are saved. Null when the
-        // client has no history for this player; listed = how many games the client returned.
-        private static List<Dictionary<string, object>> LcuMatchPage(LcuSession s, string puuid, int start, out int listed, out int failed)
+        // client has no history; listed = how many games the client returned.
+        private static List<Dictionary<string, object>> LcuMatchPage(LcuSession s, int start, out int listed, out int failed)
         {
             listed = failed = 0;
-            var root = LcuGetDict(s, "/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(puuid) +
+            var root = LcuGetDict(s, "/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(s.Puuid) +
                 "/matches?begIndex=" + start + "&endIndex=" + (start + LcuPageSize), 8000);
             var wrap = LcuDict(root, "games");
             var games = LcuList(wrap, "games");
             if (games == null) return null;
             string platform = LcuStr(root, "platformId");
             listed = games.Count;
-            // Riot policy: somebody else's custom games are not shown.
-            if (puuid != s.Puuid) games = new System.Collections.ArrayList(games.OfType<Dictionary<string, object>>().Where(g => LcuInt(g, "queueId") != 0).ToArray());
 
-            var store = LoadMatchStore(puuid);
+            var store = LoadMatchStore(s.Id);
             var page = new Dictionary<string, object>[games.Count];
             var missing = new List<int>();
             for (int i = 0; i < games.Count; i++)
@@ -355,16 +357,17 @@ namespace LoLRandomizer
                     if (detail != null)
                     {
                         if (LcuStr(detail, "platformId").Length == 0) detail["platformId"] = listGame["platformId"];
-                        m = FormatLcuGame(detail, puuid, out full);
+                        m = FormatLcuGame(detail, s.Puuid, s.Id, out full);
                     }
-                    if (m == null) m = FormatLcuGame(listGame, puuid, out full);
+                    if (m == null) m = FormatLcuGame(listGame, s.Puuid, s.Id, out full);
                 }
                 catch (Exception ex) { AppLog.Swallowed(ex); }
                 if (m == null || (page[i] != null && !full)) return; // a saved game beats a short list entry
                 page[i] = m;
-                if (full) lock (fresh) fresh.Add(m);
+                // Also without the other players: nobody but the client has ARAM: Mayhem games, and not for long.
+                lock (fresh) fresh.Add(m);
             });
-            if (fresh.Count > 0) SaveMatchesToStore(puuid, fresh);
+            if (fresh.Count > 0) SaveMatchesToStore(s.Id, fresh);
             failed = page.Count(m => m == null);
             return page.Where(m => m != null).ToList();
         }
@@ -428,26 +431,14 @@ namespace LoLRandomizer
             var s = GetLcuSession();
             if (s == null || s.Region != region) return null;
 
-            bool isMe = string.Equals(name, s.GameName, StringComparison.OrdinalIgnoreCase) && string.Equals(tag, s.TagLine, StringComparison.OrdinalIgnoreCase);
-            string puuid = s.Puuid, gameName = s.GameName, tagLine = s.TagLine;
+            // Only your own: the client knows other players by another puuid than Riot's API, which has the rest of their games.
+            if (!string.Equals(name, s.GameName, StringComparison.OrdinalIgnoreCase) || !string.Equals(tag, s.TagLine, StringComparison.OrdinalIgnoreCase)) return null;
+            string gameName = s.GameName, tagLine = s.TagLine;
             int level = s.Level, icon = s.IconId;
-            if (!isMe)
-            {
-                var sum = LcuGetDict(s, "/lol-summoner/v1/summoners?name=" + Uri.EscapeDataString(name + "#" + tag), 4000);
-                if (sum == null) return null;
-                gameName = LcuStr(sum, "gameName");
-                tagLine = LcuStr(sum, "tagLine");
-                if (!string.Equals(gameName, name, StringComparison.OrdinalIgnoreCase) || !string.Equals(tagLine, tag, StringComparison.OrdinalIgnoreCase)) return null;
-                puuid = LcuStr(sum, "puuid");
-                level = LcuInt(sum, "summonerLevel");
-                icon = LcuInt(sum, "profileIconId");
-                if (!PuuidRe.IsMatch(puuid)) return null;
-            }
-
             int listed, failed;
-            var matches = LcuMatchPage(s, puuid, 0, out listed, out failed);
-            // The client may list nothing for someone else even though they have games.
-            if (matches == null || (listed == 0 && !isMe)) return null;
+            var matches = LcuMatchPage(s, 0, out listed, out failed);
+            // Right after the login the client lists nothing yet. The page asks for the new games again later.
+            if (matches == null || listed == 0) return null;
 
             var champs = matches
                 .GroupBy(m => Convert.ToInt32(m["championId"]))
@@ -465,14 +456,14 @@ namespace LoLRandomizer
 
             var profile = new Dictionary<string, object> {
                 { "profileType", "riot_proxy" }, { "source", "client" },
-                { "gameName", gameName }, { "tagLine", tagLine }, { "puuid", puuid }, { "region", region },
+                { "gameName", gameName }, { "tagLine", tagLine }, { "puuid", s.Id }, { "region", region },
                 { "level", Math.Max(1, level) },
                 { "iconUrl", "https://ddragon.leagueoflegends.com/cdn/" + _latestVerifiedLeaguePatch + "/img/profileicon/" + Math.Max(1, icon) + ".png" },
                 { "soloMedalUrl", "" }, { "flexMedalUrl", "" },
                 { "champions", champs }, { "matches", matches },
-                { "masteries", LcuMasteries(s, puuid, isMe, 6) }
+                { "masteries", LcuMasteries(s, s.Puuid, true, 6) }
             };
-            foreach (var kv in LcuRankedFields(s, puuid)) profile[kv.Key] = kv.Value;
+            foreach (var kv in LcuRankedFields(s, s.Puuid)) profile[kv.Key] = kv.Value;
             return NewBigSerializer().Serialize(profile);
         }
 
@@ -480,9 +471,9 @@ namespace LoLRandomizer
         private static string TryLcuMatchPageJson(JavaScriptSerializer ser, string region, string puuid, int start)
         {
             var s = GetLcuSession();
-            if (s == null || s.Region != region) return null;
+            if (s == null || s.Region != region || puuid != s.Id) return null;
             int listed, failed;
-            var matches = LcuMatchPage(s, puuid, start, out listed, out failed);
+            var matches = LcuMatchPage(s, start, out listed, out failed);
             if (matches == null || listed == 0) return null;
             return ser.Serialize(new Dictionary<string, object> {
                 { "matchPageType", "page" }, { "puuid", puuid }, { "start", start }, { "nextStart", start + listed },
@@ -557,23 +548,6 @@ namespace LoLRandomizer
                 { "gameDetailType", "riot_proxy" }, { "source", "client" }, { "gameId", p[0].Trim() },
                 { "gameDuration", dur }, { "gameCreation", LcuLong(g, "gameCreation") }, { "teams", teams },
                 { "queueId", LcuInt(g, "queueId") }, { "mapId", LcuInt(g, "mapId") }, { "gameMode", LcuStr(g, "gameMode") }
-            });
-        }
-
-        // After a game, save your newest games to disk in the background (a few local requests).
-        private static void SyncMyRecentMatchesFromLcu()
-        {
-            Task.Run(() =>
-            {
-                try
-                {
-                    System.Threading.Thread.Sleep(15000); // the client needs a moment to list the finished game
-                    var s = GetLcuSession();
-                    if (s == null) return;
-                    int listed, failed;
-                    LcuMatchPage(s, s.Puuid, 0, out listed, out failed);
-                }
-                catch (Exception ex) { AppLog.Swallowed(ex); }
             });
         }
     }

@@ -2,7 +2,25 @@
 
 All notable changes to **League of Customs** are documented here.
 
-## [Unreleased]
+## [v0.8.4] — 2026-12-22
+
+### Your Games
+- **ARAM: Mayhem games count now.** Riot's API leaves them out, so they are read from your League client and saved on your PC. They have their own filter and their own row in Stats. The client only keeps recent games, so older Mayhem games that were never saved cannot be brought back.
+- **The app did not recognise you when the League client was open.** The client and Riot's API number the same account differently. The two are now linked, so your profile, saved games and the ME button work with the client open.
+- **After every game your recent games update by themselves,** also when you skip the end screen. After a ranked game your rank and LP update too.
+- **When the app opens it loads your profile and looks for new games,** including those you played while it was closed. Without a default profile it opens your last account.
+
+### Game Modes
+- The overlay, Current Lobby, Post-Game and your statistics now tell the modes apart: Summoner's Rift, ARAM, ARAM: Mayhem, Arena, URF, Classic Rift, Teamfight Tactics and the other special modes.
+- **ARAM: Mayhem** uses the build from normal ARAM and says so. Modes without build statistics (Arena, URF and others) say that instead of showing a Summoner's Rift build.
+- Players are compared on games of the same mode. With too few of those, the closest modes are added, never Summoner's Rift games for an ARAM.
+- No lanes, wards or dragons in modes that have none. Arena keeps your own team together, and there is no overlay in Teamfight Tactics.
+- Ranked Flex shows the flex rank.
+- Other players' ARAM: Mayhem games are not shown, because Riot keeps them private.
+- Item sets imported in ARAM are no longer called "Mid".
+
+### Lobby
+- **Somebody who joins your lobby gets their games, not only their rank.** The League client often has no games for them in the first seconds. That empty answer was kept, so their data only came after restarting the app. It now asks again by itself, in the overlay and in Current Lobby.
 
 ## [v0.8.3] — 2026-12-22
 

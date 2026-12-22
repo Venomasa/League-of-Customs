@@ -544,6 +544,7 @@ namespace LoLRandomizer
                         }
                         else
                         {
+                            NoteApiAccount(json);
                             StoreMatchesFromProfileJson(json);
                         }
                         PostToWeb(json);
@@ -610,6 +611,10 @@ namespace LoLRandomizer
                         }
                         catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                     });
+                }
+                else if (msg == "get-my-games")
+                {
+                    HandleMyGamesRequest();
                 }
                 else if (msg == "get-lcu-me")
                 {
