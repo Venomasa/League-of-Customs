@@ -6,7 +6,9 @@
 // numbers (CS, wards, playstyle) leave out ARAM and Arena, and small samples say so.
 // ============================================================================
 
-const REAL_GAME_MIN_SECONDS = 300; // shorter games are remakes
+// Riot marks remakes itself (m.remake). Only games saved without that mark are judged by length:
+// a remake is over within four minutes, while a team can already have surrendered a real game soon after.
+const REMAKE_MAX_SECONDS = 240;
 const PLAYSTYLE_MIN_GAMES = 10;
 const STATS_ROLES = ["TOP", "JUNGLE", "MID", "ADC", "SUPPORT"];
 
@@ -16,8 +18,9 @@ function matchSeconds(m) {
 
 // Unknown length (0) is not treated as a remake.
 function isRemakeMatch(m) {
+  if (m && typeof m.remake === "boolean") return m.remake;
   const s = matchSeconds(m);
-  return s > 0 && s < REAL_GAME_MIN_SECONDS;
+  return s > 0 && s < REMAKE_MAX_SECONDS;
 }
 
 function isRiftMatch(m) {
@@ -32,10 +35,8 @@ function normalizeStatsRole(position) {
   return STATS_ROLES.includes(p) ? p : null;
 }
 
-// Kill participation of one game in percent, or null when it can't be known.
-function matchKillParticipation(m, puuid) {
-  const given = typeof m.killParticipation === "number" ? m.killParticipation : m.kp;
-  if (typeof given === "number" && !isNaN(given)) return given > 1 ? given : given * 100;
+// Kills of the player's team in one game, or null when the players are not known.
+function matchTeamKills(m, puuid) {
   const parts = Array.isArray(m.participants) ? m.participants : [];
   const me =
     parts.find((p) => puuid && p.puuid === puuid) ||
@@ -43,7 +44,14 @@ function matchKillParticipation(m, puuid) {
       (p) => p.championName === m.championName && (p.kills || 0) === (m.kills || 0) && (p.deaths || 0) === (m.deaths || 0),
     );
   if (!me) return null;
-  const teamKills = parts.filter((p) => p.teamId === me.teamId).reduce((s, p) => s + (p.kills || 0), 0);
+  return parts.filter((p) => p.teamId === me.teamId).reduce((s, p) => s + (p.kills || 0), 0);
+}
+
+// Kill participation of one game in percent, or null when it can't be known.
+function matchKillParticipation(m, puuid) {
+  const given = typeof m.killParticipation === "number" ? m.killParticipation : m.kp;
+  if (typeof given === "number" && !isNaN(given)) return given > 1 ? given : given * 100;
+  const teamKills = matchTeamKills(m, puuid);
   return teamKills > 0 ? Math.min(100, (((m.kills || 0) + (m.assists || 0)) / teamKills) * 100) : null;
 }
 
@@ -112,7 +120,7 @@ function summarizeMatches(matches, puuid) {
   };
   STATS_ROLES.forEach((r) => (out.roles[r] = emptyTally()));
   const champs = {};
-  let kpSum = 0, kpGames = 0;
+  let kpOwn = 0, kpTeam = 0, kpKnown = false;
 
   real.forEach((m) => {
     addToTally(out.total, m);
@@ -132,13 +140,18 @@ function summarizeMatches(matches, puuid) {
     if ((m.damageDealt || 0) > (out.bestDamage ? out.bestDamage.damageDealt : 0)) out.bestDamage = m;
 
     const kp = matchKillParticipation(m, puuid);
-    if (kp !== null) {
-      kpSum += kp;
-      kpGames++;
+    if (kp) {
+      // A total like every other rate here (and on OP.GG): a 5-kill game weighs less than a 50-kill one.
+      const own = (m.kills || 0) + (m.assists || 0);
+      kpOwn += own;
+      kpTeam += own / (kp / 100);
+    } else if (kp === 0) {
+      kpTeam += matchTeamKills(m, puuid) || 0;
     }
+    if (kp !== null) kpKnown = true;
   });
 
-  if (kpGames) out.killParticipation = Math.round(kpSum / kpGames);
+  if (kpKnown) out.killParticipation = kpTeam ? Math.round((kpOwn / kpTeam) * 100) : 0;
   out.champions = Object.values(champs).sort((a, b) => b.games - a.games || b.wins - a.wins);
   if (real.length) {
     out.streak.win = real[0].win === true;
@@ -181,7 +194,7 @@ function playstyleBadges(s) {
 const STATS_ROLE_NAMES = { TOP: "Top", JUNGLE: "Jungle", MID: "Mid", ADC: "Bot", SUPPORT: "Support" };
 const STATS_ROLE_ICON_KEYS = { TOP: "top", JUNGLE: "jungle", MID: "middle", ADC: "bottom", SUPPORT: "utility" };
 const STATS_QUEUES = [
-  ["SOLO", "Ranked Solo"], ["FLEX", "Ranked Flex"], ["NORMAL", "Normal"], ["ARAM", "ARAM"], ["ARENA", "Arena"], ["CUSTOM", "Custom"],
+  ["SOLO", "Ranked Solo"], ["FLEX", "Ranked Flex"], ["FIVES", "Ranked 5s"], ["NORMAL", "Normal"], ["ARAM", "ARAM"], ["ARENA", "Arena"], ["CUSTOM", "Custom"],
 ];
 
 const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;

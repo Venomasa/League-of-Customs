@@ -18,7 +18,9 @@ const SCOUT_STATE = {
 };
 
 const SCOUT_TTL_MS = 3 * 60 * 1000;
-const REMAKE_SECONDS = 300;
+const REMAKE_SECONDS = 240;
+// g.r: Riot's own remake mark, sent by the client. The length is a safety net.
+const isScoutRemake = (g) => g.r === true || Number(g.d) < REMAKE_SECONDS;
 
 // Platform (EUW1, NA1...) -> region code used by the Profile page selector.
 const PLATFORM_TO_REGION = {
@@ -50,14 +52,14 @@ function scoutCurrentRegion() {
 // Queues that are comparable with the one being played. Ranked stats are judged on
 // ranked games, ARAM on ARAM, normals on Summoner's Rift games.
 const QUEUE_GROUPS = {
-  ranked: { label: "Ranked", ids: [420, 440] },
+  ranked: { label: "Ranked", ids: [420, 440, 710] },
   rift: { label: "SR", ids: [400, 420, 430, 440, 480, 490] },
   aram: { label: "ARAM", ids: [450, 100] },
 };
 
 function queueGroupFor(queueId) {
   const q = Number(queueId) || 0;
-  if (q === 420 || q === 440) return "ranked";
+  if (q === 420 || q === 440 || q === 710) return "ranked";
   if (q === 450 || q === 100) return "aram";
   if ([400, 430, 480, 490].includes(q)) return "rift";
   return null;
@@ -67,7 +69,7 @@ function queueGroupFor(queueId) {
 const MIN_QUEUE_SAMPLE = 6;
 
 function analyzeScout(games, championId, mastery, queueId) {
-  const all = (games || []).filter((g) => Number(g.d) >= REMAKE_SECONDS).sort((a, b) => Number(b.t) - Number(a.t));
+  const all = (games || []).filter((g) => !isScoutRemake(g)).sort((a, b) => Number(b.t) - Number(a.t));
   let valid = all;
   let scope = "All";
   const group = queueGroupFor(queueId);
@@ -215,6 +217,8 @@ function requestScouting(lobbyData) {
   const enemies = lobbyData.enemies || [];
   const now = Date.now();
   const want = [];
+  // Only the players who are here now, or a duo from the last game would show up in this one.
+  SCOUT_STATE.teamOf = {};
   const remember = (p, side) => {
     if (!p || p.isBot || !p.puuid) return;
     SCOUT_STATE.champOf[p.puuid] = Number(p.championId) || 0;
@@ -277,7 +281,7 @@ function renderScoutRowHtml(puuid) {
   if (!d) {
     return SCOUT_STATE.pending.has(puuid) ? `<span class="scout-loading">Scouting recent games...</span>` : "";
   }
-  if (d.error && !(d.games || []).length) return `<span class="scout-muted">No recent games</span>`;
+  if (d.error && !(d.games || []).length) return `<span class="scout-muted" title="${escapeHtml(d.error)}">Match history not loaded</span>`;
   const champId = SCOUT_STATE.champOf[puuid] || 0;
   const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId);
   if (!a.games) return `<span class="scout-muted">No recent games</span>`;
@@ -299,7 +303,7 @@ function renderScoutRowHtml(puuid) {
   const tagHtml = tags.map((t) => `<span class="scout-tag ${t.cls}" title="${escapeHtml(t.title)}">${escapeHtml(t.label)}</span>`).join("");
 
   const recent = (d.games || [])
-    .filter((g) => Number(g.d) >= REMAKE_SECONDS)
+    .filter((g) => !isScoutRemake(g))
     .sort((x, y) => Number(y.t) - Number(x.t))
     .slice(0, 10)
     .map((g) => `<i class="${g.w ? "w" : "l"}"></i>`)

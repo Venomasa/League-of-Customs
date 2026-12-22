@@ -11,7 +11,8 @@ const OVERVIEW_CHAMPS_SHOWN = 6;
 const SPLASH_FOCUS_Y = { Akshan: "52%" };
 const APEX_TIERS = ["MASTER", "GRANDMASTER", "CHALLENGER"];
 
-// null while loading, else { list: [{ id, name, level, points }], error }
+// null while loading, else { list: [{ id, name, level, points }], error, full }
+// full: every champion, with lastPlayed / since / need / marks where the source has them (mastery_page.js).
 let profileMastery = null;
 
 function getMasteryCrestUrl(level) {
@@ -25,12 +26,16 @@ function normalizeMastery(list) {
     .map((m) => {
       const id = Number(m.championId || m.id) || 0;
       const champ = id && typeof lolChampionById === "function" ? lolChampionById(id) : null;
-      return {
+      const out = {
         id,
         name: champ ? champ.name : m.name || "Unknown",
         level: Number(m.championLevel || m.level) || 1,
         points: Number(m.championPoints || m.points) || 0,
       };
+      if (Number(m.last) > 0) out.lastPlayed = Number(m.last);
+      if (Number(m.need) > 0) Object.assign(out, { since: Number(m.since) || 0, need: Number(m.need) });
+      if (Number(m.marksNeeded) > 0) Object.assign(out, { marks: Number(m.marks) || 0, marksNeeded: Number(m.marksNeeded) });
+      return out;
     })
     .sort((a, b) => b.points - a.points);
 }
@@ -39,8 +44,11 @@ function handleMasteryResult(data) {
   const p = currentProfileData;
   // An answer for a profile that is no longer open.
   if (p && data.gameName && String(data.gameName).toLowerCase() !== String(p.gameName || "").toLowerCase()) return;
+  if (data.masteryType === "full") return handleFullMastery(data);
+  if (profileMastery && profileMastery.full) return; // the page already has every champion
   profileMastery = { list: normalizeMastery(data.champions || data.mastery || data.masteries), error: data.error || "" };
   renderProfileOverview();
+  renderMasteryPage();
 }
 
 // "GOLD", 2 -> "Gold II". Master and above have no divisions.
@@ -52,23 +60,23 @@ function rankLabel(tier, division) {
   return div ? `${name} ${div}` : name;
 }
 
-function overviewRankHtml(label, tier, division, lp, wins, losses) {
+function overviewRankHtml(label, tier, division, lp, wins, losses, known, history) {
   const rank = rankLabel(tier, division);
-  const games = (wins || 0) + (losses || 0);
-  const wr = games ? Math.round((wins / games) * 100) : 0;
+  const record = lolRankedRecord(wins, losses);
+  const recordHtml = !record
+    ? "No ranked games"
+    : record.winRate === null
+      ? `<span title="The client does not share this player's losses">${record.wins} wins</span>`
+      : `${record.wins}W ${record.losses}L <b class="wr-${winRateTone(record.winRate, record.wins + record.losses)}">${record.winRate}%</b>`;
   return `
     <div class="ov-rank ${rank ? "" : "is-unranked"}">
       <img src="${lolRankCrestUrl(tier)}" alt="" width="54" height="54" />
       <div class="ov-rank-info">
         <span class="ov-rank-queue">${label}</span>
-        <span class="ov-rank-tier">${rank || "Unranked"}${rank ? ` <small>${Number(lp) || 0} LP</small>` : ""}</span>
-        ${
-          games
-            ? `<span class="ov-rank-record">${wins}W ${losses}L <b class="wr-${winRateTone(wr, games)}">${wr}%</b></span>`
-            : `<span class="ov-rank-record">No ranked games</span>`
-        }
+        <span class="ov-rank-tier">${rank || (known === false ? "Not loaded" : "Unranked")}${rank ? ` <small>${Number(lp) || 0} LP</small>` : ""}</span>
+        <span class="ov-rank-record">${known === false && !record ? "Refresh to try again" : recordHtml}</span>
       </div>
-    </div>`;
+    </div>${rank && history ? history : ""}`;
 }
 
 function overviewMasteryHtml() {
@@ -104,19 +112,27 @@ function overviewFormHtml(recent, all) {
     cell("KDA", tallyKda(t), tallyKda(base)),
   ];
   if (recent.killParticipation !== null) cells.push(cell("Kill participation", recent.killParticipation + "%", all.killParticipation + "%"));
+  const rated = averageRating(recent.games), ratedAll = averageRating(all.games);
+  if (rated.games >= 5) {
+    cells.push(cell("Average score", `<span title="Out of 10, over ${plural(rated.games, "rated game")}">${rated.avg.toFixed(1)}</span>`, ratedAll.games >= rated.games * 2 ? ratedAll.avg.toFixed(1) : null));
+  }
   if (csm !== null) cells.push(cell("CS per minute", csm.toFixed(1), baseCsm.toFixed(1)));
 
   const strip = recent.games
     .slice()
     .reverse()
-    .map((m) => `<span class="stats-streak-cell ${m.win === true ? "win" : "lose"}" title="${escapeHtml(m.championName || "")} ${m.kills || 0}/${m.deaths || 0}/${m.assists || 0}">${m.win === true ? "W" : "L"}</span>`)
+    .map((m) => {
+      const r = rated.games ? matchRating(m) : null;
+      const bar = rated.games ? `<i class="ov-score-bar ${r ? pgScoreClass(r.score) : ""}" style="height:${r ? Math.max(2, Math.round(r.score * 3.4)) : 0}px"></i>` : "";
+      return `<span class="ov-form-col" title="${escapeHtml(m.championName || "")} ${m.kills || 0}/${m.deaths || 0}/${m.assists || 0}${r ? `, score ${r.score.toFixed(1)} (#${r.rank})` : ""}">${bar}<span class="stats-streak-cell ${m.win === true ? "win" : "lose"}">${m.win === true ? "W" : "L"}</span></span>`;
+    })
     .join("");
   const streak = all.streak.count >= 2 ? `<span class="ov-streak">${all.streak.count} ${all.streak.win ? "wins" : "losses"} in a row</span>` : "";
   return `
     <section class="ov-panel ov-form">
       <div class="ov-head"><h3>${t.games === 1 ? "Last game" : `Last ${t.games} games`}</h3><span>${t.wins}W ${t.games - t.wins}L</span></div>
       <div class="ov-form-stats">${cells.join("")}</div>
-      <div class="ov-form-strip" title="Oldest to newest">${strip}${streak}</div>
+      <div class="ov-form-strip" aria-label="Oldest to newest; the bars are your scores">${strip}${streak}</div>
     </section>`;
 }
 
@@ -159,6 +175,7 @@ function overviewChampionsHtml(champs) {
 }
 
 function overviewGamesHtml() {
+  const anyRated = allLoadedMatches.slice(0, OVERVIEW_GAMES_SHOWN).some(matchRating); // keeps the columns in line
   const rows = allLoadedMatches
     .slice(0, OVERVIEW_GAMES_SHOWN)
     .map((m, i) => {
@@ -167,12 +184,14 @@ function overviewGamesHtml() {
       const icon = role && typeof ROLE_ICONS !== "undefined" ? ROLE_ICONS[STATS_ROLE_ICON_KEYS[role]] : "";
       const min = Math.round(matchSeconds(m) / 60);
       const sub = [escapeHtml(m.queue || "Normal"), min ? `${min} min` : "", matchTimeAgo(m)].filter(Boolean).join(" &bull; ");
+      const rating = matchRating(m);
       const kda = m.deaths ? (((m.kills || 0) + (m.assists || 0)) / m.deaths).toFixed(1) + " KDA" : "Perfect KDA";
       return `
       <button type="button" class="ov-game ${r.cls}" onclick="openOverviewGame(${i})" title="Open match details">
         ${statsChampIconHtml(m.championName, m.championId, 36)}
         <span class="ov-game-main"><b>${r.label[0] + r.label.slice(1).toLowerCase()}</b><small>${sub}</small></span>
         ${icon ? `<img class="ov-game-role" src="${icon}" alt="${STATS_ROLE_NAMES[role]}" title="${STATS_ROLE_NAMES[role]}" />` : ""}
+        ${rating ? `<span class="pg-score ${pgScoreClass(rating.score)}" title="Score out of 10 (#${rating.rank} of the game)">${rating.score.toFixed(1)}</span>` : anyRated ? `<span class="pg-score" style="visibility:hidden">0.0</span>` : ""}
         <span class="ov-game-kda"><b>${m.kills || 0} / ${m.deaths || 0} / ${m.assists || 0}</b><small>${r.cls === "remake" ? "Not counted" : kda}</small></span>
       </button>`;
     })
@@ -217,11 +236,11 @@ function renderProfileOverview() {
   box.innerHTML = `
     <div class="ov-side">
       <section class="ov-panel ov-ranks">
-        ${overviewRankHtml("Ranked Solo/Duo", d.soloTier, d.soloDivision, d.soloLP, d.soloWin, d.soloLose)}
-        ${overviewRankHtml("Ranked Flex", d.flexTier, d.flexDivision, d.flexLP, d.flexWin, d.flexLose)}
+        ${overviewRankHtml("Ranked Solo/Duo", d.soloTier, d.soloDivision, d.soloLP, d.soloWin, d.soloLose, d.ranksKnown, rankHistoryHtml(d.puuid, "solo"))}
+        ${overviewRankHtml("Ranked Flex", d.flexTier, d.flexDivision, d.flexLP, d.flexWin, d.flexLose, d.ranksKnown, rankHistoryHtml(d.puuid, "flex"))}
       </section>
       <section class="ov-panel ov-masteries">
-        <div class="ov-head"><h3>Mastery</h3></div>
+        <div class="ov-head"><h3>Mastery</h3>${profileMastery && profileMastery.list.length ? `<button type="button" onclick="openMasteryPage()">All champions</button>` : ""}</div>
         ${overviewMasteryHtml()}
       </section>
     </div>

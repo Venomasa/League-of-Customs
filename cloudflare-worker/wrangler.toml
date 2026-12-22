@@ -1,6 +1,8 @@
 name = "league-of-customs-proxy"
 main = "worker.js"
 compatibility_date = "2024-09-01"
+# Keep variables added in the dashboard (RIOT_API_KEY may be one): without this a deploy deletes them.
+keep_vars = true
 
 # To add the secret via CLI:
 # npx wrangler secret put RIOT_API_KEY

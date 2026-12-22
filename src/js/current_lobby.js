@@ -35,7 +35,8 @@ function isLobbyPageActive() {
 
 // Coalesce bursts of events into one scan (scans look up every player's rank).
 function scheduleLobbyRefresh(delayMs) {
-  if (!_isLobbyAutoRefresh || !isLobbyPageActive()) return;
+  const wanted = isLobbyPageActive() || (typeof overlayNeedsLobby === "function" && overlayNeedsLobby());
+  if (!_isLobbyAutoRefresh || !wanted) return;
   if (_lcuRefreshTimer) clearTimeout(_lcuRefreshTimer);
   _lcuRefreshTimer = setTimeout(() => {
     _lcuRefreshTimer = null;
@@ -66,6 +67,7 @@ function handleLcuEvent(evt) {
     if (typeof onBuildImportPhase === "function") onBuildImportPhase(phase);
     if (typeof onPostGamePhase === "function") onPostGamePhase(phase, prev);
     if (typeof onProfileGamePhase === "function") onProfileGamePhase(phase, prev);
+    if (typeof pushOverlayModel === "function") pushOverlayModel();
 
     const enteredMatch =
       (phase === "ChampSelect" && prev !== "ChampSelect") ||
@@ -209,14 +211,19 @@ function calculateTeamAvgRank(players) {
       rankedCount++;
     }
 
-    totalWins += wins;
-    totalLosses += losses;
+    // A record without its losses would push the team's win rate up.
+    const record = lolRankedRecord(wins, losses);
+    if (record && record.losses !== null) {
+      totalWins += wins;
+      totalLosses += losses;
+    }
   });
 
   const totalGames = totalWins + totalLosses;
   const teamWr = totalGames > 0 ? Math.round((totalWins / totalGames) * 100) : null;
   const wrString = teamWr !== null ? ` • ${teamWr}% WR (${totalWins}W ${totalLosses}L)` : '';
 
+  if (rankedCount === 0 && players.some((p) => p.ranksKnown === false)) return "Ranks not loaded";
   if (rankedCount === 0) {
     return totalGames > 0 ? `Unranked Team${wrString}` : "Unranked Team";
   }
@@ -256,7 +263,8 @@ function calculateTeamAvgRank(players) {
     }
   }
 
-  return `Avg Rank: ${resultTier}${resultDiv}${wrString}`;
+  const part = rankedCount < players.length ? ` (${rankedCount}/${players.length} ranked)` : "";
+  return `Avg Rank: ${resultTier}${resultDiv}${part}${wrString}`;
 }
 
 function fetchCurrentLobby(showLoader = true) {
@@ -298,6 +306,12 @@ function handleCurrentLobbyResult(data) {
   (data.allies || []).concat(data.enemies || []).forEach((p) => {
     p.soloTier = normalizeTier(p.soloTier);
     p.flexTier = normalizeTier(p.flexTier);
+    // A running game names the champion but gives no number, and icons and records need the number.
+    if (!(Number(p.championId) > 0)) {
+      const name = lobbyChampionName(p).toLowerCase();
+      const champ = name && LOL_DATA.champions.find((c) => c.name.toLowerCase() === name);
+      if (champ) p.championId = Number(champ.key);
+    }
   });
   _currentLobbyData = data;
   renderCurrentLobbyView(data);
@@ -320,7 +334,7 @@ function renderCurrentLobbyView(data) {
       emptyState.innerHTML = `
         <div class="lobby-empty-card">
           <div class="lobby-empty-icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gold-2)" stroke-width="1.5">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gold-2)" stroke-width="1.5" stroke-linecap="round">
               <circle cx="12" cy="12" r="10"></circle>
               <line x1="12" y1="8" x2="12" y2="12"></line>
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
@@ -349,7 +363,7 @@ function renderCurrentLobbyView(data) {
       emptyState.innerHTML = `
         <div class="lobby-empty-card">
           <div class="lobby-empty-icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5" stroke-linecap="round">
               <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
               <line x1="8" y1="21" x2="16" y2="21"></line>
               <line x1="12" y1="17" x2="12" y2="21"></line>
@@ -464,6 +478,8 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
   const championName = lobbyChampionName(p) || (p.isBot ? "Bot" : _currentLobbyData && _currentLobbyData.phase === "ChampSelect" ? "Picking..." : "");
   const champIcon = getChampionIconUrl(championName, p.championId);
   const rank = getRankBadgeData(p.soloTier, p.soloDivision, p.soloLp);
+  const rankFailed = p.ranksKnown === false;
+  if (rankFailed) rank.label = "Rank not loaded";
   const flexRank = !["UNRANKED", "BOT"].includes(normalizeTier(p.flexTier)) ? `${p.flexTier} ${p.flexDivision || ''}` : null;
 
   // Role icon from lol_data.js
@@ -472,28 +488,19 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
 
   // Win Rate calculation & styling (Solo or Flex fallback)
   let wrHtml = "";
-  const soloGames = (p.soloWins || 0) + (p.soloLosses || 0);
-  if (soloGames > 0) {
-    const wr = Math.round(((p.soloWins || 0) / soloGames) * 100);
-    let wrClass = wr >= 55 ? "wr-high" : (wr < 50 ? "wr-low" : "wr-mid");
-    wrHtml = `
-      <span class="player-rank-wr ${wrClass}" title="Ranked Solo/Duo Win Rate">
-        <span class="wr-pct">${wr}% WR</span>
-        <span class="wr-record">(${p.soloWins}W ${p.soloLosses}L)</span>
+  const soloRecord = lolRankedRecord(p.soloWins, p.soloLosses);
+  const record = soloRecord || lolRankedRecord(p.flexWins, p.flexLosses);
+  if (record) {
+    const queue = soloRecord ? "Solo/Duo" : "Flex";
+    const wr = record.winRate;
+    wrHtml = wr === null
+      ? `<span class="player-rank-wr wr-mid" title="Ranked ${queue}. The client does not share this player's losses."><span class="wr-record">${record.wins} ${soloRecord ? "" : "Flex "}wins</span></span>`
+      : `
+      <span class="player-rank-wr ${wr >= 55 ? "wr-high" : wr < 50 ? "wr-low" : "wr-mid"}" title="Ranked ${queue} Win Rate">
+        <span class="wr-pct">${wr}% ${soloRecord ? "" : "Flex "}WR</span>
+        <span class="wr-record">(${record.wins}W ${record.losses}L)</span>
       </span>
     `;
-  } else {
-    const flexGames = (p.flexWins || 0) + (p.flexLosses || 0);
-    if (flexGames > 0) {
-      const wr = Math.round(((p.flexWins || 0) / flexGames) * 100);
-      let wrClass = wr >= 55 ? "wr-high" : (wr < 50 ? "wr-low" : "wr-mid");
-      wrHtml = `
-        <span class="player-rank-wr ${wrClass}" title="Ranked Flex Win Rate">
-          <span class="wr-pct">${wr}% Flex WR</span>
-          <span class="wr-record">(${p.flexWins}W ${p.flexLosses}L)</span>
-        </span>
-      `;
-    }
   }
 
   // In-Game live match statistics
@@ -541,7 +548,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
       <div class="player-intel-info">
         <div class="player-identity-row">
           <span class="player-riot-id" title="${safeSummoner}#${safeTag}">
-            <span class="name-text"${p.hiddenByGame ? ` title="Riot hides players' names in ranked champion select"` : ""}>${safeSummoner}</span>${safeTag ? `<span class="tag-hash">#${safeTag}</span>` : ''}
+            <span class="name-text"${p.hiddenByGame ? ` title="The game hides this player"` : ""}>${safeSummoner}</span>${safeTag ? `<span class="tag-hash">#${safeTag}</span>` : ''}
           </span>
           ${p.isMe ? `<span class="player-self-tag">YOU</span>` : ''}
           ${p.isBot ? `<span class="player-bot-tag">${escapeHtml(p.role || 'BOT')}</span>` : ''}
@@ -549,7 +556,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
         </div>
 
         <div class="player-rank-row">
-          ${p.hiddenByGame ? `<span class="player-flex-badge">Rank not shown in champion select</span>` : `<span class="player-rank-pill ${rank.tierClass}" style="border-color:${rank.color};color:${rank.color};">
+          ${p.hiddenByGame ? `<span class="player-flex-badge">Rank not shown</span>` : `<span class="player-rank-pill ${rank.tierClass}"${rankFailed ? ` title="The League client did not answer. This does not mean the player is unranked."` : ""} style="border-color:${rank.color};color:${rank.color};">
             <img class="rank-crest" src="${lolRankCrestUrl(rank.tier)}" alt="" onerror="this.outerHTML='<span class=&quot;rank-gem&quot; style=&quot;background:${rank.color};&quot;></span>'">
             <span>${escapeHtml(rank.label)}</span>
           </span>`}

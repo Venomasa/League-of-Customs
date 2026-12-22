@@ -81,6 +81,26 @@ namespace LoLRandomizer
             return matches.OrderByDescending(MatchTime).ToList();
         }
 
+        // What a saved game knows. Older ones miss the role quest slot (and with it most bot laners' boots), the full
+        // runes, their exact queue, Riot's remake mark and what is needed to rate all players; the more complete copy always wins.
+        private static int MatchDataLevel(Dictionary<string, object> m)
+        {
+            if (m == null) return 0;
+            return (m.ContainsKey("questItem") ? 1 : 0) + (m.ContainsKey("remake") ? 1 : 0) + (HasRatingData(m) ? 1 : 0);
+        }
+
+        private static List<Dictionary<string, object>> MatchParticipants(Dictionary<string, object> m)
+        {
+            var list = m != null && m.ContainsKey("participants") ? m["participants"] as System.Collections.IEnumerable : null;
+            return list == null ? new List<Dictionary<string, object>>() : list.OfType<Dictionary<string, object>>().ToList();
+        }
+
+        private static bool HasRatingData(Dictionary<string, object> m)
+        {
+            var players = MatchParticipants(m);
+            return players.Count > 1 && players.All(p => p.ContainsKey("visionScore"));
+        }
+
         // Adds matches to the player's file. Only real Riot matches that include this player are kept.
         private static void SaveMatchesToStore(string puuid, IEnumerable<Dictionary<string, object>> matches)
         {
@@ -89,15 +109,18 @@ namespace LoLRandomizer
             lock (_matchStoreLock)
             {
                 var store = LoadMatchStore(puuid);
-                int before = store.Count;
+                bool changed = false;
                 foreach (var m in matches)
                 {
                     if (m == null || !m.ContainsKey("gameId") || m["gameId"] == null) continue;
                     string id = m["gameId"].ToString();
                     if (!RiotMatchIdRe.IsMatch(id)) continue;
+                    Dictionary<string, object> old;
+                    if (store.TryGetValue(id, out old) && MatchDataLevel(m) <= MatchDataLevel(old)) continue;
                     store[id] = m;
+                    changed = true;
                 }
-                if (store.Count == before) return;
+                if (!changed) return;
                 var list = SortedNewestFirst(store.Values);
                 if (list.Count > MatchStorePerPlayerCap) list = list.GetRange(0, MatchStorePerPlayerCap);
                 var root = new Dictionary<string, object> { { "version", 1 }, { "puuid", puuid }, { "matches", list } };
@@ -237,12 +260,14 @@ namespace LoLRandomizer
 
             // 1) Riot's list of match ids for this page (one request for up to 100 games).
             List<string> ids = null;
+            int sendsLevel = 0; // what this Worker reports: 1 the role quest slot, 2 also the remake mark, 3 also the rating numbers
             if (_proxyHasMatchIds)
             {
                 try
                 {
                     var idsRoot = ser.Deserialize<Dictionary<string, object>>(ProxyGetJson("/api/match-ids" + q + "&start=" + start + "&count=" + MatchPageIdsBatch, 15000));
                     var arr = idsRoot != null && idsRoot.ContainsKey("ids") ? idsRoot["ids"] as System.Collections.IEnumerable : null;
+                    if (idsRoot != null) sendsLevel = (idsRoot.ContainsKey("questItems") ? 1 : 0) + (idsRoot.ContainsKey("remakes") ? 1 : 0) + (idsRoot.ContainsKey("ratings") ? 1 : 0);
                     if (arr != null) ids = arr.Cast<object>().Select(x => x == null ? "" : x.ToString()).Where(x => RiotMatchIdRe.IsMatch(x)).ToList();
                 }
                 catch (Exception ex)
@@ -267,10 +292,15 @@ namespace LoLRandomizer
                 consumed++;
             }
 
+            // Room left in this page: refresh games that were saved with less than this Worker reports.
+            var wanted = new List<string>(toFetch);
+            if (sendsLevel > 0)
+                wanted.AddRange(ids.Take(consumed).Where(id => store.ContainsKey(id) && MatchDataLevel(store[id]) < sendsLevel).Take(MatchPageMaxDownloads - toFetch.Count));
+
             var fetched = new Dictionary<string, Dictionary<string, object>>();
-            if (toFetch.Count > 0)
+            if (wanted.Count > 0)
             {
-                var root = ser.Deserialize<Dictionary<string, object>>(ProxyGetJson("/api/matches" + q + "&ids=" + string.Join(",", toFetch), 45000));
+                var root = ser.Deserialize<Dictionary<string, object>>(ProxyGetJson("/api/matches" + q + "&ids=" + string.Join(",", wanted), 45000));
                 foreach (var m in MatchesOf(root))
                 {
                     string id = m.ContainsKey("gameId") && m["gameId"] != null ? m["gameId"].ToString() : "";
@@ -285,7 +315,7 @@ namespace LoLRandomizer
             {
                 string id = ids[i];
                 Dictionary<string, object> m;
-                if (store.TryGetValue(id, out m) || fetched.TryGetValue(id, out m)) page.Add(m);
+                if (fetched.TryGetValue(id, out m) || store.TryGetValue(id, out m)) page.Add(m);
                 else if (firstGap < 0) firstGap = i;
             }
             // Games Riot could not return right now: the next page starts at the first gap, so they are retried.
@@ -301,7 +331,7 @@ namespace LoLRandomizer
 
             return ser.Serialize(new Dictionary<string, object> {
                 { "matchPageType", "page" }, { "puuid", puuid }, { "start", start }, { "nextStart", nextStart },
-                { "done", done }, { "failed", failed }, { "fromDisk", page.Count - fetched.Count }, { "downloaded", fetched.Count },
+                { "done", done }, { "failed", failed }, { "fromDisk", page.Count - (toFetch.Count - failed) }, { "downloaded", toFetch.Count - failed },
                 { "matches", page }
             });
         }

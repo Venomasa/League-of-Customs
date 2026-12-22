@@ -170,11 +170,24 @@ namespace LoLRandomizer
             Uri u = new Uri(uri);
             string cleanHost = u.Host.Replace('.', '_');
             string path = u.AbsolutePath.TrimStart('/');
+            // Riot's CMS sends any size of the same path (?w=800...): one file per size, or the small
+            // copy would be shown in place of the full image.
+            if (u.Host == "cmsassets.rgpub.io") path = SizedImagePath(path, u.Query);
             string combined = Path.GetFullPath(Path.Combine(imgDir, cleanHost, path.Replace('/', Path.DirectorySeparatorChar)));
             // Never read or write outside the image cache folder.
             string root = Path.GetFullPath(imgDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             if (!combined.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
             return combined;
+        }
+
+        // "a/b.jpg" + "?w=800&fm=webp" -> "a/b~w_800_fm_webp.webp"; no query -> "a/b~full.jpg"
+        private static string SizedImagePath(string path, string query)
+        {
+            string ext = Path.GetExtension(path);
+            Match format = Regex.Match(query, @"[?&]fm=(\w+)");
+            string size = Regex.Replace(query.TrimStart('?'), @"[^\w]+", "_");
+            if (size.Length > 80) size = size.Substring(0, 80);
+            return path.Substring(0, path.Length - ext.Length) + "~" + (size == "" ? "full" : size) + (format.Success ? "." + format.Groups[1].Value : ext);
         }
 
         private static void CacheImageLocally(string uri, string localFile)

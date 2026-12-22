@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "profile_stats.js", "profile_overview.js", "profile_matches.js", "profile.js"]);
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "profile_stats.js", "profile_overview.js", "mastery_page.js", "rank_history.js", "profile_matches.js", "match_find.js", "match_rating.js", "match_timeline.js", "profile.js"]);
 const plain = (v) => JSON.parse(JSON.stringify(v));
 let n = 0;
 const game = (o) => ({
@@ -13,9 +13,11 @@ const game = (o) => ({
 });
 const many = (count, o) => Array.from({ length: count }, () => game(o));
 
-// Remakes: under 300 seconds; an unknown length is not a remake.
-assert.ok(ctx.isRemakeMatch({ durationSec: 299 }));
-assert.ok(!ctx.isRemakeMatch({ durationSec: 300 }));
+// Remakes: Riot's own mark decides; without it, games under four minutes. An unknown length is not a remake.
+assert.ok(ctx.isRemakeMatch({ durationSec: 108 }));
+assert.ok(!ctx.isRemakeMatch({ durationSec: 245 }), "an enemy surrender at 4:05 is a real win (EUN1_4043100643)");
+assert.ok(!ctx.isRemakeMatch({ durationSec: 200, remake: false }));
+assert.ok(ctx.isRemakeMatch({ durationSec: 260, remake: true }));
 assert.ok(!ctx.isRemakeMatch({}));
 let s = ctx.summarizeMatches([game({ durationSec: 95, win: false, kills: 0 }), game(), game({ win: false }), game()]);
 assert.strictEqual(s.remakes, 1);
@@ -45,6 +47,11 @@ const parts = [
 ];
 assert.strictEqual(ctx.matchKillParticipation(game({ participants: parts }), "me"), 50);
 assert.strictEqual(ctx.summarizeMatches([game()]).killParticipation, null);
+// Over many games it is a total: 10 of 20 and 10 of 60 team kills are 20 of 80 (not the average, 33%).
+const busy = parts.map((p) => (p.puuid === "a" ? { ...p, kills: 55 } : p));
+assert.strictEqual(ctx.summarizeMatches([game({ participants: parts }), game({ participants: busy })], "me").killParticipation, 25);
+assert.strictEqual(ctx.summarizeMatches([game({ kp: 50 }), game({ participants: busy })], "me").killParticipation, 25, "sources can be mixed");
+assert.strictEqual(ctx.summarizeMatches([game({ kills: 0, assists: 0, kp: 0 })]).killParticipation, 0);
 assert.strictEqual(ctx.summarizeMatches([game()]).mvps, null, "no ranking data is not 0 MVPs");
 
 // Empty and only-remake lists do not divide by zero.

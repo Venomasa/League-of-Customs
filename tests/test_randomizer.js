@@ -31,7 +31,18 @@ const mmr = { p1: 3400, p2: 2800, p3: 2400, p4: 2000, p5: 1600, p6: 1200, p7: 80
 ctx._playerRanksCache = {};
 for (const [k, v] of Object.entries(mmr)) ctx._playerRanksCache[k] = { mmrScore: v };
 assert.strictEqual(ctx.getPlayerMmrScore("P1#EUW"), 3400, "lookup ignores case and tag");
-assert.strictEqual(ctx.getPlayerMmrScore("nobody"), 800, "unknown players count as 800");
+assert.strictEqual(ctx.getPlayerMmrScore("nobody"), null, "an unknown rank is not a number");
+ctx._playerRanksCache.failed = { mmrScore: 600, soloTier: "UNRANKED", error: "Riot API 429" };
+ctx._playerRanksCache.fresh = { mmrScore: 600, soloTier: "UNRANKED", flexTier: "UNRANKED" };
+assert.strictEqual(ctx.getPlayerMmrScore("failed"), null, "a failed lookup is not a rank");
+assert.strictEqual(ctx.getPlayerMmrScore("fresh"), null, "unranked is not Bronze");
+const mixed = ctx.partitionPlayersByMmr(["p1", "p2", "nobody", "fresh"], 2);
+assert.strictEqual(mixed.knownRanks, 2);
+assert.strictEqual(mixed.t1AvgMmr, 3100, "unknown players count as the average of the known ones");
+assert.strictEqual(mixed.t2AvgMmr, 3100);
+assert.strictEqual(ctx.rankScoreLabel(1450), "Gold II");
+assert.strictEqual(ctx.rankScoreLabel(0), "Iron IV");
+assert.strictEqual(ctx.rankScoreLabel(2900), "Master");
 const players = Object.keys(mmr);
 const split = ctx.partitionPlayersByMmr(ctx.shuffle(players), 5);
 assert.strictEqual(split.team1.length, 5);
@@ -106,6 +117,11 @@ for (let i = 0; i < 100; i++) {
   run('soloState.role = "Support"');
   ctx.rollSoloItemsLogic(false);
   assert.strictEqual(run("soloState").items.coreItems.length, 4);
+
+  // Bot lane: the role quest moves the boots to their own slot, so six items fit
+  run('soloState.role = "ADC"');
+  ctx.rollSoloItemsLogic(false);
+  assert.strictEqual(run("soloState").items.coreItems.length, 6);
 
   // ARAM: only ARAM spells and starters
   run('soloMode = true; soloState.role = "ARAM"');

@@ -1,10 +1,14 @@
 import os
+import re
 import zipfile
 import subprocess
 import bundle
 import sign_tool
 
-print("=== Building League of Customs Packages ===")
+# The version is written once, in src/js/app.js.
+VERSION = re.search(r'APP_VERSION = "(v[\d.]+)"', open(r'src\js\app.js', encoding='utf-8').read()).group(1)
+
+print(f"=== Building League of Customs {VERSION} Packages ===")
 
 # 0. Kill running instances to avoid file lock
 print("0. Checking for running instances...")
@@ -92,8 +96,8 @@ with zipfile.ZipFile(payload_zip, 'w', zipfile.ZIP_DEFLATED) as z:
 print(f"  -> payload.zip size: {os.path.getsize(payload_zip):,} bytes")
 
 # 4. Compile Setup.exe
-print("4. Compiling LeagueOfCustoms-Setup-v0.8.1.exe...")
-setup_exe = os.path.join(dist_dir, 'LeagueOfCustoms-Setup-v0.8.1.exe')
+print(f"4. Compiling LeagueOfCustoms-Setup-{VERSION}.exe...")
+setup_exe = os.path.join(dist_dir, f'LeagueOfCustoms-Setup-{VERSION}.exe')
 res = subprocess.run([
     csc, '/nologo', '/optimize+', '/target:winexe',
     r'/win32icon:assets\app.ico',
@@ -111,7 +115,7 @@ print(f"  -> {setup_exe} built successfully! Size: {os.path.getsize(setup_exe):,
 
 # 5. Create Portable zip
 print("5. Packaging Portable ZIP...")
-portable_zip = os.path.join(dist_dir, 'LeagueOfCustoms-v0.8.1-Portable.zip')
+portable_zip = os.path.join(dist_dir, f'LeagueOfCustoms-{VERSION}-Portable.zip')
 portable_files = [
     ('LeagueOfCustoms.exe', 'LeagueOfCustoms/LeagueOfCustoms.exe'),
     ('Microsoft.Web.WebView2.Core.dll', 'LeagueOfCustoms/Microsoft.Web.WebView2.Core.dll'),

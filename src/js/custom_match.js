@@ -60,8 +60,8 @@ function switchInputMode(m) {
   updateStats();
 }
 
-function parseActiveRoster() {
-  const strip = document.getElementById("stripTagsCheck").checked;
+function parseActiveRoster(keepTags) {
+  const strip = !keepTags && document.getElementById("stripTagsCheck").checked;
 
   const clean = (p) => (strip ? p.replace(/\s*#\S+$/, "").trim() || p : p);
 
@@ -133,7 +133,7 @@ function updateStats() {
   const nlb = document.getElementById("noLeftBehindCheck").checked;
 
   if (data.mode === "chat") {
-    banner.innerText = `League Chat — ${data.joins} joined, ${data.leaves} left`;
+    banner.innerText = data.joins || data.leaves ? `League Chat — ${data.joins} joined, ${data.leaves} left` : "No players yet";
     banner.style.color = "var(--blue)";
   } else {
     banner.innerText = "Manual Roster";
@@ -142,8 +142,8 @@ function updateStats() {
 
   const total = data.players.length;
 
+  summary.style.display = total ? "" : "none";
   if (total === 0) {
-    summary.innerText = "—";
     return;
   }
 
@@ -193,31 +193,50 @@ function getPlayerRankBadgeHtml(playerName) {
   return `<span class="rank-badge-pill rank-${tier}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
 }
 
+// The rank score of one player (Iron IV 0 LP = 0, 100 per division), or null when they are unranked
+// or their rank could not be loaded. Riot does not publish MMR, so this is the visible rank only.
 function getPlayerMmrScore(name) {
-  if (!name || !window._playerRanksCache) return 800;
+  if (!name || !window._playerRanksCache) return null;
   const clean = name.replace(/#.*$/, "").trim().toLowerCase();
   const full = name.trim().toLowerCase();
   const info =
     window._playerRanksCache[full] || window._playerRanksCache[clean];
-  if (info && typeof info.mmrScore === "number") return info.mmrScore;
-  return 800;
+  if (!info || info.error || info.ranksKnown === false) return null;
+  const ranked = (t) => t && t !== "UNRANKED";
+  if ((info.soloTier || info.flexTier) && !ranked(info.soloTier) && !ranked(info.flexTier)) return null;
+  return typeof info.mmrScore === "number" ? info.mmrScore : null;
+}
+
+// 1450 -> "Gold II"
+function rankScoreLabel(score) {
+  if (score >= 3400) return "Challenger";
+  if (score >= 3100) return "Grandmaster";
+  if (score >= 2800) return "Master";
+  const tiers = ["Iron", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond"];
+  const s = Math.max(0, score);
+  return `${tiers[Math.floor(s / 400)]} ${["IV", "III", "II", "I"][Math.floor((s % 400) / 100)]}`;
 }
 
 function partitionPlayersByMmr(playerList, per) {
   const n = playerList.length;
+  // Someone without a known rank counts as the average of the others, so they tip neither side.
+  const known = playerList.map(getPlayerMmrScore).filter((s) => s !== null);
+  const neutral = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0;
+  const mmrs = playerList.map((p) => {
+    const s = getPlayerMmrScore(p);
+    return { player: p, mmr: s === null ? neutral : s };
+  });
   if (n <= 2 || per <= 1) {
     return {
       team1: playerList.slice(0, per),
       team2: playerList.slice(per, per * 2),
-      t1AvgMmr: getPlayerMmrScore(playerList[0]),
-      t2AvgMmr: getPlayerMmrScore(playerList[1]),
+      t1AvgMmr: Math.round(mmrs[0].mmr),
+      t2AvgMmr: Math.round(mmrs[1].mmr),
+      knownRanks: known.length,
+      total: n,
     };
   }
 
-  const mmrs = playerList.map((p) => ({
-    player: p,
-    mmr: getPlayerMmrScore(p),
-  }));
   const totalMmr = mmrs.reduce((acc, x) => acc + x.mmr, 0);
 
   let bestDiff = Infinity;
@@ -262,20 +281,43 @@ function partitionPlayersByMmr(playerList, per) {
     team2: shuffle(team2),
     t1AvgMmr: Math.round(t1Sum / Math.max(1, team1.length)),
     t2AvgMmr: Math.round(t2Sum / Math.max(1, team2.length)),
+    knownRanks: known.length,
+    total: n,
   };
+}
+
+function balanceByRank() {
+  const box = document.getElementById("balanceMmrCheck");
+  return !!(box && box.checked);
 }
 
 function onToggleBalanceMmr() {
   updateStats();
+  if (balanceByRank()) requestMissingRanks();
   if (lastMatch) animateAndRandomize();
+}
+
+// Balancing needs ranks first: ask for every Riot ID (Name#TAG) in the list we have no answer for.
+const RANK_RETRY_MS = 60000;
+const _ranksAsked = {};
+function requestMissingRanks() {
+  const now = Date.now();
+  const missing = parseActiveRoster(true).players.filter((p) => {
+    const key = p.trim().toLowerCase();
+    if (!/^[^#]+#[^#]+$/.test(key)) return false;
+    const info = window._playerRanksCache[key];
+    if (info && !info.error && info.ranksKnown !== false) return false;
+    if (now - (_ranksAsked[key] || 0) < RANK_RETRY_MS) return false;
+    _ranksAsked[key] = now;
+    return true;
+  });
+  for (let i = 0; i < missing.length; i += 10) fetchLobbyRanks(missing.slice(i, i + 10));
 }
 
 function fetchLobbyRanks(playerStrings) {
   if (!Array.isArray(playerStrings) || playerStrings.length === 0) return;
-  const region =
-    typeof WIKI_STATE !== "undefined" && WIKI_STATE.region
-      ? WIKI_STATE.region
-      : "eune";
+  const region = typeof scoutCurrentRegion === "function" ? scoutCurrentRegion() : "eune";
+  playerStrings.forEach((p) => (_ranksAsked[p.trim().toLowerCase()] = Date.now()));
 
   const playersPayload = playerStrings.map((raw) => {
     let name = raw.trim();
@@ -313,12 +355,24 @@ function handleLobbyRanksResult(data) {
     }
   });
 
-  if (lastMatch && lastMatch.team1 && lastMatch.team2) {
-    renderMatch(lastMatch.team1, lastMatch.team2, lastMatch.spectators);
-  }
   if (count > 0) {
     showToast(`Loaded Riot ranks for ${count} players`, "success");
   }
+  if (!lastMatch || !lastMatch.team1 || !lastMatch.team2) return;
+  // The teams on screen were made before these ranks arrived.
+  if (balanceByRank() && count > 0) rebalanceWithRanks();
+  else renderMatch(lastMatch.team1, lastMatch.team2, lastMatch.spectators);
+}
+
+function rebalanceWithRanks() {
+  if (isShuffling) {
+    setTimeout(rebalanceWithRanks, 200);
+    return;
+  }
+  const again = randomizeMatch();
+  if (!again) return;
+  lastMatch = again;
+  renderMatch(again.team1, again.team2, again.spectators);
 }
 
 function shuffle(arr) {
@@ -342,15 +396,17 @@ function renderMatch(t1, t2, spec) {
   const isBalanced =
     document.getElementById("balanceMmrCheck") &&
     document.getElementById("balanceMmrCheck").checked;
-  if (isBalanced && lastMatch && lastMatch.t1AvgMmr && lastMatch.t2AvgMmr) {
-    if (t1Badge) {
-      t1Badge.style.display = "inline-flex";
-      t1Badge.textContent = `Avg: ${lastMatch.t1AvgMmr} MMR`;
-    }
-    if (t2Badge) {
-      t2Badge.style.display = "inline-flex";
-      t2Badge.textContent = `Avg: ${lastMatch.t2AvgMmr} MMR`;
-    }
+  if (isBalanced && lastMatch && lastMatch.rankTotal) {
+    const some = lastMatch.knownRanks > 0;
+    const part = lastMatch.knownRanks < lastMatch.rankTotal ? ` (${lastMatch.knownRanks} of ${lastMatch.rankTotal} ranks known)` : "";
+    [[t1Badge, lastMatch.t1AvgMmr], [t2Badge, lastMatch.t2AvgMmr]].forEach(([badge, score]) => {
+      if (!badge) return;
+      badge.style.display = "inline-flex";
+      badge.textContent = some ? rankScoreLabel(score) : "No ranks known";
+      badge.title = some
+        ? `Average visible rank${part}. Unranked and unknown players count as the lobby's average.`
+        : "Teams are random. Ranks load for names written as Name#TAG, or with Read from client.";
+    });
   } else {
     if (t1Badge) t1Badge.style.display = "none";
     if (t2Badge) t2Badge.style.display = "none";
@@ -399,7 +455,7 @@ function renderMatch(t1, t2, spec) {
 
         const iconSrc = getRoleIcon(roleName);
 
-        box.innerHTML += `<div class="player-slot disabled"><div class="slot-role"><span class="role-badge disabled-badge"><img class="role-icon" src="${iconSrc}" alt="${roleName}"><span>${roleName}</span></span></div><div class="slot-player"><span class="player-name disabled-text">— Open Slot / Sub</span></div></div>`;
+        box.innerHTML += `<div class="player-slot disabled"><div class="slot-role"><span class="role-badge disabled-badge"><img class="role-icon" src="${iconSrc}" alt="${roleName}"><span>${roleName}</span></span></div><div class="slot-player"><span class="player-name disabled-text">Open slot</span></div></div>`;
       }
     }
   }
@@ -447,7 +503,9 @@ function randomizeMatch() {
 
   let team1Players, team2Players, specRem;
   let t1AvgMmr = 0,
-    t2AvgMmr = 0;
+    t2AvgMmr = 0,
+    knownRanks = 0,
+    rankTotal = 0;
 
   if (balanceMmr) {
     const shPool = shuffle(players);
@@ -459,6 +517,8 @@ function randomizeMatch() {
     team2Players = partition.team2;
     t1AvgMmr = partition.t1AvgMmr;
     t2AvgMmr = partition.t2AvgMmr;
+    knownRanks = partition.knownRanks;
+    rankTotal = partition.total;
   } else {
     const sh = shuffle(players);
     team1Players = sh.slice(0, per);
@@ -540,6 +600,8 @@ function randomizeMatch() {
     hasChamps: assignChamps,
     t1AvgMmr,
     t2AvgMmr,
+    knownRanks,
+    rankTotal,
   };
 }
 
@@ -652,6 +714,7 @@ function animateAndRandomize() {
     return;
   }
 
+  if (balanceByRank()) requestMissingRanks();
   isShuffling = true;
   const btn = document.getElementById("rollBtn");
   btn.innerText = "Shuffling...";
@@ -725,7 +788,7 @@ function renderEmptyInitialSlots() {
 
       const iconSrc = getRoleIcon(roleName);
 
-      box.innerHTML += `<div class="player-slot disabled"><div class="slot-role"><span class="role-badge disabled-badge"><img class="role-icon" src="${iconSrc}" alt="${roleName}"><span>${roleName}</span></span></div><div class="slot-player"><span class="player-name disabled-text">— Open Slot / Sub</span></div></div>`;
+      box.innerHTML += `<div class="player-slot disabled"><div class="slot-role"><span class="role-badge disabled-badge"><img class="role-icon" src="${iconSrc}" alt="${roleName}"><span>${roleName}</span></span></div><div class="slot-player"><span class="player-name disabled-text">Open slot</span></div></div>`;
     }
   }
 

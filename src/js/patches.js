@@ -705,8 +705,8 @@ function openImageLightbox(
   // Restore pristine uncompressed full-resolution asset
   let fullResSrc = src;
   if (fullResSrc.includes("cmsassets.rgpub.io/sanity/images/")) {
-    // Strip ?w=800... sizing and compression parameters to fetch original high-res image
-    fullResSrc = fullResSrc.split("?")[0];
+    // The page shows small copies (?w=800...) to save memory. Only the open image is loaded large, up to 2560px wide.
+    fullResSrc = fullResSrc.split("?")[0] + "?w=2560&fit=max";
   } else if (
     fullResSrc.includes("/champion/loading/") ||
     fullResSrc.includes("/champion/tiles/")
@@ -729,6 +729,7 @@ function openImageLightbox(
 
   // Clear previous image immediately and activate loader state
   const currentPreloadId = ++_lightboxPreloadId;
+  setLightboxDownloadState("");
   img.src = "";
   img.style.display = "none";
   modal.classList.add("is-loading");
@@ -743,12 +744,14 @@ function openImageLightbox(
     img.src = fullResSrc;
     img.style.display = "block";
     modal.classList.remove("is-loading");
+    resetImageZoom();
   };
   preloader.onerror = function () {
     if (_lightboxPreloadId !== currentPreloadId) return;
     img.src = src; // Fallback
     img.style.display = "block";
     modal.classList.remove("is-loading");
+    resetImageZoom();
   };
   preloader.src = fullResSrc;
 }
@@ -812,10 +815,7 @@ function handleLightboxContextMenu(e) {
 
   if (e.target.closest("#imageLightboxContextMenu")) return;
 
-  const isImageOrDialog =
-    e.target.closest(".image-lightbox-dialog") ||
-    e.target.closest(".image-lightbox-content");
-  if (!isImageOrDialog) return;
+  if (e.target !== img) return;
 
   e.preventDefault();
   e.stopPropagation();
@@ -847,6 +847,45 @@ function handleLightboxContextMenu(e) {
   menu.style.visibility = "visible";
 }
 
+// "Snow Day Volibear (2 / 9)" + ".../abc.jpg?w=800" -> "Snow Day Volibear.jpg"
+function lightboxFileName(caption, src, fallback) {
+  let path = "";
+  try {
+    path = new URL(src).pathname;
+  } catch (err) {}
+  const file = path.slice(path.lastIndexOf("/") + 1);
+  const ext = (file.match(/\.(png|jpe?g|webp|gif)$/i) || [".png"])[0].toLowerCase();
+  const name = (caption || "").replace(/\(\d+ \/ \d+\)\s*$/, "").replace(/[^\p{L}\p{N}_\-\s]/gu, "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return (name || fallback || file.replace(/\.[a-z]+$/i, "") || "league_artwork") + ext;
+}
+
+// Pictures of the patch notes are named by a long code: "Patch 26.24" says more.
+function patchImageName(src) {
+  if (!/rgpub\.io|contentstack/.test(src)) return "";
+  const patch = _patchesList.find((p) => isSamePatchUrl(p.url, _currentPatchUrl));
+  const version = String((patch && patch.title) || "").match(/\d+\.\d+/);
+  return version ? "Patch " + version[0] : "";
+}
+
+// The button says what is happening: "" (ready), "saving" or "saved".
+let _lightboxDownloadTimer = 0;
+function setLightboxDownloadState(state) {
+  const btn = document.getElementById("imageLightboxDownloadBtn");
+  if (!btn) return;
+  clearTimeout(_lightboxDownloadTimer);
+  btn.disabled = state === "saving";
+  btn.classList.toggle("saved", state === "saved");
+  btn.querySelector("span").textContent = { saving: "SAVING...", saved: "SAVED" }[state] || "DOWNLOAD";
+  // Never stuck, even if no answer comes
+  if (state) _lightboxDownloadTimer = setTimeout(() => setLightboxDownloadState(""), state === "saved" ? 2500 : 60000);
+}
+
+function handleImageDownloaded(data) {
+  setLightboxDownloadState(data.success ? "saved" : "");
+  showToast(data.success ? "Saved to Downloads: " + data.filename : "The image could not be saved: " + data.error);
+}
+
+// The host saves the file and answers with image-downloaded.
 function downloadActiveLightboxImage(e) {
   if (e) {
     e.preventDefault();
@@ -854,125 +893,23 @@ function downloadActiveLightboxImage(e) {
   }
   const modal = document.getElementById("imageLightboxModal");
   const img = document.getElementById("imageLightboxImg");
-  if (!img || !img.src || (modal && modal.classList.contains("is-loading"))) {
-    if (typeof showToast === "function")
-      showToast("Image is still loading...", "info");
-    return;
+  if (!img || !img.src || modal.classList.contains("is-loading")) return showToast("Image is still loading...");
+  const btn = document.getElementById("imageLightboxDownloadBtn");
+  if (btn && btn.disabled) return;
+  const filename = lightboxFileName(document.getElementById("imageLightboxCaption").textContent, img.src, patchImageName(img.src));
+  setLightboxDownloadState("saving");
+  try {
+    window.chrome.webview.postMessage("download-image:" + JSON.stringify({ url: img.src.replace(/\?w=2560&fit=max$/, ""), filename }));
+  } catch (err) {
+    handleImageDownloaded({ success: false, error: "the app did not answer" });
   }
-
-  const captionEl = document.getElementById("imageLightboxCaption");
-  let filename = "";
-  if (captionEl && captionEl.textContent.trim()) {
-    filename = captionEl.textContent
-      .trim()
-      .replace(/[^a-zA-Z0-9_\-\s]/g, "")
-      .replace(/\s+/g, "_");
-  }
-
-  if (!filename) {
-    try {
-      const urlObj = new URL(img.src);
-      const pathname = urlObj.pathname;
-      const lastPart = pathname.substring(pathname.lastIndexOf("/") + 1);
-      if (lastPart) {
-        filename = lastPart.split("?")[0];
-      }
-    } catch (err) {
-      filename = "league_artwork";
-    }
-  }
-
-  if (!/\.(png|jpe?g|webp|gif|svg)$/i.test(filename)) {
-    filename += ".png";
-  }
-
-  if (
-    window.chrome &&
-    window.chrome.webview &&
-    typeof window.chrome.webview.postMessage === "function"
-  ) {
-    try {
-      window.chrome.webview.postMessage(
-        "download-image:" +
-          JSON.stringify({
-            url: img.src,
-            filename: filename,
-          }),
-      );
-    } catch (err) {
-      console.warn("WebView2 postMessage failed:", err);
-    }
-  }
-
-  if (typeof showToast === "function") {
-    showToast("Starting download: " + filename, "info");
-  }
-
-  fetch(img.src)
-    .then((res) => {
-      if (!res.ok) throw new Error("HTTP error " + res.status);
-      return res.blob();
-    })
-    .then((blob) => {
-      const blobUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.style.display = "none";
-      a.href = blobUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        window.URL.revokeObjectURL(blobUrl);
-        a.remove();
-      }, 2500);
-      if (typeof showToast === "function") {
-        showToast("Image downloaded successfully!", "success");
-      }
-    })
-    .catch((err) => {
-      console.warn(
-        "Blob fetch failed, falling back to direct link download:",
-        err,
-      );
-      const a = document.createElement("a");
-      a.style.display = "none";
-      a.href = img.src;
-      a.download = filename;
-      a.target = "_blank";
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => a.remove(), 2500);
-    });
 }
 
 function copyActiveLightboxImageUrl() {
   const img = document.getElementById("imageLightboxImg");
-  if (!img || !img.src) return;
-  const url = img.src;
-
-  if (
-    window.chrome &&
-    window.chrome.webview &&
-    typeof window.chrome.webview.postMessage === "function"
-  ) {
-    try {
-      window.chrome.webview.postMessage("copy-clipboard:" + url);
-    } catch (e) {}
-  }
-
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard
-      .writeText(url)
-      .then(() => {
-        if (typeof showToast === "function")
-          showToast("Image URL copied to clipboard!", "success");
-      })
-      .catch(() => {
-        fallbackCopyText(url);
-      });
-  } else {
-    fallbackCopyText(url);
-  }
+  if (!img || !img.src || !window.chrome || !window.chrome.webview) return;
+  window.chrome.webview.postMessage("copy-clipboard:" + img.src);
+  showToast("Image link copied");
 }
 
 document.addEventListener("click", function (e) {
@@ -985,7 +922,7 @@ function closeImageLightbox(e) {
   if (
     e &&
     e.target &&
-    (e.target.closest(".image-lightbox-content") ||
+    (e.target.closest("#imageLightboxImg, .image-lightbox-caption, .image-lightbox-loader") ||
       e.target.closest(".image-lightbox-header-actions") ||
       e.target.closest(".image-lightbox-context-menu") ||
       e.target.closest(".image-lightbox-nav-btn"))
@@ -1001,6 +938,7 @@ function closeImageLightbox(e) {
     setTimeout(() => {
       if (!modal.classList.contains("active")) {
         modal.style.display = "none";
+        document.getElementById("imageLightboxImg").removeAttribute("src"); // frees its memory
       }
     }, 180);
   }

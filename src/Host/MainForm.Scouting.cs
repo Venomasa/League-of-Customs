@@ -100,6 +100,7 @@ namespace LoLRandomizer
                         { "q", g.ContainsKey("queueId") ? g["queueId"] : 0 },
                         { "c", me.ContainsKey("championId") ? me["championId"] : 0 },
                         { "tm", me.ContainsKey("teamId") ? me["teamId"] : 0 },
+                        { "r", LcuBool(st, "gameEndedInEarlySurrender") },
                         { "w", st.ContainsKey("win") && Convert.ToBoolean(st["win"]) },
                         { "k", st.ContainsKey("kills") ? st["kills"] : 0 },
                         { "de", st.ContainsKey("deaths") ? st["deaths"] : 0 },

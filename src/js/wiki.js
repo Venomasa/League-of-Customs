@@ -203,9 +203,7 @@ function loadChampionsFromOfflineData() {
         title: c.title || '',
         tags: c.roles || [],
         lanes: c.lanes || [],
-        info: { attack: 6, defense: 5, magic: 5, difficulty: 5 },
-        image: { full: c.id + '.png' },
-        stats: { hp: 600, mp: 350, attackdamage: 60, armor: 30, spellblock: 30, movespeed: 335, attackrange: 175 }
+        image: { full: c.id + '.png' }
       };
     });
     processChampionsData(mockMap);
@@ -230,61 +228,16 @@ function loadWikiItemsDirect() {
     });
 }
 
+// Without Riot's file there are no prices, stats or effects to show, so none are made up.
 function loadItemsFromOfflineData() {
-  if (typeof LOL_DATA === 'undefined') return;
-  const mockItems = {};
+  WIKI_STATE.itemsFailed = true;
+  renderLolShop();
+}
 
-  if (Array.isArray(LOL_DATA.items)) {
-    LOL_DATA.items.forEach(it => {
-      mockItems[String(it.id)] = {
-        id: String(it.id),
-        name: it.name,
-        gold: { total: 3000, base: 1000, purchasable: true },
-        tags: ['Damage', 'Lane'],
-        plaintext: 'Hextech Legendary Item',
-        description: 'Grants powerful combat attributes and unique passive enhancements.',
-        image: { full: it.id + '.png' },
-        maps: { '11': true, '12': true },
-        inStore: true
-      };
-    });
-  }
-
-  if (Array.isArray(LOL_DATA.boots)) {
-    LOL_DATA.boots.forEach(b => {
-      mockItems[String(b.id)] = {
-        id: String(b.id),
-        name: b.name,
-        gold: { total: 1100, base: 800, purchasable: true },
-        tags: ['Boots', 'MovementSpeed'],
-        plaintext: 'Enhanced Movement Speed Boots',
-        description: 'Increases movement speed and secondary mobility stats.',
-        image: { full: b.id + '.png' },
-        maps: { '11': true, '12': true },
-        inStore: true
-      };
-    });
-  }
-
-  if (Array.isArray(LOL_DATA.starters)) {
-    LOL_DATA.starters.forEach(s => {
-      const isAram = s.mode === 'aram';
-      mockItems[String(s.id)] = {
-        id: String(s.id),
-        name: s.name,
-        gold: { total: 450, base: 450, purchasable: true },
-        tags: ['Lane', 'Starter'],
-        plaintext: 'Early Game Starter Equipment',
-        description: 'Essential early game lane sustain and basic attributes.',
-        image: { full: s.id + '.png' },
-        maps: { '11': !isAram, '12': isAram || true },
-        inStore: true
-      };
-    });
-  }
-
-  processItemsData(mockItems);
-  WIKI_STATE.allItems = {}; // placeholders, not real item data
+function retryWikiItems() {
+  WIKI_STATE.itemsFailed = false;
+  renderLolShop();
+  loadWikiItemsDirect();
 }
 
 function loadWikiRunesDirect() {
@@ -742,6 +695,43 @@ function refreshWikiSpells(champId) {
   if (tab) tab.click();
 }
 
+const WIKI_RATING_ROWS = [
+  ['damage', 'Damage'], ['toughness', 'Toughness'], ['control', 'Control'],
+  ['mobility', 'Mobility'], ['utility', 'Utility'], ['difficulty', 'Difficulty'],
+];
+
+function wikiRatingsHtml(c) {
+  const ratings = typeof getChampionTacticalRatings === 'function' ? getChampionTacticalRatings(c.id, c.name) : null;
+  if (!ratings) return '<div class="wiki-source-note">Riot\'s ratings for this champion could not be loaded.</div>';
+  return `<div class="wiki-ratings-list">${WIKI_RATING_ROWS.map(([key, label]) => {
+    const val = Math.max(0, Math.min(3, Number(ratings[key]) || 0));
+    const pips = [1, 2, 3].map((i) => `<span class="wiki-pip ${i <= val ? 'filled' : ''}"></span>`).join('');
+    return `
+            <div class="wiki-rating-item">
+              <span class="wiki-rating-label">${STAT_ICONS['tactical_' + key]} ${label}</span>
+              <div class="wiki-meter-pips" title="${val}/3">${pips}</div>
+              <span class="wiki-rating-val">${val}/3</span>
+            </div>`;
+  }).join('')}</div>`;
+}
+
+// Riot changes these ratings now and then: ask for the current ones each time a champion is opened.
+function refreshWikiRatings(c) {
+  if (typeof fetchChampionTacticalRatings !== 'function') return;
+  fetchChampionTacticalRatings(c.id, c.key).then((changed) => {
+    const box = document.getElementById('wikiRatingsBox');
+    if (changed && box && WIKI_STATE.activeChampionId === c.id) box.innerHTML = wikiRatingsHtml(c);
+  });
+}
+
+// app.js calls this when Riot's position shares changed the lanes.
+function refreshWikiLanes() {
+  const lanes = {};
+  LOL_DATA.champions.forEach((c) => { lanes[c.id] = c.lanes || []; });
+  WIKI_STATE.champions.forEach((c) => { c.lanes = lanes[c.id] || c.lanes; });
+  if (WIKI_STATE.champions.length) filterAndRenderChampions();
+}
+
 function renderChampionDetailModal(c) {
   const body = document.getElementById('wikiChampDetailContent');
   if (!body) return;
@@ -779,19 +769,6 @@ function renderChampionDetailModal(c) {
         return `<span class="wiki-lane-tag">${l}</span>`;
       }).join('')
     : '';
-
-  const ratings = (typeof getChampionTacticalRatings === 'function') 
-    ? getChampionTacticalRatings(c.id, c.name) 
-    : { damage: 2, toughness: 2, control: 1, mobility: 2, utility: 1, difficulty: 2 };
-
-  const getRatingPips = (val, max = 3) => {
-    const clamped = Math.max(0, Math.min(max, Number(val) || 0));
-    let pips = '';
-    for (let i = 1; i <= max; i++) {
-      pips += `<span class="wiki-pip ${i <= clamped ? 'filled' : ''}"></span>`;
-    }
-    return `<div class="wiki-meter-pips" title="${clamped}/${max}">${pips}</div>`;
-  };
 
   const st = c.stats || {};
   // Exclude chromas: Riot marks chromas with parentSkin
@@ -868,38 +845,7 @@ function renderChampionDetailModal(c) {
         <!-- Tactical Ratings -->
         <div class="wiki-section-box">
           <div class="wiki-section-box-title">TACTICAL RATINGS</div>
-          <div class="wiki-ratings-list">
-            <div class="wiki-rating-item">
-              <span class="wiki-rating-label">${STAT_ICONS.tactical_damage} Damage</span>
-              ${getRatingPips(ratings.damage)}
-              <span class="wiki-rating-val">${ratings.damage}/3</span>
-            </div>
-            <div class="wiki-rating-item">
-              <span class="wiki-rating-label">${STAT_ICONS.tactical_toughness} Toughness</span>
-              ${getRatingPips(ratings.toughness)}
-              <span class="wiki-rating-val">${ratings.toughness}/3</span>
-            </div>
-            <div class="wiki-rating-item">
-              <span class="wiki-rating-label">${STAT_ICONS.tactical_control} Control</span>
-              ${getRatingPips(ratings.control)}
-              <span class="wiki-rating-val">${ratings.control}/3</span>
-            </div>
-            <div class="wiki-rating-item">
-              <span class="wiki-rating-label">${STAT_ICONS.tactical_mobility} Mobility</span>
-              ${getRatingPips(ratings.mobility)}
-              <span class="wiki-rating-val">${ratings.mobility}/3</span>
-            </div>
-            <div class="wiki-rating-item">
-              <span class="wiki-rating-label">${STAT_ICONS.tactical_utility} Utility</span>
-              ${getRatingPips(ratings.utility)}
-              <span class="wiki-rating-val">${ratings.utility}/3</span>
-            </div>
-            <div class="wiki-rating-item">
-              <span class="wiki-rating-label">${STAT_ICONS.tactical_difficulty} Difficulty</span>
-              ${getRatingPips(ratings.difficulty)}
-              <span class="wiki-rating-val">${ratings.difficulty}/3</span>
-            </div>
-          </div>
+          <div id="wikiRatingsBox">${wikiRatingsHtml(c)}</div>
         </div>
 
         <!-- Base Stats -->
@@ -975,6 +921,7 @@ function renderChampionDetailModal(c) {
       ` : ''}
     </div>
   `;
+  refreshWikiRatings(c);
 }
 
 function navigateWikiSkinCarousel(dir) {
@@ -1325,6 +1272,7 @@ function processItemsData(dataObj) {
     list.push(item);
   });
 
+  WIKI_STATE.itemsFailed = false;
   WIKI_STATE.allItems = dataObj;
   WIKI_STATE.items = list;
   WIKI_STATE.itemsMap = {};
@@ -1339,13 +1287,6 @@ function processItemsData(dataObj) {
 // 1:1 LOLSHOP.GG REDESIGN & INTERACTIVE ITEM SYSTEM
 // ==========================================================================
 
-const SEASON_2026_CHANGED_IDS = new Set([
-  '1086', '1120', '3089', '3031', '3078', '3071', '6692', '6693', '6694', '6695', '6696', '6697', '6698', '6699', '6700',
-  '3143', '3153', '3065', '3075', '3083', '3091', '3094', '3100', '3110', '3115', '3116', '3119', '3124',
-  '3135', '3142', '3157', '3165', '3508', '3814', '6671', '6672', '6673', '6675', '6676', '6665', '6667',
-  '6653', '6655', '6656', '6657', '2504', '2502', '2503', '2422', '3865', '3866', '3867', '3869', '3870', '3871', '3876', '3877'
-]);
-
 const LOL_SHOP_GOLD_SVG = `
   <svg viewBox="0 0 28 28" fill="none" width="16" height="16" class="lolshop-gold-svg">
     <path fill-rule="evenodd" clip-rule="evenodd" d="M15.9884 4.70656C21.0804 4.31913 25.4166 6.80401 25.6553 10.2107C25.8409 12.7089 23.7457 15.0335 20.603 16.2358C20.7091 16.5431 20.7621 16.8504 20.7887 17.171C21.0406 20.5777 17.1288 23.5034 12.0102 23.8775C6.89165 24.2516 2.59525 21.9136 2.3433 18.507C2.17091 16.0087 4.25281 13.6842 7.39555 12.4818C7.28946 12.1745 7.23642 11.8673 7.2099 11.5466C6.95795 8.13996 10.8963 5.09399 15.9884 4.70656ZM4.84954 18.026C4.62412 19.6292 7.20991 21.8869 11.8776 21.4995C16.5453 21.1121 17.9642 19.1749 17.2614 16.9973C17.219 17.0016 17.1767 17.0072 17.1339 17.0129C17.0427 17.025 16.9496 17.0374 16.8503 17.0374C13.5219 17.2779 10.5118 16.2893 8.76139 14.6193C6.82536 15.0201 5.08823 16.3694 4.84954 18.026Z" fill="currentColor"/>
@@ -1358,7 +1299,6 @@ const LOL_SHOP_STATE = {
   roleClass: 'all', // 'all' | 'fighter' | 'marksman' | 'assassin' | 'mage' | 'tank' | 'support'
   statFilter: 'all', // 'all' | 'ad' | 'crit' | 'as' | 'armorpen' | 'onhit' | 'lifesteal' | 'ap' | 'mana' | 'mpen' | 'health' | 'armor' | 'mr' | 'haste' | 'move' | 'omnivamp' | 'grievous'
   sortMode: 'cost-desc', // 'cost-desc' | 'cost-asc'
-  patchChangesOnly: false,
   initialized: false
 };
 
@@ -1383,7 +1323,10 @@ function isItemShopOpen() {
 }
 
 function renderLolShop() {
-  if (!WIKI_STATE.items || WIKI_STATE.items.length === 0) return;
+  if (!WIKI_STATE.items || WIKI_STATE.items.length === 0) {
+    renderLolShopMainGrid(); // loading, or could not be loaded
+    return;
+  }
 
   // Ensure default selected item exists
   if (!findShopItem(LOL_SHOP_STATE.selectedItemId)) {
@@ -1423,15 +1366,8 @@ function renderLolShopMainGrid() {
   const roleClass = LOL_SHOP_STATE.roleClass;
   const stat = LOL_SHOP_STATE.statFilter;
   const sort = LOL_SHOP_STATE.sortMode;
-  const patchOnly = LOL_SHOP_STATE.patchChangesOnly;
 
   let filtered = (WIKI_STATE.items || []).filter(it => {
-    // 1. Patch changes toggle
-    if (patchOnly) {
-      const isChanged = SEASON_2026_CHANGED_IDS.has(String(it.id));
-      if (!isChanged) return false;
-    }
-
     // 2. Search query (normalized, punctuation-agnostic, tokenized, and alias-friendly)
     if (q) {
       const normalize = s => (s || '').toLowerCase().replace(/['’`.]/g, '').replace(/[-_]/g, ' ').trim();
@@ -1548,17 +1484,20 @@ function renderLolShopMainGrid() {
     filtered.sort((a, b) => ((a.gold && a.gold.total) || 0) - ((b.gold && b.gold.total) || 0));
   }
 
+  if (!(WIKI_STATE.items || []).length) {
+    container.innerHTML = WIKI_STATE.itemsFailed
+      ? `<div class="lolshop-no-data"><b>Item data could not be loaded</b><span>Prices and stats come from Riot. Check your internet connection.</span>
+          <button class="btn btn-primary" onclick="retryWikiItems()">TRY AGAIN</button></div>`
+      : `<div class="lolshop-no-data"><span>Loading items...</span></div>`;
+    return;
+  }
+
   if (filtered.length === 0) {
     container.innerHTML = `
       <div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:var(--lolshop-text3);">
         <div style="margin-bottom:8px;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--gold-2)" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
         <div style="font-family:'Cinzel',serif;font-size:1.1rem;font-weight:700;color:var(--lolshop-text2);">No Items Matching Filter</div>
         <div style="font-size:0.8rem;margin-top:4px;">Try clearing your search or adjusting the stat/class filters.</div>
-        ${patchOnly ? `
-          <div style="margin-top:16px;">
-            <button class="btn btn-primary" style="padding:6px 18px;font-size:0.8rem;" onclick="resetLolShopFilters()">SHOW ALL PATCH CHANGES</button>
-          </div>
-        ` : ''}
       </div>
     `;
     return;

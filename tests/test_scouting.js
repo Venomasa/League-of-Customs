@@ -9,6 +9,7 @@ const mk = (i, c, w, tm, id) => ({ id: id ?? 1000 + i, t: now - i * H, d: 1800, 
 const A = [];
 for (let i = 0; i < 20; i++) A.push(mk(i, i < 13 ? 103 : 84, i < 4 ? true : i % 2 === 1, 100));
 A.push({ id: 1, t: now, d: 120, q: 420, c: 103, tm: 100, w: false, k: 0, de: 0, a: 0 }); // remake: ignored
+A.push({ id: 2, t: now, d: 250, q: 420, c: 103, tm: 100, w: false, k: 0, de: 0, a: 0, r: true }); // marked by Riot: ignored too
 const a = m.analyzeScout(A, 103, { 103: 250000 });
 assert.strictEqual(a.games, 20);
 assert.strictEqual(a.champGames, 13);

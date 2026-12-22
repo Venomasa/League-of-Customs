@@ -238,8 +238,12 @@ export default {
       return jsonResponse({
         status: "ok",
         service: "League of Customs Riot Proxy",
-        version: "1.3.0",
+        version: "1.6.0",
         matchIds: true,
+        questItems: true,
+        remakes: true,
+        ratings: true,
+        timelines: true,
         riotKeyConfigured: hasKey,
         authRequired: true,
         installRegistration: !!env.INSTALL_TOKEN_SECRET
@@ -290,6 +294,8 @@ export default {
         return await handleMatchIds(url, env, ctx);
       } else if (path === "/api/match-detail") {
         return await handleMatchDetail(url, env, ctx);
+      } else if (path === "/api/match-timeline") {
+        return await handleMatchTimeline(url, env);
       } else if (path === "/api/mastery") {
         return await handleMastery(url, env, ctx);
       } else if (path === "/api/lobby-ranks") {
@@ -435,12 +441,12 @@ async function handleProfile(url, env, ctx) {
     riotFetch(matchIdsUrl, env.RIOT_API_KEY)
   ]);
 
-  const summoner = summonerRes.status === "fulfilled" ? summonerRes.value : { summonerLevel: 1, profileIconId: 1 };
+  const summoner = summonerRes.status === "fulfilled" ? summonerRes.value : { summonerLevel: 0, profileIconId: 1 };
   const masteries = masteryRes.status === "fulfilled" ? masteryRes.value : [];
   const matchIds = matchIdsRes.status === "fulfilled" ? matchIdsRes.value : [];
 
   // Fetch League-V4 by summonerId or puuid
-  let leagueEntries = [];
+  let leagueEntries = null; // null = no answer, which is not the same as unranked
   try {
     const leagueUrl = summoner.id
       ? `https://${platform}.api.riotgames.com/lol/league/v4/entries/by-summoner/${summoner.id}`
@@ -521,7 +527,8 @@ async function handleProfile(url, env, ctx) {
     tagLine: account.tagLine,
     puuid: puuid,
     region: regionRaw,
-    level: summoner.summonerLevel || 1,
+    level: summoner.summonerLevel || 0,
+    ranksKnown: Array.isArray(leagueEntries),
     iconUrl: iconUrl,
     soloTier: soloTier,
     soloDivision: soloDivision,
@@ -542,7 +549,21 @@ async function handleProfile(url, env, ctx) {
       championLevel: m.championLevel,
       championPoints: m.championPoints
     }))
-  }, 200, 180); // Cache profile for 3 minutes
+  }, 200, Array.isArray(leagueEntries) && matchIdsRes.status === "fulfilled" ? 180 : 0); // 3 minutes; a partial answer is not kept
+}
+
+/**
+ * A player's runes: the two trees, each rune with its three end-of-game numbers, and the stat shards.
+ */
+function runesOf(p) {
+  const styles = (p.perks && p.perks.styles) || [];
+  if (!styles.length) return null;
+  const shards = p.perks.statPerks || {};
+  return {
+    styles: styles.map(s => s.style),
+    perks: styles.flatMap(s => (s.selections || []).map(x => [x.perk, x.var1 || 0, x.var2 || 0, x.var3 || 0])),
+    shards: [shards.offense, shards.flex, shards.defense].filter(Boolean)
+  };
 }
 
 /**
@@ -574,7 +595,15 @@ function formatMatch(match, puuid) {
     assists: p.assists,
     totalDamageDealtToChampions: p.totalDamageDealtToChampions || 0,
     goldEarned: p.goldEarned || 0,
-    items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6]
+    items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6],
+    // What the app needs to rate all ten players
+    position: p.teamPosition || p.individualPosition || "",
+    cs: (p.totalMinionsKilled || 0) + (p.neutralMinionsKilled || 0),
+    damageTaken: p.totalDamageTaken || 0,
+    visionScore: p.visionScore || 0,
+    objectiveDamage: p.damageDealtToObjectives || 0,
+    spells: [p.summoner1Id, p.summoner2Id],
+    questItem: p.roleBoundItem || 0 // the role quest slot: bot lane's boots after the quest
   }));
 
   const durMin = Math.floor((info.gameDuration || 0) / 60);
@@ -596,6 +625,7 @@ function formatMatch(match, puuid) {
   let queueLabel = "Normal";
   if (info.queueId === 420) queueLabel = "Ranked Solo";
   else if (info.queueId === 440) queueLabel = "Ranked Flex";
+  else if (info.queueId === 710) queueLabel = "Ranked 5s";
   else if (info.queueId === 450) queueLabel = "ARAM";
   else if (info.queueId === 1700 || info.gameMode === "CHERRY") queueLabel = "Arena";
   else if (info.queueId === 0) queueLabel = "Custom";
@@ -624,6 +654,8 @@ function formatMatch(match, puuid) {
     map: info.mapId === 12 ? "Howling Abyss" : "Summoner's Rift",
     gameType: info.gameMode || "CLASSIC",
     queue: queueLabel,
+    queueId: info.queueId || 0,
+    remake: !!participant.gameEndedInEarlySurrender, // Riot's own mark; the length alone cannot tell
     duration: durStr,
     durationSec: pDurationSec,
     timeAgo: timeAgoStr,
@@ -644,11 +676,13 @@ function formatMatch(match, puuid) {
     gold: participant.goldEarned || 0,
     damageDealt: participant.totalDamageDealtToChampions || 0,
     damageTaken: participant.totalDamageTaken || 0,
-    heal: (participant.totalHeal || 0) + (participant.totalDamageShieldedOnTeammates || 0),
+    heal: participant.totalHeal || 0,
     wardsPlaced: participant.wardsPlaced || 0,
     controlWards: participant.visionWardsBoughtInGame || participant.detectorWardsPlaced || 0,
     multiKill: multiKillStr,
     items: [participant.item0, participant.item1, participant.item2, participant.item3, participant.item4, participant.item5, participant.item6],
+    questItem: participant.roleBoundItem || 0,
+    runes: runesOf(participant),
     spell1Id: participant.summoner1Id,
     spell2Id: participant.summoner2Id,
     primaryRune: participant.perks && participant.perks.styles && participant.perks.styles[0] && participant.perks.styles[0].selections[0] ? participant.perks.styles[0].selections[0].perk : 0,
@@ -671,7 +705,7 @@ async function handleMatchIds(url, env, ctx) {
 
   const { regional } = resolveRoutes(regionRaw);
   const ids = await riotFetch(`https://${regional}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}`, env.RIOT_API_KEY);
-  return jsonResponse({ start, count, ids: Array.isArray(ids) ? ids : [] }, 200, 60);
+  return jsonResponse({ start, count, questItems: true, remakes: true, ratings: true, ids: Array.isArray(ids) ? ids : [] }, 200, 60);
 }
 
 /**
@@ -769,6 +803,8 @@ async function handleMatchDetail(url, env, ctx) {
         damageTaken: p.totalDamageTaken || 0,
         heal: p.totalHeal || 0,
         items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6],
+        questItem: p.roleBoundItem || 0,
+        runes: runesOf(p),
         spells: [p.summoner1Id, p.summoner2Id],
         primaryRune: p.perks?.styles?.[0]?.selections?.[0]?.perk || 0,
         subRuneStyle: p.perks?.styles?.[1]?.style || 0
@@ -796,6 +832,38 @@ async function handleMatchDetail(url, env, ctx) {
   }, 200, 86400); // Completed matches never change, cache for 24h
 }
 
+const TIMELINE_EVENTS = {
+  ITEM_PURCHASED: ["participantId", "itemId"],
+  ITEM_UNDO: ["participantId", "beforeId", "afterId"],
+  SKILL_LEVEL_UP: ["participantId", "skillSlot", "levelUpType"],
+  ELITE_MONSTER_KILL: ["killerId", "killerTeamId", "monsterType"],
+  BUILDING_KILL: ["killerId", "teamId", "buildingType"]
+};
+
+/**
+ * Handler for /api/match-timeline: Riot's timeline with only what the app shows (the full one is over 1 MB).
+ */
+async function handleMatchTimeline(url, env) {
+  const matchId = url.searchParams.get("matchId");
+  if (!matchId || !MATCH_ID_RE.test(matchId)) return jsonResponse({ error: "Invalid 'matchId'" }, 400);
+  const { regional } = resolveRoutes(url.searchParams.get("region") || "eune");
+  let timeline;
+  try {
+    timeline = await riotFetch(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`, env.RIOT_API_KEY);
+  } catch (e) {
+    if (e.status === 404) return jsonResponse({ error: "Timeline not found" }, 404);
+    throw e;
+  }
+  const pick = (from, keys) => Object.fromEntries(keys.filter(k => from[k] !== undefined).map(k => [k, from[k]]));
+  const frames = ((timeline && timeline.info && timeline.info.frames) || []).map(f => ({
+    timestamp: f.timestamp,
+    participantFrames: Object.fromEntries(Object.entries(f.participantFrames || {})
+      .map(([id, p]) => [id, pick(p, ["totalGold", "minionsKilled", "jungleMinionsKilled", "xp"])])),
+    events: (f.events || []).filter(e => TIMELINE_EVENTS[e.type]).map(e => pick(e, ["type", "timestamp", ...TIMELINE_EVENTS[e.type]]))
+  }));
+  return jsonResponse({ matchTimelineType: "timeline", gameId: matchId, frames }, 200, frames.length ? 86400 : 0);
+}
+
 /**
  * Handler for /api/mastery
  */
@@ -806,9 +874,20 @@ async function handleMastery(url, env, ctx) {
   if (!PUUID_RE.test(puuid)) return jsonResponse({ error: "Invalid 'puuid'" }, 400);
 
   const { platform } = resolveRoutes(regionRaw);
-  const masteries = await riotFetch(`https://${platform}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}/top?count=10`, env.RIOT_API_KEY);
+  const masteries = await riotFetch(`https://${platform}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}`, env.RIOT_API_KEY);
 
-  return jsonResponse({ masteries }, 200, 600);
+  // Every champion, cut down to what the mastery page shows.
+  const list = (Array.isArray(masteries) ? masteries : []).map((m) => ({
+    championId: m.championId,
+    championLevel: m.championLevel,
+    championPoints: m.championPoints,
+    championPointsSinceLastLevel: m.championPointsSinceLastLevel,
+    championPointsUntilNextLevel: m.championPointsUntilNextLevel,
+    lastPlayTime: m.lastPlayTime,
+    tokensEarned: m.tokensEarned,
+    markRequiredForNextLevel: m.markRequiredForNextLevel
+  }));
+  return jsonResponse({ all: true, masteries: list }, 200, 600);
 }
 
 /**
@@ -861,6 +940,7 @@ async function handleLobbyRanks(request, env, ctx) {
           soloTier: "UNRANKED",
           soloDivision: 0,
           soloLP: 0,
+          ranksKnown: false,
           mmrScore: calculateMmrScore("UNRANKED", 0, 0)
         };
       }
@@ -869,7 +949,7 @@ async function handleLobbyRanks(request, env, ctx) {
       const entries = await riotFetch(
         `https://${platform}.api.riotgames.com/lol/league/v4/entries/by-puuid/${puuid}`,
         env.RIOT_API_KEY
-      ).catch(() => []);
+      );
 
       let soloTier = "UNRANKED", soloDiv = 0, soloLp = 0;
       let flexTier = "UNRANKED", flexDiv = 0, flexLp = 0;
@@ -913,6 +993,7 @@ async function handleLobbyRanks(request, env, ctx) {
         soloTier: "UNRANKED",
         soloDivision: 0,
         soloLP: 0,
+        ranksKnown: false,
         mmrScore: calculateMmrScore("UNRANKED", 0, 0),
         error: err.message
       };
@@ -920,7 +1001,7 @@ async function handleLobbyRanks(request, env, ctx) {
   });
 
   const resolvedPlayers = (await Promise.all(playerPromises)).filter(Boolean);
-  return jsonResponse({ players: resolvedPlayers }, 200, 180);
+  return jsonResponse({ players: resolvedPlayers }, 200, resolvedPlayers.some(p => p.ranksKnown === false) ? 0 : 180);
 }
 
 function parseRomanDivision(divStr) {

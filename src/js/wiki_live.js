@@ -20,13 +20,18 @@ function liveWikiData(kind, id) {
   return e && e.status === "ok" ? e.data : null;
 }
 
+// Riot writes "Blade of The Ruined King", the wiki "Blade of the Ruined King". Every other name is the same.
+function wikiPageName(name) {
+  return String(name || "").replace(/ of The /, " of the ");
+}
+
 function requestLiveWiki(kind, id, name) {
   const e = liveWikiEntry(kind, id);
   if (e && e.wanted === WIKI_STATE.patch && (e.status !== "failed" || Date.now() - e.at < LIVE_WIKI_RETRY_MS)) return;
   const hasHost = !!(window.chrome && window.chrome.webview);
   LIVE_WIKI[kind + ":" + id] = { status: hasHost ? "loading" : "failed", wanted: WIKI_STATE.patch, at: Date.now(), patch: "", data: null };
   if (!hasHost) return;
-  window.chrome.webview.postMessage(`get-wiki-page:${kind}:${id}:${WIKI_STATE.patch}:${name}`);
+  window.chrome.webview.postMessage(`get-wiki-page:${kind}:${id}:${WIKI_STATE.patch}:${wikiPageName(name)}`);
   const asked = LIVE_WIKI[kind + ":" + id];
   setTimeout(() => {
     if (LIVE_WIKI[kind + ":" + id] === asked && asked.status === "loading") handleLiveWikiPage({ kind, id, success: false });
@@ -203,7 +208,7 @@ function liveWikiNoteHtml(kind, id, name) {
   const e = liveWikiEntry(kind, id);
   const official = (p) => (typeof toOfficialLeaguePatch === "function" ? toOfficialLeaguePatch(p) : p);
   if (e && e.status === "ok") {
-    const url = "https://wiki.leagueoflegends.com/en-us/" + encodeURIComponent(name.replace(/ /g, "_")).replace(/'/g, "%27");
+    const url = "https://wiki.leagueoflegends.com/en-us/" + encodeURIComponent(wikiPageName(name).replace(/ /g, "_")).replace(/'/g, "%27");
     const old = e.patch && e.patch !== WIKI_STATE.patch ? `, saved on patch ${escapeHtml(official(e.patch))}` : "";
     return `<div class="wiki-source-note">Numbers from the <a href="${url}" onclick="openExternalUrl(event, this.href)">League of Legends Wiki</a> (CC BY-SA)${old}</div>`;
   }

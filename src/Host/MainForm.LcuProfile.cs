@@ -152,6 +152,7 @@ namespace LoLRandomizer
         {
             if (queueId == 420) return "Ranked Solo";
             if (queueId == 440) return "Ranked Flex";
+            if (queueId == 710) return "Ranked 5s";
             if (queueId == 450) return "ARAM";
             if (queueId == 1700 || gameMode == "CHERRY") return "Arena";
             if (queueId == 0) return "Custom";
@@ -177,6 +178,37 @@ namespace LoLRandomizer
             var items = new List<object>();
             for (int i = 0; i <= 6; i++) items.Add(LcuInt(st, "item" + i));
             return items;
+        }
+
+        // The role quest slot (bot lane's boots move there after the quest). Not one of item0-item6.
+        // Left out when the client does not report it, so "unknown" is not saved as "empty".
+        private static Dictionary<string, object> WithQuestItem(Dictionary<string, object> target, Dictionary<string, object> st)
+        {
+            if (st != null && st.ContainsKey("roleBoundItem")) target["questItem"] = LcuInt(st, "roleBoundItem");
+            return target;
+        }
+
+        // Riot's own remake mark; left out when the client does not report it.
+        private static Dictionary<string, object> WithRemake(Dictionary<string, object> target, Dictionary<string, object> st)
+        {
+            if (st != null && st.ContainsKey("gameEndedInEarlySurrender")) target["remake"] = LcuBool(st, "gameEndedInEarlySurrender");
+            return target;
+        }
+
+        // Both trees and each rune with its three end-of-game numbers. The client does not report stat shards.
+        private static Dictionary<string, object> LcuRunes(Dictionary<string, object> st)
+        {
+            var perks = new List<object>();
+            for (int i = 0; i < 6; i++)
+            {
+                int id = LcuInt(st, "perk" + i);
+                if (id > 0) perks.Add(new List<object> { id, LcuInt(st, "perk" + i + "Var1"), LcuInt(st, "perk" + i + "Var2"), LcuInt(st, "perk" + i + "Var3") });
+            }
+            if (perks.Count == 0) return null;
+            return new Dictionary<string, object> {
+                { "styles", new List<object> { LcuInt(st, "perkPrimaryStyle"), LcuInt(st, "perkSubStyle") } },
+                { "perks", perks }, { "shards", new List<object>() }
+            };
         }
 
         // A client game (list entry or full detail) in the same shape as the Worker's formatMatch.
@@ -240,19 +272,23 @@ namespace LoLRandomizer
                     string pName = LcuStr(pl, "gameName");
                     if (pName.Length == 0) pName = LcuStr(pl, "summonerName");
                     int pc = LcuInt(pd, "championId");
-                    plist.Add(new Dictionary<string, object> {
+                    plist.Add(WithQuestItem(new Dictionary<string, object> {
                         { "gameName", pName.Length > 0 ? pName : "Unknown" }, { "tagLine", LcuStr(pl, "tagLine") },
                         { "puuid", LcuStr(pl, "puuid") },
                         { "championId", pc }, { "championName", ResolveChampionNameFromId(pc) },
                         { "teamId", LcuInt(pd, "teamId") }, { "win", LcuBool(ps, "win") },
                         { "kills", LcuInt(ps, "kills") }, { "deaths", LcuInt(ps, "deaths") }, { "assists", LcuInt(ps, "assists") },
                         { "totalDamageDealtToChampions", LcuInt(ps, "totalDamageDealtToChampions") },
-                        { "goldEarned", LcuInt(ps, "goldEarned") }, { "items", LcuItems(ps) }
-                    });
+                        { "goldEarned", LcuInt(ps, "goldEarned") }, { "items", LcuItems(ps) },
+                        { "position", LcuPosition(pd) }, { "cs", LcuInt(ps, "totalMinionsKilled") + LcuInt(ps, "neutralMinionsKilled") },
+                        { "damageTaken", LcuInt(ps, "totalDamageTaken") }, { "visionScore", LcuInt(ps, "visionScore") },
+                        { "objectiveDamage", LcuInt(ps, "damageDealtToObjectives") },
+                        { "spells", new List<object> { LcuInt(pd, "spell1Id"), LcuInt(pd, "spell2Id") } }
+                    }, ps));
                 }
             }
 
-            return new Dictionary<string, object> {
+            return WithRemake(WithQuestItem(new Dictionary<string, object> {
                 { "gameId", platform.ToUpperInvariant() + "_" + gameId },
                 { "createdAt", new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(creation).ToString("yyyy-MM-ddTHH:mm:ss.fffZ") },
                 { "map", mapId == 12 ? "Howling Abyss" : "Summoner's Rift" },
@@ -280,9 +316,10 @@ namespace LoLRandomizer
                 { "items", LcuItems(st) },
                 { "spell1Id", LcuInt(me, "spell1Id") }, { "spell2Id", LcuInt(me, "spell2Id") },
                 { "primaryRune", LcuInt(st, "perk0") }, { "subRuneStyle", LcuInt(st, "perkSubStyle") },
+                { "runes", LcuRunes(st) },
                 { "participants", plist },
                 { "source", "client" }
-            };
+            }, st), st);
         }
 
         // One page of a player's history from the client, newest first. Games already on disk are
@@ -310,7 +347,8 @@ namespace LoLRandomizer
                 string id = LcuStr(g, "platformId").ToUpperInvariant() + "_" + LcuLong(g, "gameId");
                 Dictionary<string, object> stored;
                 if (store.TryGetValue(id, out stored)) page[i] = stored;
-                else missing.Add(i);
+                // Games saved with less than the client knows are read again: it costs nothing here.
+                if (stored == null || MatchDataLevel(stored) < 3) missing.Add(i);
             }
 
             var fresh = new List<Dictionary<string, object>>();
@@ -331,7 +369,7 @@ namespace LoLRandomizer
                     if (m == null) m = FormatLcuGame(listGame, puuid, out full);
                 }
                 catch (Exception ex) { AppLog.Swallowed(ex); }
-                if (m == null) return;
+                if (m == null || (page[i] != null && !full)) return; // a saved game beats a short list entry
                 page[i] = m;
                 if (full) lock (fresh) fresh.Add(m);
             });
@@ -347,6 +385,7 @@ namespace LoLRandomizer
             };
             var root = LcuGetDict(s, "/lol-ranked/v1/ranked-stats/" + Uri.EscapeDataString(puuid), 4000);
             var queues = LcuList(root, "queues");
+            f["ranksKnown"] = queues != null;
             if (queues == null) return f;
             foreach (var o in queues)
             {
@@ -367,7 +406,8 @@ namespace LoLRandomizer
             return f;
         }
 
-        private static List<object> LcuMasteries(LcuSession s, string puuid, bool isMe)
+        // max: how many of the best champions. The full list also carries progress and last play time.
+        private static List<object> LcuMasteries(LcuSession s, string puuid, bool isMe, int max)
         {
             string path = isMe ? "/lol-champion-mastery/v1/local-player/champion-mastery"
                                : "/lol-champion-mastery/v1/" + Uri.EscapeDataString(puuid) + "/champion-mastery";
@@ -377,11 +417,11 @@ namespace LoLRandomizer
             try
             {
                 var list = NewBigSerializer().Deserialize<System.Collections.ArrayList>(json);
-                foreach (var m in list.OfType<Dictionary<string, object>>().OrderByDescending(m => LcuLong(m, "championPoints")).Take(6))
-                    result.Add(new Dictionary<string, object> {
-                        { "championId", LcuInt(m, "championId") }, { "championLevel", LcuInt(m, "championLevel") },
-                        { "championPoints", LcuLong(m, "championPoints") }
-                    });
+                foreach (var m in list.OfType<Dictionary<string, object>>().OrderByDescending(m => LcuLong(m, "championPoints")).Take(max))
+                {
+                    if (LcuLong(m, "championPoints") <= 0) continue;
+                    result.Add(MasteryEntry(m));
+                }
             }
             catch (Exception ex) { AppLog.Swallowed(ex); }
             return result;
@@ -438,7 +478,7 @@ namespace LoLRandomizer
                 { "iconUrl", "https://ddragon.leagueoflegends.com/cdn/" + _latestVerifiedLeaguePatch + "/img/profileicon/" + Math.Max(1, icon) + ".png" },
                 { "soloMedalUrl", "" }, { "flexMedalUrl", "" },
                 { "champions", champs }, { "matches", matches },
-                { "masteries", LcuMasteries(s, puuid, isMe) }
+                { "masteries", LcuMasteries(s, puuid, isMe, 6) }
             };
             foreach (var kv in LcuRankedFields(s, puuid)) profile[kv.Key] = kv.Value;
             return NewBigSerializer().Serialize(profile);
@@ -494,7 +534,7 @@ namespace LoLRandomizer
                     if (pName.Length == 0) pName = LcuStr(pl, "summonerName");
                     int k = LcuInt(st, "kills"), d = LcuInt(st, "deaths"), a = LcuInt(st, "assists");
                     int cid = LcuInt(pd, "championId");
-                    tp.Add(new Dictionary<string, object> {
+                    tp.Add(WithQuestItem(new Dictionary<string, object> {
                         { "gameName", pName.Length > 0 ? pName : "Unknown" }, { "tagLine", LcuStr(pl, "tagLine") }, { "puuid", LcuStr(pl, "puuid") },
                         { "champId", cid }, { "champName", ResolveChampionNameFromId(cid) }, { "level", Math.Max(1, LcuInt(st, "champLevel")) },
                         { "kills", k }, { "deaths", d }, { "assists", a },
@@ -502,9 +542,12 @@ namespace LoLRandomizer
                         { "cs", LcuInt(st, "totalMinionsKilled") + LcuInt(st, "neutralMinionsKilled") },
                         { "gold", LcuInt(st, "goldEarned") }, { "damageDealt", LcuInt(st, "totalDamageDealtToChampions") },
                         { "damageTaken", LcuInt(st, "totalDamageTaken") }, { "heal", LcuInt(st, "totalHeal") },
+                        { "visionScore", LcuInt(st, "visionScore") }, { "objectiveDamage", LcuInt(st, "damageDealtToObjectives") },
+                        { "position", LcuPosition(pd) }, { "participantId", LcuInt(pd, "participantId") },
                         { "items", LcuItems(st) }, { "spells", new List<object> { LcuInt(pd, "spell1Id"), LcuInt(pd, "spell2Id") } },
-                        { "primaryRune", LcuInt(st, "perk0") }, { "subRuneStyle", LcuInt(st, "perkSubStyle") }
-                    });
+                        { "primaryRune", LcuInt(st, "perk0") }, { "subRuneStyle", LcuInt(st, "perkSubStyle") },
+                        { "runes", LcuRunes(st) }
+                    }, st));
                 }
                 var tr = teamsRaw == null ? null : teamsRaw.OfType<Dictionary<string, object>>().FirstOrDefault(x => LcuInt(x, "teamId") == teamId);
                 teams.Add(new Dictionary<string, object> {
@@ -512,6 +555,7 @@ namespace LoLRandomizer
                     { "isWin", tr != null ? LcuBool(tr, "win") : tp.Count > 0 && LcuBool(LcuDict(parts.OfType<Dictionary<string, object>>().First(x => LcuInt(x, "teamId") == teamId), "stats"), "win") },
                     { "teamKills", tp.Sum(x => (int)x["kills"]) },
                     { "towerKills", LcuInt(tr, "towerKills") }, { "dragonKills", LcuInt(tr, "dragonKills") }, { "baronKills", LcuInt(tr, "baronKills") },
+                    { "inhibitorKills", LcuInt(tr, "inhibitorKills") }, { "heraldKills", LcuInt(tr, "riftHeraldKills") }, { "grubKills", LcuInt(tr, "hordeKills") },
                     { "gold", tp.Sum(x => (int)x["gold"]) },
                     { "participants", tp }
                 });
@@ -519,7 +563,8 @@ namespace LoLRandomizer
             int dur = LcuInt(g, "gameDuration");
             return NewBigSerializer().Serialize(new Dictionary<string, object> {
                 { "gameDetailType", "riot_proxy" }, { "source", "client" }, { "gameId", p[0].Trim() },
-                { "gameDuration", dur }, { "gameCreation", LcuLong(g, "gameCreation") }, { "teams", teams }
+                { "gameDuration", dur }, { "gameCreation", LcuLong(g, "gameCreation") }, { "teams", teams },
+                { "queueId", LcuInt(g, "queueId") }, { "mapId", LcuInt(g, "mapId") }, { "gameMode", LcuStr(g, "gameMode") }
             });
         }
 

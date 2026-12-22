@@ -1,7 +1,7 @@
 // ============================================================================
 // League of Customs - Post-Game Analysis
-// After every game (or on demand for your last game): full scoreboard, a 0-10
-// performance score per player with MVP / ACE, your grade, comparison with your
+// After every game: full scoreboard, a 0-10
+// performance score per player with MVP / SVP, your grade, comparison with your
 // lane opponent and concrete tips from your own numbers.
 // Data: LCU end-of-game stats block + match details from the client's history.
 // ============================================================================
@@ -82,6 +82,7 @@ function normalizeMatchDetails(game) {
       objDmg: num(st.damageDealtToObjectives),
       level: num(st.champLevel),
       items: [st.item0, st.item1, st.item2, st.item3, st.item4, st.item5, st.item6].map(num),
+      questItem: num(st.roleBoundItem),
       keystone: num(st.perk0),
       subStyle: num(st.perkSubStyle),
     };
@@ -92,8 +93,15 @@ function normalizeMatchDetails(game) {
     queueId: num(game.queueId),
     gameMode: game.gameMode || "",
     createdAt: num(game.gameCreation),
+    remake: earlySurrender(game.participants),
     players,
   };
+}
+
+// Riot's own remake mark (gameEndedInEarlySurrender); undefined when the client does not send it.
+function earlySurrender(participants) {
+  const marks = participants.map((p) => (p.stats || {}).gameEndedInEarlySurrender).filter((v) => typeof v === "boolean");
+  return marks.length ? marks.some(Boolean) : undefined;
 }
 
 // End-of-game stats block from /lol-end-of-game/v1/eog-stats-block
@@ -138,6 +146,7 @@ function normalizeEog(eog) {
     queueId: num(eog.queueId) || { RANKED_SOLO_5x5: 420, RANKED_FLEX_SR: 440, NORMAL: 400, ARAM_UNRANKED_5x5: 450 }[eog.queueType] || 0,
     gameMode: eog.gameMode || "",
     createdAt: Date.now(),
+    remake: typeof eog.gameEndedInEarlySurrender === "boolean" ? eog.gameEndedInEarlySurrender : undefined,
     players,
   };
 }
@@ -203,6 +212,17 @@ function percentileRanks(values) {
   return out;
 }
 
+// What the score is made of: [key, label, share for most roles, share for supports].
+const SCORE_PARTS = [
+  ["kda", "KDA", 0.24, 0.24],
+  ["kp", "Kill part.", 0.18, 0.18],
+  ["fight", "Damage", 0.2, 0.1],
+  ["vision", "Vision", 0.08, 0.24],
+  ["cs", "CS", 0.12, 0],
+  ["deaths", "Few deaths", 0.12, 0.12],
+  ["obj", "Objectives", 0.06, 0.12],
+];
+
 function analyzeGame(game, myPuuid) {
   if (!game || !game.players.length) return null;
   const mins = Math.max(1, game.duration / 60);
@@ -236,23 +256,23 @@ function analyzeGame(game, myPuuid) {
   const rCs = percentileRanks(players.map((p) => p.csm));
   const rDeaths = percentileRanks(players.map((p) => -p.d));
   const rObj = percentileRanks(players.map((p) => p.objDmg));
+  // Tanks do little damage: what a player absorbed for each death counts for a quarter of the fighting part.
+  const tanked = players.some((p) => p.taken > 0);
+  const rTank = percentileRanks(players.map((p) => (p.taken || 0) / Math.max(1, p.d)));
+  const rFight = rDmg.map((r, i) => (tanked ? 0.75 * r + 0.25 * rTank[i] : r));
   players.forEach((p, i) => {
-    const sup = p.role === "support";
-    const raw =
-      0.24 * rKda[i] +
-      0.18 * rKp[i] +
-      (sup ? 0.1 : 0.2) * rDmg[i] +
-      (sup ? 0.24 : 0.08) * rVis[i] +
-      (sup ? 0 : 0.12) * rCs[i] +
-      0.12 * rDeaths[i] +
-      (sup ? 0.12 : 0.06) * rObj[i];
-    p.score = Math.max(0, Math.min(10, raw * 9.5 + (p.win ? 0.5 : 0)));
+    const ranks = { kda: rKda, kp: rKp, fight: rFight, vision: rVis, cs: rCs, deaths: rDeaths, obj: rObj };
+    p.parts = SCORE_PARTS.map(([key, label, share, supportShare]) => {
+      const max = (p.role === "support" ? supportShare : share) * 9.5;
+      return { key, label, max, got: max * ranks[key][i] };
+    });
+    p.score = Math.max(0, Math.min(10, p.parts.reduce((sum, part) => sum + part.got, 0) + (p.win ? 0.5 : 0)));
   });
 
   const winners = players.filter((p) => p.win).sort((a, b) => b.score - a.score);
   const losers = players.filter((p) => !p.win).sort((a, b) => b.score - a.score);
   if (winners[0]) winners[0].badge = "MVP";
-  if (losers[0]) losers[0].badge = "ACE";
+  if (losers[0]) losers[0].badge = "SVP";
   const ranked = players.slice().sort((a, b) => b.score - a.score);
   ranked.forEach((p, i) => (p.rank = i + 1));
 
@@ -265,7 +285,7 @@ function analyzeGame(game, myPuuid) {
     queueId: game.queueId,
     gameMode: game.gameMode,
     createdAt: game.createdAt,
-    remake: game.duration > 0 && game.duration < 300,
+    remake: typeof game.remake === "boolean" ? game.remake : game.duration > 0 && game.duration < 240,
     players,
     me,
     opponent,
@@ -457,6 +477,7 @@ function renderPgTeam(res, teamId) {
   const rows = team
     .map((p) => {
       const items = p.items
+        .concat(p.questItem || [])
         .map((id) => (id ? `<img src="${lolItemIconUrl(id)}" alt="" data-item-tip="${id}" title="${escapeHtml(lolItemName(id))}" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
         .join("");
       const ks = p.keystone ? lolRuneById(p.keystone) : null;
@@ -530,7 +551,7 @@ function renderPostGamePanel() {
   }
   const r = st.result;
   const me = r.me;
-  const mode = r.gameMode === "ARAM" ? "ARAM" : r.queueId === 420 ? "Ranked Solo/Duo" : r.queueId === 440 ? "Ranked Flex" : r.gameMode === "CLASSIC" ? "Summoner's Rift" : r.gameMode || "Game";
+  const mode = r.gameMode === "ARAM" ? "ARAM" : r.queueId === 420 ? "Ranked Solo/Duo" : r.queueId === 440 ? "Ranked Flex" : r.queueId === 710 ? "Ranked 5s" : r.gameMode === "CLASSIC" ? "Summoner's Rift" : r.gameMode || "Game";
   const header = me
     ? `
       <div class="pg-hero ${me.win ? "win" : "loss"}">
@@ -560,7 +581,6 @@ function renderPostGamePanel() {
 }
 
 if (typeof window !== "undefined") {
-  window.requestPostGame = requestPostGame;
   window.onPostGamePhase = onPostGamePhase;
   window.handlePostGameMessage = handlePostGameMessage;
   window.closePostGamePanel = closePostGamePanel;

@@ -45,9 +45,10 @@ namespace LoLRandomizer
                 {
                     EnsureOverlay().SetModel(msg.Substring("overlay-update:".Length));
                 }
-                else if (msg == "overlay-enabled:true" || msg == "overlay-enabled:false")
+                else if (msg.StartsWith("overlay-settings:"))
                 {
-                    EnsureOverlay().SetEnabled(msg.EndsWith("true"));
+                    var on = new JavaScriptSerializer().Deserialize<Dictionary<string, bool>>(msg.Substring("overlay-settings:".Length));
+                    EnsureOverlay().SetPlaces(on["lobby"], on["select"], on["game"]);
                 }
                 else if (msg.StartsWith("get-post-game:"))
                 {
@@ -123,6 +124,11 @@ namespace LoLRandomizer
                         Clipboard.SetText(text);
                     }
                     catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                }
+                else if (msg.StartsWith("match-image:"))
+                {
+                    string imagePayload = msg.Substring("match-image:".Length);
+                    this.BeginInvoke((Action)delegate { HandleMatchImage(imagePayload); }); // the save dialog must not block this event
                 }
                 else if (msg.StartsWith("download-image:"))
                 {
@@ -467,214 +473,13 @@ namespace LoLRandomizer
                         }
                     });
                 }
-                else if (msg == "check-auto-update" || msg == "check-github-update")
+                else if (msg == "check-auto-update")
                 {
-                    Task.Run(() =>
-                    {
-                        try
-                        {
-                            HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/Venomasa/League-of-Customs/releases/latest");
-                            req.Method = "GET";
-                            req.UserAgent = "LeagueOfCustoms/0.8";
-                            req.Timeout = 4000;
-                            req.Proxy = null;
-                            string respText = "";
-                            using (var resp = (HttpWebResponse)req.GetResponse())
-                            using (var stream = resp.GetResponseStream())
-                            using (var sr = new StreamReader(stream, Encoding.UTF8))
-                            {
-                                respText = sr.ReadToEnd();
-                            }
-                            var ser = new JavaScriptSerializer();
-                            var dict = ser.Deserialize<Dictionary<string, object>>(respText);
-                            string tagName = dict.ContainsKey("tag_name") ? dict["tag_name"].ToString() : "";
-                            string currentAppVersion = AppVersionTag;
-
-                            bool hasNewer = IsNewerVersion(tagName, currentAppVersion);
-                            if (!hasNewer)
-                            {
-                                var upToDateRes = new Dictionary<string, object>
-                                {
-                                    { "autoUpdate", false },
-                                    { "status", "up-to-date" },
-                                    { "currentVersion", currentAppVersion },
-                                    { "latestTag", tagName }
-                                };
-                                string json = ser.Serialize(upToDateRes);
-                                PostToWeb(json);
-                                return;
-                            }
-
-                            // A newer version is available! Find the installer (.exe) asset
-                            string downloadUrl = "";
-                            string assetName = "";
-                            long assetSize = 0;
-                            string assetDigest = "";
-
-                            if (dict.ContainsKey("assets") && dict["assets"] is System.Collections.IEnumerable)
-                            {
-                                var assetsList = (System.Collections.IEnumerable)dict["assets"];
-                                foreach (var item in assetsList)
-                                {
-                                    var assetDict = item as Dictionary<string, object>;
-                                    if (assetDict != null)
-                                    {
-                                        string name = assetDict.ContainsKey("name") ? assetDict["name"].ToString() : "";
-                                        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                                        {
-                                            assetName = name;
-                                            downloadUrl = assetDict.ContainsKey("browser_download_url") ? assetDict["browser_download_url"].ToString() : "";
-                                            if (assetDict.ContainsKey("size")) long.TryParse(assetDict["size"].ToString(), out assetSize);
-                                            if (assetDict.ContainsKey("digest") && assetDict["digest"] != null) assetDigest = assetDict["digest"].ToString();
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Only accept installers served over HTTPS straight from this repository's GitHub releases.
-                            Uri dlUri;
-                            if (!string.IsNullOrEmpty(downloadUrl) &&
-                                (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out dlUri) || dlUri.Scheme != Uri.UriSchemeHttps ||
-                                 !dlUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
-                                 !dlUri.AbsolutePath.StartsWith("/Venomasa/League-of-Customs/releases/download/", StringComparison.OrdinalIgnoreCase)))
-                            {
-                                downloadUrl = "";
-                            }
-
-                            if (string.IsNullOrEmpty(downloadUrl))
-                            {
-                                var noExeRes = new Dictionary<string, object>
-                                {
-                                    { "autoUpdate", false },
-                                    { "status", "no-installer-asset" },
-                                    { "latestTag", tagName }
-                                };
-                                string json = ser.Serialize(noExeRes);
-                                PostToWeb(json);
-                                return;
-                            }
-
-                            // Post "found" event to WebView
-                            var foundRes = new Dictionary<string, object>
-                            {
-                                { "autoUpdate", true },
-                                { "status", "found" },
-                                { "version", tagName },
-                                { "assetName", assetName },
-                                { "size", assetSize }
-                            };
-                            string foundJson = ser.Serialize(foundRes);
-                            PostToWeb(foundJson);
-
-                            // Begin streaming download to temp file
-                            string tempSetupPath = Path.Combine(Path.GetTempPath(), "LoC_Update_" + tagName + "_" + (string.IsNullOrEmpty(assetName) ? "Setup.exe" : assetName));
-                            var wc = new WebClient();
-                            wc.Headers.Add("User-Agent", "LeagueOfCustoms/0.8");
-                            wc.DownloadProgressChanged += (s, ev) =>
-                            {
-                                var progRes = new Dictionary<string, object>
-                                {
-                                    { "autoUpdate", true },
-                                    { "status", "downloading" },
-                                    { "version", tagName },
-                                    { "progress", ev.ProgressPercentage },
-                                    { "bytesReceived", ev.BytesReceived },
-                                    { "totalBytes", ev.TotalBytesToReceive }
-                                };
-                                string progJson = ser.Serialize(progRes);
-                                PostToWeb(progJson);
-                            };
-
-                            wc.DownloadFileCompleted += (s, ev) =>
-                            {
-                                try
-                                {
-                                    if (ev.Error != null)
-                                    {
-                                        var errRes = new Dictionary<string, object>
-                                        {
-                                            { "autoUpdate", false },
-                                            { "status", "error" },
-                                            { "error", ev.Error.Message }
-                                        };
-                                        string errJson = ser.Serialize(errRes);
-                                        PostToWeb(errJson);
-                                        return;
-                                    }
-
-                                    // Verify the download before running it: size must match, and SHA-256 must
-                                    // match GitHub's published asset digest whenever GitHub provides one.
-                                    string verifyError = VerifyDownloadedInstaller(tempSetupPath, assetSize, assetDigest);
-                                    if (verifyError != null)
-                                    {
-                                        try { File.Delete(tempSetupPath); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                                        PostToWeb(ser.Serialize(new Dictionary<string, object>
-                                        {
-                                            { "autoUpdate", false },
-                                            { "status", "error" },
-                                            { "error", verifyError }
-                                        }));
-                                        return;
-                                    }
-
-                                    // Successfully downloaded!
-                                    var readyRes = new Dictionary<string, object>
-                                    {
-                                        { "autoUpdate", true },
-                                        { "status", "installing" },
-                                        { "version", tagName }
-                                    };
-                                    string readyJson = ser.Serialize(readyRes);
-                                    PostToWeb(readyJson);
-
-                                    // Launch downloaded setup in silent mode, pointing to current application base directory
-                                    try
-                                    {
-                                        string currentDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-                                        string args = string.Format("/SILENT /DIR=\"{0}\"", currentDir);
-                                        Process.Start(new ProcessStartInfo
-                                        {
-                                            FileName = tempSetupPath,
-                                            Arguments = args,
-                                            UseShellExecute = true
-                                        });
-
-                                        Thread.Sleep(500);
-                                        Application.Exit();
-                                    }
-                                    catch (Exception launchEx)
-                                    {
-                                        var lErrRes = new Dictionary<string, object>
-                                        {
-                                            { "autoUpdate", false },
-                                            { "status", "error" },
-                                            { "error", "Failed to launch installer: " + launchEx.Message }
-                                        };
-                                        string lErrJson = ser.Serialize(lErrRes);
-                                        PostToWeb(lErrJson);
-                                    }
-                                }
-                                finally
-                                {
-                                    try { wc.Dispose(); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                                }
-                            };
-
-                            wc.DownloadFileAsync(new Uri(downloadUrl), tempSetupPath);
-                        }
-                        catch (Exception ex)
-                        {
-                            var ser = new JavaScriptSerializer();
-                            string jsonRes = ser.Serialize(new Dictionary<string, object>
-                            {
-                                { "autoUpdate", false },
-                                { "status", "error" },
-                                { "error", ex.Message }
-                            });
-                            PostToWeb(jsonRes);
-                        }
-                    });
+                    Task.Run(() => _updater.Check());
+                }
+                else if (msg == "install-update")
+                {
+                    Task.Run(() => InstallAppUpdate());
                 }
                 else if (msg.StartsWith("test-proxy-connection:"))
                 {
@@ -716,6 +521,11 @@ namespace LoLRandomizer
                         }
                         PostToWeb(json);
                     });
+                }
+                else if (msg.StartsWith("get-mastery-full:"))
+                {
+                    string masteryReq = msg.Substring("get-mastery-full:".Length);
+                    Task.Run(() => PostToWeb(GetFullMasteryJson(masteryReq)));
                 }
                 else if (msg.StartsWith("get-mastery:"))
                 {
@@ -781,6 +591,14 @@ namespace LoLRandomizer
                 else if (msg.StartsWith("get-stored-matches:"))
                 {
                     HandleStoredMatchesRequest(msg.Substring("get-stored-matches:".Length));
+                }
+                else if (msg.StartsWith("get-match-players:"))
+                {
+                    HandleMatchPlayersRequest(msg.Substring("get-match-players:".Length));
+                }
+                else if (msg.StartsWith("get-match-timeline:"))
+                {
+                    HandleMatchTimelineRequest(msg.Substring("get-match-timeline:".Length));
                 }
                 else if (msg.StartsWith("get-match-page:"))
                 {

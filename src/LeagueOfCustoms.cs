@@ -24,8 +24,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("0.8.1.0")]
-[assembly: AssemblyFileVersion("0.8.1.0")]
+[assembly: AssemblyVersion("0.8.2.0")]
+[assembly: AssemblyFileVersion("0.8.2.0")]
 
 namespace LoLRandomizer
 {
@@ -192,6 +192,7 @@ namespace LoLRandomizer
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
+            _updater = CreateUpdater();
             this.Text = "League of Customs " + AppVersionTag;
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.CenterScreen;

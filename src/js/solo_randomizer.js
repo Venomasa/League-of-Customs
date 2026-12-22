@@ -6,6 +6,13 @@
 
 let soloMode = false; // false = Rift, true = ARAM
 
+// Support keeps a slot for the quest item. Bot lane's quest moves the boots to their own slot,
+// which leaves room for a sixth item.
+function soloCoreCount() {
+  if (soloMode) return 5;
+  return { Support: 4, ADC: 6 }[soloState.role] || 5;
+}
+
 let soloState = {
   champ: null,
 
@@ -91,7 +98,7 @@ function adaptSoloStarterAndItems() {
     }
   }
 
-  const targetCoreCount = isSupport ? 4 : 5;
+  const targetCoreCount = soloCoreCount();
 
   let core = soloState.items.coreItems || [];
 
@@ -533,7 +540,7 @@ function rollSoloItemsLogic(commitHistory = true) {
 
   const boots = bootsPool[Math.floor(secureRandom() * bootsPool.length)];
 
-  const targetCoreCount = isSupport ? 4 : 5;
+  const targetCoreCount = soloCoreCount();
 
   let itemsPool = LOL_DATA.items;
 

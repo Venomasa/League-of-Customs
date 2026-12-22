@@ -95,6 +95,15 @@ function lolRankCrestUrl(tier) {
   return `${base}/${t}.${t === "emerald" ? "svg" : "png"}`;
 }
 
+// The client sends other players' ranked losses as 0. "23W 0L, 100%" would be wrong, so with that
+// many wins and no loss at all only the wins are shown. null = no ranked games.
+function lolRankedRecord(wins, losses) {
+  const w = Number(wins) || 0, l = Number(losses) || 0;
+  if (!w && !l) return null;
+  if (!l && w >= 8) return { wins: w, losses: null, winRate: null };
+  return { wins: w, losses: l, winRate: Math.round((w / (w + l)) * 100) };
+}
+
 function lolPositionIconUrl(role) {
   const key = POSITION_ICON_KEYS[String(role || "").toLowerCase()];
   return key ? `${CDRAGON_PLUGINS}/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${key}.png` : "";
@@ -104,9 +113,10 @@ if (typeof window !== "undefined") {
   Object.assign(window, {
     lolDdragonVersion, lolChampionById, lolChampionName, lolChampionIconUrl, lolItemIconUrl, lolItemName,
     lolSpellById, lolSpellIconUrl, lolRuneById, lolRuneIconUrl, lolRankCrestUrl, lolPositionIconUrl,
+    lolRankedRecord,
   });
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { lolRankCrestUrl, lolPositionIconUrl, lolSpellById, lolChampionIconUrl };
+  module.exports = { lolRankedRecord, lolRankCrestUrl, lolPositionIconUrl, lolSpellById, lolChampionIconUrl };
 }

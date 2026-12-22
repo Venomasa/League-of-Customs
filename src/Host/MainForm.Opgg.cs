@@ -995,28 +995,35 @@ namespace LoLRandomizer
                     html = reader.ReadToEnd();
                 }
 
-                var regex = new Regex(@"<a class=""internalLink"" href=""/champion\?champion=(\d+)"">([^<]+)</a></td><td>(\d+)</td><td[^>]*data-value=""(\d+)""", RegexOptions.IgnoreCase);
+                // One table row per champion: name, level, points, last played, progress to the next level.
+                var regex = new Regex(@"<a class=""internalLink"" href=""/champion\?champion=(\d+)"">([^<]+)</a></td><td>(\d+)</td><td[^>]*data-value=""(\d+)""(.*?)</tr>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
                 var matches = regex.Matches(html);
 
                 var champList = new List<Dictionary<string, object>>();
-                int limit = 15;
-                int count = 0;
                 foreach (Match m in matches)
                 {
-                    if (count >= limit) break;
                     string cId = m.Groups[1].Value;
                     string cName = m.Groups[2].Value;
                     int cLevel = 0; int.TryParse(m.Groups[3].Value, out cLevel);
                     long cPoints = 0; long.TryParse(m.Groups[4].Value, out cPoints);
 
-                    champList.Add(new Dictionary<string, object>
+                    var entry = new Dictionary<string, object>
                     {
                         { "id", cId },
                         { "name", cName },
                         { "level", cLevel },
                         { "points", cPoints }
-                    });
-                    count++;
+                    };
+                    long last, since, need;
+                    var played = Regex.Match(m.Groups[5].Value, @"data-format-time=""(\d+)""");
+                    if (played.Success && long.TryParse(played.Groups[1].Value, out last)) entry["last"] = last;
+                    var progress = Regex.Match(m.Groups[5].Value, @"title=""(\d+)/(\d+) Points");
+                    if (progress.Success && long.TryParse(progress.Groups[1].Value, out since) && long.TryParse(progress.Groups[2].Value, out need))
+                    {
+                        entry["since"] = since;
+                        entry["need"] = need;
+                    }
+                    champList.Add(entry);
                 }
 
                 var result = new Dictionary<string, object>

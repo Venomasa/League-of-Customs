@@ -2,6 +2,86 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [Unreleased]
+
+## [v0.8.2] — 2026-12-22
+
+### Role Quests and Runes
+- **The role quest slot is shown** in match history, both teams' scoreboards and the post-game report. After the bot lane quest the boots move to a slot of their own, which the app did not read, so bot laners looked like they had no boots. It also shows a support's control ward and the other roles' rewards.
+- **Full runes in an open game:** both trees, every rune with what it did in that game (damage, healing, gold), and the stat shards when the game came from the Riot API. The League client does not report shards.
+- Games already on disk are completed when they are read again: from the League client at no cost, or up to 20 per "load more" with the updated Worker (1.4.0 or later, `npx wrangler deploy`). Opening a game completes it on screen with any Worker.
+- Solo Randomizer: bot lane gets six core items on Summoner's Rift, since the boots no longer take a slot.
+
+### Match Ratings and Images
+- **Every player gets a score from 0 to 10 and a place from 1 to 10**, with MVP for the best of the winning team and SVP for the best of the losing team. Damage absorbed per death counts too, so tanks are rated more fairly. It is the same score as in the post-game report, where ACE is now called SVP too. Remakes, Arena and games shorter than five minutes are not rated.
+- **You against your lane opponent:** score, KDA, damage, gold and CS side by side in the open game.
+- **Save as image / Copy image:** the whole match as a sharp 2400-pixel picture, with your champion's splash art, runes, ratings and both teams.
+- **Damage taken has its own bar**, next to the damage bar, in the open game and in the image. It stays visible in small windows.
+- The numbers of an open game have icons: the game's own stat icons and wards.
+- Removed the LAST GAME button from Current Lobby. The post-game report still opens by itself after a game.
+- **Vision score for every player**, with vision per minute, in the scoreboard and in the saved image.
+- The champion now stands clear of the text in the header of the saved image.
+- Your score is also next to your latest games in the overview.
+- **Your score is in the match list**, next to every game, and your average score is in the overview with a bar for each of the last 20 games. Games saved by older versions are completed in the background.
+- **Why these scores:** a tab in the open game shows how many points each player got for KDA, kill participation, damage, vision, CS, deaths and objectives, and why the MVP and SVP went to those two players.
+- **Timeline:** a tab with your team's gold lead over the game, dragons, barons and other objectives, your gold, CS and XP against your lane opponent every five minutes, your purchases and your skill order. It comes from the League client, or from Worker 1.5.0.
+- **Rank over time:** the app writes down your rank whenever it changes and draws it under your rank in the overview. Riot does not share older ranks, so the line starts now.
+- Towers, inhibitors, dragons, barons, Rift Heralds and Voidgrubs use the League client's own icons.
+
+### Champion Mastery Page
+- **All champions** in the Mastery box of the overview opens a page with every champion: points, level, progress to the next level, last played, total points and mastery score, with search, roles, five ways to sort, and the champions not played yet.
+- The list comes from the open League client, Riot's API (Worker 1.6.0) or championmastery.gg, whichever answers first.
+
+### Overlay
+- **Now in the lobby and champion select too**, next to the League client. Lobby: rank, recent form and most played champions of your party. Champion select: the build for your pick (runes, spells, items, skills) and how much physical and magic damage both teams have. Drag it by its title bar, fold it with the arrow; it folds itself when there is no room next to the client.
+- **New look in all three places**, with real transparency and smooth edges. In game it also shows starting items, items to choose from, and the skill for every level.
+- Champion icons and records are back in a running game. The game only names the champion, in its own language, and the overlay needed its number.
+- Each place has its own switch in Settings. The hotkeys are only taken while a game runs, so other programs keep Ctrl+Shift+Z.
+- **Riot's rules:** only data from before the game, no timers or cooldowns, no live enemy information. Players who hide their name are no longer looked up in a running game, by the overlay or by Current Lobby. No build is offered for Arena.
+- A duo from the last game no longer shows up as a duo in the next one.
+
+### Match ID
+- An open game shows its match ID (a click copies it), and saved images carry it in faint text at the bottom.
+- Match History has a Match ID search: paste `EUN1_4043165277` or only the number. A game that is not loaded is fetched and opened, from any server and any player, without entering the statistics.
+
+### Image Viewer
+- **Images can be enlarged in the app.** Click an image or turn the mouse wheel to zoom at the pointer, drag to move, `0` to fit it again. The viewer now uses the whole window.
+- Download saves the image once instead of twice, with the right file type and a readable name, and the button shows when it is saving and saved.
+- Messages appear above an open image instead of behind it.
+- **An open patch image is sharp.** The image cache kept every size of a picture in one file, so the small copy from the article was shown instead of the full one. Articles still use the small copies, and the large image leaves memory when it is closed.
+
+### App Updates
+- **An update never closes the app while you are using it.** It is downloaded in the background, then you choose Restart now or Later; Later installs it the next time the app opens.
+- New versions are also found while the app stays open (every hour), and Settings > About has a Check for updates button.
+- An update that fails is not tried again at every start, and the app opens again after it.
+- Settings > About: the website was added and the Riot ID updated.
+
+### Wiki Section Icons
+- Champions, Items and Runes use the League client's own icons (helmet, sword, rune mark).
+
+### Trustworthy Data
+- **A profile opened before is no longer shown days old.** It still appears at once from this PC, and is now loaded again right away when it is older than five minutes.
+- **Randomizer boots:** after a live update the Solo Randomizer offered only the boots' role quest upgrades. It now offers the pairs you can buy, including Gluttonous Greaves, and starter items no longer appear twice.
+- **A rank that could not be loaded says so** in the lobby, overlay and profile, instead of "Unranked". Players whose losses the client hides show their wins, not a 100% win rate.
+- **Rank-balanced teams really use ranks:** they load for every Name#TAG in the list, on your own server instead of always EUNE, and the teams are made again once they arrive. Players without a known rank count as the lobby's average. The badge shows the average visible rank; Riot does not publish MMR.
+- **Champion lanes and ratings come from Riot's client data** and refresh by themselves: 13 champions had an outdated main lane or order, 34 had outdated or missing ratings.
+- Item prices and texts are never made up when Riot's data cannot be loaded.
+- Champion builds show how many games are behind them, with a warning below 500 games.
+- Blade of The Ruined King shows its exact wiki numbers again.
+- Stat shards: Movement Speed is 2.5% and Tenacity 15%.
+
+### Correct Numbers
+Compared game by game with OP.GG, U.GG and Riot's own data.
+- **A short win is no longer called a remake.** Any game under five minutes was left out of the statistics, even when the enemy surrendered. The app now uses Riot's own remake mark, and for games saved without it a four-minute limit. The same rule applies to lobby scouting and the post-game report.
+- **Kill participation is a total**, like the other rates and like OP.GG, instead of the average of each game's percentage.
+- **Ranked 5s** has its own name and filter; those games were listed as Normal.
+- "Healing" no longer includes shielding when the game came from the Riot API, so it means the same as in the League client.
+- Worker 1.4.1 sends the remake mark and queue for saved games. Optional: without it, opening a game reads them.
+
+### Profile
+- The search bar shrinks to a small button while a profile is open. Click it to search again; Esc closes it.
+- "View on OP.GG" moved into the profile menu, so it no longer covers the banner.
+
 ## [v0.8.1] — 2026-12-22
 
 ### Profile: Your League Client First, Every Game Kept

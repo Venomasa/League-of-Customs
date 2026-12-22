@@ -32,7 +32,7 @@ if %ERRORLEVEL% neq 0 (
 )
 
 echo [STEP 2/2] Compiling C# Native Executable...
-"%CSC%" /nologo /optimize+ /target:winexe /win32icon:assets\app.ico /res:src\index.bundle.html,index.html /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.Management.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll /out:LeagueOfCustoms.exe src\LeagueOfCustoms.cs src\Host\*.cs
+"%CSC%" /nologo /optimize+ /target:winexe /win32icon:assets\app.ico /res:src\index.bundle.html,index.html /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.Management.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll /out:LeagueOfCustoms.exe src\LeagueOfCustoms.cs src\Host\*.cs
 
 if %ERRORLEVEL% equ 0 (
     echo [OK] Built successfully: LeagueOfCustoms.exe

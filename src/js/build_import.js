@@ -151,6 +151,7 @@ function lcuToOpggPosition(assigned, champ) {
 
 function opggModeFromGameMode(gameMode, benchEnabled) {
   const gm = (gameMode || "").toUpperCase();
+  if (gm === "CHERRY") return null; // Arena: its items and augments are not Summoner's Rift's
   if (gm === "ARAM" || benchEnabled) return "aram";
   if (gm === "URF" || gm === "ARURF") return "urf";
   return "ranked";
@@ -208,6 +209,7 @@ function buildFromOpgg(root) {
     boots,
     core,
     situational: situ,
+    coreGames: (data.core_items && data.core_items.play) || 0,
     skillOrder: data.skills && data.skills.order ? data.skills.order : [],
     skillMax: data.skill_masteries && data.skill_masteries.ids ? data.skill_masteries.ids : [],
     itemNames: names,
@@ -264,15 +266,12 @@ function buildStateKey() {
 function handleMyChampSelect(data) {
   if (!data || !data.inChampSelect) return;
   const champ = lolChampionById(data.championId);
-  if (!champ) {
-    if (BUILD_STATE.champId) {
-      BUILD_STATE.champId = 0;
-      renderBuildPanel();
-    }
+  const mode = opggModeFromGameMode(data.gameMode, data.benchEnabled);
+  if (!champ || !mode) {
+    if (BUILD_STATE.champId) resetBuildState();
     return;
   }
   const key = opggChampionKey(champ);
-  const mode = opggModeFromGameMode(data.gameMode, data.benchEnabled);
   const position = mode === "ranked" ? lcuToOpggPosition(data.assignedPosition, champ) : "mid";
   const changed = key !== BUILD_STATE.champKey || position !== BUILD_STATE.position || mode !== BUILD_STATE.mode;
 
@@ -313,7 +312,6 @@ function fetchChampionBuild() {
 }
 
 function handleChampionBuild(data) {
-  setTimeout(() => typeof pushOverlayModel === "function" && pushOverlayModel(), 0);
   if (!data || Number(data.requestId) !== BUILD_STATE.requestId) return; // stale answer
   BUILD_STATE.loading = false;
   if (!data.ok) {
@@ -427,7 +425,11 @@ function pct(v) {
   return typeof v === "number" ? (v * 100).toFixed(1) + "%" : "-";
 }
 
+// Fewer games than this and OP.GG's "best" build is mostly luck.
+const MIN_BUILD_GAMES = 500;
+
 function renderBuildPanel() {
+  if (typeof pushOverlayModel === "function") pushOverlayModel();
   const panel = document.getElementById("buildImportPanel");
   if (!panel) return;
   const champ = lolChampionById(BUILD_STATE.champId);
@@ -446,6 +448,7 @@ function renderBuildPanel() {
   else if (BUILD_STATE.importedFor === buildStateKey() && BUILD_STATE.importStatus === "ok") status = `<span class="bi-status ok">Imported to client</span>`;
   else if (!BUILD_STATE.locked) status = `<span class="bi-status">Hovering: imports when you lock in</span>`;
 
+  const few = b && b.games < MIN_BUILD_GAMES;
   let body;
   if (BUILD_STATE.loading) {
     body = `<div class="bi-empty">Loading the best ${escapeHtml(champ.name)} build from OP.GG...</div>`;
@@ -467,9 +470,10 @@ function renderBuildPanel() {
         : "";
     };
     body = `
+      ${few ? `<div class="bi-few">Only ${Number(b.games).toLocaleString()} games of ${escapeHtml(champ.name)} ${escapeHtml(posLabel)} on this patch, so treat this build as a hint.</div>` : ""}
       <div class="bi-grid">
         <div class="bi-section">
-          <div class="bi-label">Runes <span class="bi-sub">${pct(b.runes.winRate)} WR</span></div>
+          <div class="bi-label">Runes <span class="bi-sub">${pct(b.runes.winRate)} WR, ${Number(b.runes.games).toLocaleString()} games</span></div>
           <div class="bi-row">${runeImg(b.runes.primary[0], "keystone")}${b.runes.primary.slice(1).map((id) => runeImg(id)).join("")}</div>
           <div class="bi-row">${runeImg(b.runes.secondaryTreeId, "tree")}${b.runes.secondary.map((id) => runeImg(id)).join("")}<span class="bi-gap"></span>${b.runes.shards.map((id) => runeImg(id, "shard")).join("")}</div>
         </div>
@@ -479,7 +483,7 @@ function renderBuildPanel() {
           ${b.skillMax.length ? `<div class="bi-skill">Max ${b.skillMax.map((s) => `<b>${escapeHtml(s)}</b>`).join(" &rsaquo; ")}</div>` : ""}
         </div>
         <div class="bi-section">
-          <div class="bi-label">Core Build</div>
+          <div class="bi-label">Core Build${b.coreGames ? ` <span class="bi-sub">${Number(b.coreGames).toLocaleString()} games</span>` : ""}</div>
           <div class="bi-row">${b.boots.map(itemImg).join("")}${b.core.map(itemImg).join("")}</div>
           ${b.situational.length ? `<div class="bi-label bi-label-sm">Situational</div><div class="bi-row">${b.situational.map(itemImg).join("")}</div>` : ""}
         </div>

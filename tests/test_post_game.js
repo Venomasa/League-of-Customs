@@ -13,7 +13,7 @@ for (const [label, eog, game] of [["details+eog", fx.eogBlock(), fx.matchDetails
   const r = m.analyzeGame(g, me);
   assert.ok(r.me, label); assert.strictEqual(r.me.name, "Tester");
   assert.strictEqual(r.opponent.name, "MidRed", label);
-  const mvp = r.players.find((p) => p.badge === "MVP"), ace = r.players.find((p) => p.badge === "ACE");
+  const mvp = r.players.find((p) => p.badge === "MVP"), ace = r.players.find((p) => p.badge === "SVP");
   assert.ok(mvp.win && !ace.win, label);
   assert.ok(r.players.every((p) => p.score >= 0 && p.score <= 10));
   assert.ok(["S+", "S", "A"].includes(r.grade), label + " grade " + r.grade);
@@ -23,9 +23,26 @@ const bad = m.analyzeGame(m.mergeGameSources(null, fx.matchDetails()), fx.pu("Mi
 assert.ok(["C", "D", "B"].includes(bad.grade));
 assert.ok(bad.tips.some((t) => t.type === "bad" && t.text.startsWith("Farm")));
 assert.ok(bad.tips.some((t) => t.type === "bad" && t.text.includes("control ward")));
+// Two players with the same numbers: the one who absorbed more per death scores higher. Without the number, nobody does.
+const twins = (taken) => {
+  const game = m.mergeGameSources(null, fx.matchDetails());
+  const pair = game.players.filter((p) => p.teamId === 100 && p.role !== "support").slice(0, 2);
+  Object.assign(pair[1], { ...pair[0], role: pair[1].role });
+  game.players.forEach((p) => (p.taken = 0));
+  pair[1].taken = taken;
+  m.analyzeGame(game, me);
+  return pair[1].score - pair[0].score;
+};
+assert.ok(twins(60000) > 0);
+assert.strictEqual(twins(0), 0);
 // Remake
 const rm = m.analyzeGame({ ...m.mergeGameSources(null, fx.matchDetails()), duration: 200 }, me);
 assert.ok(rm.remake);
+// Riot's own mark beats the length.
+const marked = fx.matchDetails(); marked.participants[0].stats.gameEndedInEarlySurrender = false;
+assert.ok(!m.analyzeGame({ ...m.mergeGameSources(null, marked), duration: 200 }, me).remake);
+marked.participants[0].stats.gameEndedInEarlySurrender = true;
+assert.ok(m.analyzeGame({ ...m.mergeGameSources(null, marked), duration: 260 }, me).remake);
 // Role inference without labels: smite -> jungle, lower cs bottom -> support
 const raw = fx.matchDetails(); raw.participants.forEach((p) => (p.timeline = {}));
 const inf = m.mergeGameSources(null, raw);

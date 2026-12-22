@@ -21,52 +21,22 @@ namespace LoLRandomizer
 {
     public partial class MainForm
     {
-        private static string VerifyDownloadedInstaller(string path, long expectedSize, string digest)
+        // The updater itself is in AppUpdater.cs; the page (src/js/app_update.js) decides when to install.
+        private readonly AppUpdater _updater;
+
+        private AppUpdater CreateUpdater()
         {
-            try
-            {
-                FileInfo fi = new FileInfo(path);
-                if (!fi.Exists) return "Update file is missing after download.";
-                if (expectedSize > 0 && fi.Length != expectedSize) return "Update download is incomplete (size mismatch). Please try again.";
-                if (!string.IsNullOrEmpty(digest) && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-                {
-                    string expected = digest.Substring(7).Trim().ToLowerInvariant();
-                    string actual;
-                    using (var sha = System.Security.Cryptography.SHA256.Create())
-                    using (var fs = File.OpenRead(path))
-                    {
-                        actual = BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", "").ToLowerInvariant();
-                    }
-                    if (actual != expected) return "Update file failed its integrity check (SHA-256 mismatch) and was deleted.";
-                }
-                return null;
-            }
-            catch (Exception ex)
-            {
-                return "Could not verify update file: " + ex.Message;
-            }
+            string marker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LeagueOfCustoms", "update_attempt.txt");
+            return new AppUpdater(AppVersionTag, marker, d => PostToWeb(new JavaScriptSerializer().Serialize(d)));
         }
 
-        private static bool IsNewerVersion(string latestTag, string currentVersion)
+        private void InstallAppUpdate()
         {
-            if (string.IsNullOrEmpty(latestTag)) return false;
-            string cleanLatest = latestTag.TrimStart('v', 'V').Trim();
-            string cleanCurrent = currentVersion.TrimStart('v', 'V').Trim();
-
-            string[] latestParts = cleanLatest.Split('.');
-            string[] currentParts = cleanCurrent.Split('.');
-
-            int maxLen = Math.Max(latestParts.Length, currentParts.Length);
-            for (int i = 0; i < maxLen; i++)
-            {
-                int lVal = 0, cVal = 0;
-                if (i < latestParts.Length) int.TryParse(latestParts[i], out lVal);
-                if (i < currentParts.Length) int.TryParse(currentParts[i], out cVal);
-
-                if (lVal > cVal) return true;
-                if (lVal < cVal) return false;
-            }
-            return false;
+            bool started = _updater.Install((file, args) =>
+                Process.Start(new ProcessStartInfo { FileName = file, Arguments = args, UseShellExecute = true }));
+            if (!started) return;
+            Thread.Sleep(500);
+            Application.Exit();
         }
 
         public static string FetchPatchNotesListJson(bool force = false)

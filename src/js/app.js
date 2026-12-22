@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.1";
+const APP_VERSION = "v0.8.2";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -153,10 +153,16 @@ if (window.chrome && window.chrome.webview) {
           (data.teams && data.teams.length > 0))
       ) {
         handleGameDetail(data);
+      } else if (data && data.matchImageType) {
+        handleMatchImageResult(data);
       } else if (data && data.lcuMeType) {
         if (typeof handleLcuMe === "function") handleLcuMe(data);
       } else if (data && data.storedMatchesType) {
         handleStoredMatches(data);
+      } else if (data && data.matchPlayersType) {
+        handleMatchPlayers(data);
+      } else if (data && data.matchTimelineType) {
+        handleMatchTimeline(data);
       } else if (data && data.matchPageType) {
         handleMatchPage(data);
       } else if (
@@ -178,13 +184,7 @@ if (window.chrome && window.chrome.webview) {
           openImageLightbox(data.url, "");
         }
       } else if (data && data.type === "image-downloaded") {
-        if (data.success) {
-          if (typeof showToast === "function")
-            showToast("Image saved to Downloads folder!", "success");
-        } else if (data.error) {
-          if (typeof showToast === "function")
-            showToast("Download error: " + data.error, "error");
-        }
+        handleImageDownloaded(data);
       } else if (data && data.autoUpdate !== undefined) {
         handleAutoUpdateMessage(data);
       } else if (data && data.userDataType === "user-data-loaded") {
@@ -221,7 +221,7 @@ if (window.chrome && window.chrome.webview) {
 
           checkAndAutoLoadDefaultProfile();
         } catch (err) {}
-      } else if (data && data.masteryType === "championmastery") {
+      } else if (data && data.masteryType) {
         handleMasteryResult(data);
       } else if (data && data.testProxyResult !== undefined) {
         handleTestProxyResult(data);
@@ -562,7 +562,8 @@ function showToast(msg) {
   const t = document.getElementById("toast");
   t.innerText = msg;
   t.classList.add("show");
-  setTimeout(() => t.classList.remove("show"), 2500);
+  clearTimeout(showToast.timer); // or the last message would hide this one early
+  showToast.timer = setTimeout(() => t.classList.remove("show"), 2500);
 }
 
 function openAboutModal() {
@@ -604,90 +605,6 @@ document.addEventListener("keydown", (e) => {
     animateAndRandomize();
   }
 });
-
-let _autoUpdateResolve = null;
-
-let _isAutoUpdating = false;
-
-function handleAutoUpdateMessage(data) {
-  if (!data) return;
-
-  const statusEl = document.getElementById("splashStatusText");
-  const barEl = document.getElementById("splashProgressBar");
-  const cornerWidget = document.getElementById("appUpdateWidget");
-  const cornerText = document.getElementById("appUpdateWidgetText");
-  const cornerProgress = document.getElementById("appUpdateWidgetProgress");
-
-  if (data.status === "found") {
-    _isAutoUpdating = true;
-    if (window._splashSafetyTimer) {
-      clearTimeout(window._splashSafetyTimer);
-      window._splashSafetyTimer = null;
-    }
-    const sizeMb = data.size ? ` (${(data.size / 1048576).toFixed(1)} MB)` : "";
-    if (statusEl)
-      statusEl.textContent = `New update (${data.version}) found! Downloading${sizeMb}...`;
-    if (barEl) barEl.style.width = "55%";
-    if (cornerWidget) cornerWidget.style.display = "flex";
-    if (cornerText) cornerText.textContent = `Update ${data.version} found...`;
-    if (cornerProgress) cornerProgress.style.width = "20%";
-
-    // Safety timeout for download: 45s maximum to avoid freezing on stalled connection
-    if (window._updateDownloadTimer) clearTimeout(window._updateDownloadTimer);
-    window._updateDownloadTimer = setTimeout(() => {
-      if (_isAutoUpdating) {
-        console.warn("Auto-update download timed out. Proceeding to app.");
-        _isAutoUpdating = false;
-        if (statusEl) statusEl.textContent = "Starting League of Customs...";
-        dismissSplashScreen();
-      }
-    }, 45000);
-  } else if (data.status === "downloading") {
-    _isAutoUpdating = true;
-    const pct = data.progress || 0;
-    const mappedPct = 55 + Math.round((pct / 100) * 40);
-    if (statusEl)
-      statusEl.textContent = `Updating to ${data.version}... ${pct}%`;
-    if (barEl) barEl.style.width = mappedPct + "%";
-    if (cornerWidget) cornerWidget.style.display = "flex";
-    if (cornerText)
-      cornerText.textContent = `Updating ${data.version} (${pct}%)`;
-    if (cornerProgress) cornerProgress.style.width = pct + "%";
-  } else if (data.status === "installing") {
-    _isAutoUpdating = true;
-    if (window._updateDownloadTimer) clearTimeout(window._updateDownloadTimer);
-    if (statusEl)
-      statusEl.textContent = `Installing update (${data.version})... Restarting...`;
-    if (barEl) barEl.style.width = "100%";
-    if (cornerWidget) cornerWidget.style.display = "flex";
-    if (cornerText) cornerText.textContent = `Installing update...`;
-    if (cornerProgress) cornerProgress.style.width = "100%";
-  } else if (
-    data.status === "up-to-date" ||
-    data.status === "no-installer-asset"
-  ) {
-    _isAutoUpdating = false;
-    if (cornerWidget) cornerWidget.style.display = "none";
-    if (_autoUpdateResolve) {
-      _autoUpdateResolve();
-      _autoUpdateResolve = null;
-    }
-  } else if (data.status === "error") {
-    _isAutoUpdating = false;
-    if (cornerWidget) cornerWidget.style.display = "none";
-    if (window._updateDownloadTimer) clearTimeout(window._updateDownloadTimer);
-    if (_autoUpdateResolve) {
-      _autoUpdateResolve();
-      _autoUpdateResolve = null;
-    }
-    // Graceful recovery: proceed to app instead of getting stuck on splash screen
-    if (statusEl) statusEl.textContent = "Ready. Welcome, Summoner.";
-    if (barEl) barEl.style.width = "100%";
-    setTimeout(() => {
-      dismissSplashScreen();
-    }, 350);
-  }
-}
 
 // ==========================================================================
 
@@ -798,6 +715,8 @@ function updateDisplayedLeagueVersion(ver) {
   if (lolShopPatchTag) lolShopPatchTag.innerText = "PATCH " + finalVer;
 }
 
+const LOL_CACHE_REV = 2;
+
 function loadCachedDynamicLolData() {
   try {
     const cached = localStorage.getItem("loc_dynamic_lol_data");
@@ -827,12 +746,15 @@ function loadCachedDynamicLolData() {
           LOL_DATA.runes = parsed.runes;
         }
 
-        if (Array.isArray(parsed.starters) && parsed.starters.length > 0) {
-          LOL_DATA.starters = parsed.starters;
-        }
+        // Lists saved by v0.8.1 and older held only the boots' final upgrades, and starters twice.
+        if (parsed.rev === LOL_CACHE_REV) {
+          if (Array.isArray(parsed.starters) && parsed.starters.length > 0) {
+            LOL_DATA.starters = parsed.starters;
+          }
 
-        if (Array.isArray(parsed.boots) && parsed.boots.length >= 4) {
-          LOL_DATA.boots = parsed.boots;
+          if (Array.isArray(parsed.boots) && parsed.boots.length >= 4) {
+            LOL_DATA.boots = parsed.boots;
+          }
         }
 
         if (Array.isArray(parsed.spells) && parsed.spells.length >= 8) {
@@ -931,6 +853,7 @@ function syncLiveItemsIntoPool(itemsObj) {
     const existingStarterIds = new Set(
       LOL_DATA.starters.map((s) => Number(s.id)),
     );
+    const existingStarterNames = new Set(LOL_DATA.starters.map((s) => s.name));
     const STARTER_NAMES = [
       "doran",
       "cull",
@@ -943,9 +866,10 @@ function syncLiveItemsIntoPool(itemsObj) {
     ];
     Object.keys(itemsObj).forEach((idStr) => {
       const id = Number(idStr);
-      if (existingStarterIds.has(id)) return;
+      // Longer ids are other modes' copies of the same items.
+      if (existingStarterIds.has(id) || idStr.length > 4) return;
       const item = itemsObj[idStr];
-      if (!item || !item.name) return;
+      if (!item || !item.name || existingStarterNames.has(item.name)) return;
       const isSR = item.maps && item.maps["11"] === true;
       const inStore = item.inStore !== false;
       const purchasable = !item.gold || item.gold.purchasable !== false;
@@ -959,26 +883,17 @@ function syncLiveItemsIntoPool(itemsObj) {
         (!item.from || item.from.length === 0)
       ) {
         if (STARTER_NAMES.some((kw) => lowerName.includes(kw))) {
-          LOL_DATA.starters.push({ id: id, name: item.name, mode: "rift" });
+          const starter = { id: id, name: item.name, mode: "rift" };
+          if (/hatchling|pup|seedling/.test(lowerName)) starter.role = "Jungle";
+          else if (lowerName.includes("atlas")) starter.role = "Support";
+          LOL_DATA.starters.push(starter);
           existingStarterIds.add(id);
         }
       }
     });
   }
 
-  // Persist cleansed and updated items to localStorage
-  try {
-    localStorage.setItem(
-      "loc_dynamic_lol_data",
-      JSON.stringify({
-        version: LOL_DATA.version,
-        items: LOL_DATA.items,
-        champions: LOL_DATA.champions,
-        runes: LOL_DATA.runes,
-        starters: LOL_DATA.starters,
-      }),
-    );
-  } catch (e) {}
+  persistLiveLolData();
 
   if (addedCount > 0) {
     console.log(`Live Sync: Added ${addedCount} new items to randomizer pool.`);
@@ -1004,17 +919,7 @@ function syncLiveRunesIntoPool(runesArr) {
     };
   });
   LOL_DATA.runes = normalized;
-  try {
-    localStorage.setItem(
-      "loc_dynamic_lol_data",
-      JSON.stringify({
-        version: LOL_DATA.version,
-        items: LOL_DATA.items,
-        champions: LOL_DATA.champions,
-        runes: LOL_DATA.runes,
-      }),
-    );
-  } catch (e) {}
+  persistLiveLolData();
   console.log(
     `Live Sync: Synchronized ${normalized.length} rune trees into randomizer pool.`,
   );
@@ -1023,6 +928,13 @@ function syncLiveRunesIntoPool(runesArr) {
 function syncLiveChampionsIntoPool(champsObj) {
   if (!champsObj || typeof champsObj !== "object") return;
   if (!Array.isArray(LOL_DATA.champions)) LOL_DATA.champions = [];
+  LOL_DATA.champions.forEach((c) => {
+    const live = champsObj[c.id];
+    if (!live) return;
+    c.name = live.name || c.name;
+    c.title = live.title || c.title;
+    if (Array.isArray(live.tags) && live.tags.length) c.roles = live.tags;
+  });
   const existingIds = new Set(
     LOL_DATA.champions.map((c) => (c.id || "").toLowerCase()),
   );
@@ -1086,9 +998,6 @@ function syncLiveChampionsIntoPool(champsObj) {
   }
 }
 
-// Backwards compatibility alias
-const mergeNewChampionsIntoPool = syncLiveChampionsIntoPool;
-
 function syncLiveBootsIntoPool(itemsObj) {
   if (!itemsObj || typeof itemsObj !== "object") return;
   const bootsList = [];
@@ -1098,11 +1007,11 @@ function syncLiveBootsIntoPool(itemsObj) {
     const it = itemsObj[idStr];
     if (!it || !it.name) return;
     const isBoot = it.tags && it.tags.includes("Boots");
-    const isCompleted =
-      (!it.into || it.into.length === 0) && it.gold && it.gold.total >= 900;
+    // The pairs you buy: made straight from Boots (1001). Their upgrades come from a role quest.
+    const isCompleted = Array.isArray(it.from) && it.from.map(String).includes("1001");
     const isSR = !it.maps || it.maps["11"] === true;
-    const inStore = it.inStore !== false;
-    if (isBoot && isCompleted && isSR && inStore) {
+    const inStore = it.inStore !== false && !!it.gold && it.gold.purchasable !== false;
+    if (idStr.length <= 4 && isBoot && isCompleted && isSR && inStore) {
       bootsList.push({ id: Number(idStr), name: it.name });
       existingBootIds.add(Number(idStr));
     }
@@ -1149,11 +1058,55 @@ function syncLiveSpellsIntoPool(spellsObj) {
   }
 }
 
+// Riot's client ships the share of each champion's games per position.
+const CHAMPION_STATS_URL =
+  "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-champion-statistics/global/default/rcp-fe-lol-champion-statistics.js";
+const RIOT_LANE_KEYS = { TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "ADC", SUPPORT: "Support" };
+
+function parseChampionLaneStats(scriptText) {
+  const m = /JSON\.parse\('(\{[^']*"TOP"[^']*\})'\)/.exec(scriptText || "");
+  if (!m) return null;
+  const stats = JSON.parse(m[1]);
+  // A changed or half-empty file must not wipe the lanes.
+  return Object.keys(RIOT_LANE_KEYS).every((k) => stats[k] && Object.keys(stats[k]).length >= 15) ? stats : null;
+}
+
+// The positions a champion is really played in come first, the most common one leading.
+function applyChampionLaneStats(stats) {
+  if (!stats) return 0;
+  let changed = 0;
+  LOL_DATA.champions.forEach((c) => {
+    const shares = Object.keys(RIOT_LANE_KEYS)
+      .map((k) => ({ lane: RIOT_LANE_KEYS[k], share: Number(stats[k][c.key]) || 0 }))
+      .filter((s) => s.share > 0)
+      .sort((a, b) => b.share - a.share);
+    if (!shares.length) return;
+    const live = shares.map((s) => s.lane);
+    const lanes = live.concat((c.lanes || []).filter((l) => !live.includes(l)));
+    if (lanes.join() === (c.lanes || []).join()) return;
+    c.lanes = lanes;
+    changed++;
+  });
+  return changed;
+}
+
+function syncLiveChampionLanes() {
+  return fetch(CHAMPION_STATS_URL)
+    .then((r) => (r.ok ? r.text() : ""))
+    .then((text) => {
+      if (!applyChampionLaneStats(parseChampionLaneStats(text))) return;
+      persistLiveLolData();
+      if (typeof refreshWikiLanes === "function") refreshWikiLanes();
+    })
+    .catch((e) => console.warn("Champion lanes were not refreshed:", e.message));
+}
+
 function persistLiveLolData() {
   try {
     localStorage.setItem(
       "loc_dynamic_lol_data",
       JSON.stringify({
+        rev: LOL_CACHE_REV,
         version: LOL_DATA.version,
         items: LOL_DATA.items,
         champions: LOL_DATA.champions,
@@ -1164,103 +1117,6 @@ function persistLiveLolData() {
       }),
     );
   } catch (e) {}
-}
-
-async function syncLiveLolData() {
-  try {
-    const controller = new AbortController();
-
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-    const vRes = await fetch(
-      "https://ddragon.leagueoflegends.com/api/versions.json",
-      { signal: controller.signal },
-    );
-
-    clearTimeout(timeoutId);
-
-    if (!vRes.ok) return;
-
-    const versions = await vRes.json();
-
-    if (!versions || !versions.length) return;
-
-    const latestPatch = versions[0];
-
-    updateDisplayedLeagueVersion(latestPatch);
-
-    if (LOL_DATA.version !== latestPatch) {
-      console.log(
-        `Live Sync: Upgrading League data from ${LOL_DATA.version} to ${latestPatch}`,
-      );
-
-      LOL_DATA.version = latestPatch;
-
-      // Fetch latest items
-
-      try {
-        const itemRes = await fetch(
-          `https://ddragon.leagueoflegends.com/cdn/${latestPatch}/data/en_US/item.json`,
-        );
-
-        if (itemRes.ok) {
-          const itemJson = await itemRes.json();
-
-          if (itemJson && itemJson.data) mergeNewItemsIntoPool(itemJson.data);
-        }
-      } catch (err) {}
-
-      // Fetch latest champions
-
-      try {
-        const champRes = await fetch(
-          `https://ddragon.leagueoflegends.com/cdn/${latestPatch}/data/en_US/champion.json`,
-        );
-
-        if (champRes.ok) {
-          const champJson = await champRes.json();
-
-          if (champJson && champJson.data)
-            mergeNewChampionsIntoPool(champJson.data);
-        }
-      } catch (err) {}
-
-      // Fetch latest runes
-
-      try {
-        const runesRes = await fetch(
-          `https://ddragon.leagueoflegends.com/cdn/${latestPatch}/data/en_US/runesReforged.json`,
-        );
-
-        if (runesRes.ok) {
-          const runesJson = await runesRes.json();
-
-          if (Array.isArray(runesJson)) syncLiveRunesIntoPool(runesJson);
-        }
-      } catch (err) {}
-
-      // Persist to local cache
-
-      try {
-        localStorage.setItem(
-          "loc_dynamic_lol_data",
-          JSON.stringify({
-            version: latestPatch,
-
-            items: LOL_DATA.items,
-
-            champions: LOL_DATA.champions,
-
-            runes: LOL_DATA.runes,
-
-            starters: LOL_DATA.starters,
-          }),
-        );
-      } catch (err) {}
-    }
-  } catch (e) {
-    console.warn("Live sync completed or offline fallback used:", e.message);
-  }
 }
 
 // ==========================================================================
@@ -1378,6 +1234,7 @@ function handleLiveDataSyncResult(data) {
     }
 
     persistLiveLolData();
+    syncLiveChampionLanes();
 
     if (typeof syncWikiToNewPatch === "function") {
       syncWikiToNewPatch(patch);
@@ -1464,12 +1321,11 @@ async function runAppStartupSync() {
     if (barEl) barEl.style.width = pct + "%";
   }
 
-  // Hard safety timeout: Never trap user for more than 4.5s unless actively auto-updating
-  window._splashSafetyTimer = setTimeout(() => {
-    if (!_isAutoUpdating) {
-      dismissSplashScreen();
-    }
-  }, 4500);
+  // Never keep the user waiting for more than 4.5s
+  const safetyTimer = setTimeout(dismissSplashScreen, 4500);
+
+  // First, so an update that was downloaded last time is installed before the app is in use.
+  checkForAppUpdate();
 
   try {
     // Step 1: Initialize Core
@@ -1507,41 +1363,14 @@ async function runAppStartupSync() {
       new Promise((r) => setTimeout(r, 3200)),
     ]);
 
-    // Step 3: Live Sync Auto-Update Check
-    updateSplash("Checking for updates...", 68);
-
-    const updateWaitPromise = new Promise((resolve) => {
-      _autoUpdateResolve = resolve;
-    });
-
-    if (window.chrome && window.chrome.webview) {
-      window.chrome.webview.postMessage("check-auto-update");
-    }
-
-    // Wait up to 2.2s for response. If update is found, _isAutoUpdating becomes true
-    await Promise.race([
-      updateWaitPromise,
-      new Promise((r) => setTimeout(r, 2200)),
-    ]);
-
-    if (_isAutoUpdating) {
-      // If downloading/installing update, keep splash active until installer restarts app
-      return;
-    }
-
-    // Step 4: Ready
+    // Step 3: Ready
     updateSplash("Ready. Welcome, Summoner.", 100);
     await new Promise((r) => setTimeout(r, 250));
   } catch (e) {
     console.error("Startup error:", e);
   } finally {
-    if (!_isAutoUpdating) {
-      if (window._splashSafetyTimer) {
-        clearTimeout(window._splashSafetyTimer);
-        window._splashSafetyTimer = null;
-      }
-      dismissSplashScreen();
-    }
+    clearTimeout(safetyTimer);
+    dismissSplashScreen();
   }
 }
 
@@ -1555,7 +1384,9 @@ const DEFAULT_SETTINGS = {
   rollAnimation: "normal", // "normal" | "instant"
   autoOpenLobbyIntel: true, // boolean: jump to Current Lobby when champ select / a game starts
   autoImportBuilds: true, // boolean: import OP.GG runes/spells/items when the pick is locked in
-  overlayEnabled: true, // boolean: in-game overlay with pre-game scouting + build (Ctrl+Shift+Z)
+  overlayEnabled: true, // boolean: overlay in game (Ctrl+Shift+Z)
+  overlaySelect: true, // boolean: overlay next to the client in champion select
+  overlayLobby: true, // boolean: overlay next to the client in a lobby
 };
 
 let APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS);
@@ -1612,9 +1443,11 @@ function applyAppSettings() {
     animNormal.checked = !animInstant.checked;
   }
 
-  const overlayToggle = document.getElementById("settingOverlayEnabled");
-  if (overlayToggle) overlayToggle.checked = APP_SETTINGS.overlayEnabled !== false;
-  if (typeof syncOverlayEnabled === "function") syncOverlayEnabled();
+  [["settingOverlayEnabled", "overlayEnabled"], ["settingOverlaySelect", "overlaySelect"], ["settingOverlayLobby", "overlayLobby"]].forEach(([id, key]) => {
+    const toggle = document.getElementById(id);
+    if (toggle) toggle.checked = APP_SETTINGS[key] !== false;
+  });
+  if (typeof syncOverlaySettings === "function") syncOverlaySettings();
   const autoImportToggle = document.getElementById("settingAutoImportBuilds");
   if (autoImportToggle) autoImportToggle.checked = APP_SETTINGS.autoImportBuilds !== false;
   const autoOpenToggle = document.getElementById("settingAutoOpenLobby");
@@ -1919,6 +1752,7 @@ function initApp() {
     },
     10 * 60 * 1000,
   );
+  setInterval(checkForAppUpdate, 60 * 60 * 1000); // a new version of the app itself
 }
 
 if (

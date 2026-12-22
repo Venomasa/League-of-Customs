@@ -91,11 +91,13 @@ function searchProfile(force = false) {
     return;
   }
 
+  _profileSearchSent = true;
+
   const cacheKey = `${region}:${name.toLowerCase()}#${tag.toLowerCase()}`;
   if (!force && _cachedProfiles[cacheKey]) {
     const cachedEntry = _cachedProfiles[cacheKey];
     if (Date.now() - cachedEntry.timestamp < PROFILE_CACHE_TTL_MS) {
-      handleProfileResult(cachedEntry.data);
+      handleProfileResult(cachedEntry.data, true);
       return;
     }
   }
@@ -105,9 +107,10 @@ function searchProfile(force = false) {
       if (lsCached) {
         const parsed = JSON.parse(lsCached);
         if (parsed && parsed.data) {
+          // Shown at once; anything older than a few minutes is then loaded again below.
           _cachedProfiles[cacheKey] = parsed;
-          handleProfileResult(parsed.data);
-          return;
+          handleProfileResult(parsed.data, true);
+          if (Date.now() - (parsed.timestamp || 0) < PROFILE_CACHE_TTL_MS) return;
         }
       }
     } catch (e) {}
@@ -142,7 +145,27 @@ function searchProfile(force = false) {
   }
 }
 
-function handleProfileResult(data) {
+let _profileSearchSent = false; // the running request came from the search box, not from a background refresh
+
+// Once a profile is open the search shrinks to one small button, until it is wanted again.
+function setProfileSearchOpen(open) {
+  const card = document.getElementById("profSearchCard");
+  if (!card) return;
+  const mini = !open && !!currentProfileData;
+  card.classList.toggle("mini", mini);
+  if (!open || !currentProfileData) return;
+  const input = document.getElementById("profNameInput");
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
+function onProfileSearchKey(e) {
+  if (e.key === "Escape") setProfileSearchOpen(false);
+}
+
+function handleProfileResult(data, fromCache = false) {
   const btn = document.getElementById("profSearchBtn");
 
   const refreshBtn = document.getElementById("profRefreshBtn");
@@ -164,12 +187,15 @@ function handleProfileResult(data) {
 
     status.innerHTML = `Error: ${escapeHtml(data.error)}`;
 
+    setProfileSearchOpen(true);
+
     showToast(data.error);
 
     return;
   }
 
-  if (data.gameName && data.tagLine && data.region) {
+  if (!fromCache) recordRankHistory(data);
+  if (!fromCache && data.gameName && data.tagLine && data.region) {
     const cacheKey = `${data.region.toLowerCase()}:${data.gameName.toLowerCase()}#${data.tagLine.toLowerCase()}`;
     _cachedProfiles[cacheKey] = {
       timestamp: Date.now(),
@@ -187,6 +213,11 @@ function handleProfileResult(data) {
   status.innerHTML = "";
 
   currentProfileData = data;
+
+  // A refresh in the background must not take the box away from somebody typing in it.
+  const typing = document.activeElement && /^prof(Name|Tag)Input$/.test(document.activeElement.id || "");
+  if (!typing || _profileSearchSent) setProfileSearchOpen(false);
+  _profileSearchSent = false;
 
   currentStatsQueueFilter = "ALL";
 
@@ -211,7 +242,7 @@ function handleProfileResult(data) {
   ).toUpperCase();
 
   document.getElementById("profLevelBadge").innerText =
-    `Lv. ${data.level || 1}`;
+    data.level ? `Lv. ${data.level}` : "Lv. ?";
 
   if (data.iconUrl) document.getElementById("profIconImg").src = data.iconUrl;
 
@@ -223,6 +254,7 @@ function handleProfileResult(data) {
 
   // Mastery comes with Riot profiles and is asked for separately on the others.
   profileMastery = null;
+  resetMasteryPage();
   if (Array.isArray(data.masteries) && data.masteries.length) {
     profileMastery = { list: normalizeMastery(data.masteries), error: "" };
   } else if (window.chrome && window.chrome.webview) {
@@ -246,7 +278,7 @@ let currentProfileSubTab = "overview";
 function switchProfileSubTab(subTab) {
   currentProfileSubTab = subTab;
 
-  ["overview", "matches", "stats"].forEach((t) => {
+  ["overview", "matches", "stats", "mastery"].forEach((t) => {
     const btn = document.getElementById(
       "profSubTab" + t.charAt(0).toUpperCase() + t.slice(1),
     );
@@ -255,7 +287,8 @@ function switchProfileSubTab(subTab) {
       "profSubPage" + t.charAt(0).toUpperCase() + t.slice(1),
     );
 
-    if (btn) btn.classList.toggle("active", t === subTab);
+    // The mastery page belongs to the overview and has no tab of its own.
+    if (btn) btn.classList.toggle("active", t === subTab || (t === "overview" && subTab === "mastery"));
 
     if (page) page.classList.toggle("active", t === subTab);
   });
@@ -295,6 +328,7 @@ function fillMatchChampionNames(m) {
   if (!m) return m;
   // Arena (game mode CHERRY) has changed queue ids; saved games may carry it as "Normal".
   if (m.gameType === "CHERRY") m.queue = "Arena";
+  if (m.queueId === 710) m.queue = "Ranked 5s";
   if (typeof lolChampionById !== "function") return m;
   [m].concat(m.participants || []).forEach((p) => {
     const champ = p && p.championId ? lolChampionById(p.championId) : null;
@@ -307,16 +341,21 @@ function fillMatchChampionNames(m) {
 function mergeLoadedMatches(list) {
   (list || []).forEach(fillMatchChampionNames);
   const isRiotId = (id) => /^[A-Z]+\d*_\d+$/.test(id || "");
-  const ids = new Set(allLoadedMatches.map((m) => m.gameId).filter(Boolean));
+  const ids = new Map(allLoadedMatches.filter((m) => m.gameId).map((m) => [m.gameId, m]));
   const sigs = new Map(allLoadedMatches.map((m) => [matchSignature(m), m.gameId]));
   let added = 0;
   (list || []).forEach((m) => {
     if (!m) return;
-    if (m.gameId && ids.has(m.gameId)) return;
+    const known = m.gameId && ids.get(m.gameId);
+    if (known) {
+      // The same game, read again with the role quest slot, all runes, its queue and Riot's remake mark.
+      if ((known.questItem === undefined && m.questItem !== undefined) || (known.remake === undefined && m.remake !== undefined) || (!hasRatingData(known) && hasRatingData(m))) Object.assign(known, m);
+      return;
+    }
     const sig = matchSignature(m);
     // Two different Riot ids are two games, however alike they look (0/0/0 remakes do).
     if (sigs.has(sig) && !(isRiotId(m.gameId) && isRiotId(sigs.get(sig)))) return;
-    if (m.gameId) ids.add(m.gameId);
+    if (m.gameId) ids.set(m.gameId, m);
     sigs.set(sig, m.gameId);
     allLoadedMatches.push(m);
     added++;
@@ -532,7 +571,7 @@ function handleMoreMatchesResult(data) {
   renderMatchCards();
   renderProfileStats();
   if (!wasSilent) {
-    showToast(added ? `Loaded ${added} more games (${allLoadedMatches.length} total).` : "No older games available for this player.");
+    showToast(added ? `Loaded ${added} more games (${allLoadedMatches.length} total).` : "No older games could be loaded for this player.");
   }
 }
 
@@ -703,7 +742,7 @@ function toggleCurrentFavorite() {
 
       iconUrl: currentProfileData.profileImageUrl || "",
 
-      level: currentProfileData.level || 1,
+      level: currentProfileData.level || 0,
     });
 
     saveFavoriteProfiles(favs);

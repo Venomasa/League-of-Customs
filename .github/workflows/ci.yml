@@ -27,5 +27,5 @@ jobs:
       - name: Compile LeagueOfCustoms.exe (.NET Framework 4 csc, C# 5)
         shell: pwsh
         run: |
-          & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /target:winexe /win32icon:assets\app.ico /res:src\index.bundle.html,index.html /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.Management.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll /out:ci-build.exe src\LeagueOfCustoms.cs src\Host\*.cs
+          & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /target:winexe /win32icon:assets\app.ico /res:src\index.bundle.html,index.html /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.Management.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll /out:ci-build.exe src\LeagueOfCustoms.cs src\Host\*.cs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
