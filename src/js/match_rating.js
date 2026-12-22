@@ -17,7 +17,7 @@ const MATCH_RATINGS = {
 
 const hasRatingData = (m) => Array.isArray(m.participants) && m.participants.length >= 4 && m.participants.every((p) => typeof p.visionScore === "number");
 // Remakes, Arena and games given up in the first minutes say nothing about how somebody played.
-const isRateable = (m) => m.queue !== "Arena" && !isRemakeMatch(m) && !(matchSeconds(m) > 0 && matchSeconds(m) < RATING_MIN_SECONDS);
+const isRateable = (m) => m.queue !== "Arena" && !isBotMatch(m) && !isRemakeMatch(m) && !(matchSeconds(m) > 0 && matchSeconds(m) < RATING_MIN_SECONDS);
 
 // { score, rank, badge, total } of the profile's owner in a saved game, or null.
 function matchRating(m) {

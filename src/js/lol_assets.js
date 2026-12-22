@@ -109,8 +109,75 @@ function lolPositionIconUrl(role) {
   return key ? `${CDRAGON_PLUGINS}/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${key}.png` : "";
 }
 
+// ---------------------------------------------------------------------------
+// Roles and queues
+// ---------------------------------------------------------------------------
+const LOL_ROLES = ["top", "jungle", "mid", "adc", "support"];
+const SMITE_SPELL = 11;
+const SUPPORT_ITEMS = [3850, 3851, 3853, 3854, 3855, 3857, 3858, 3859, 3860, 3862, 3863, 3864, 3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877];
+// What the role quest slot holds for each role. Bot lane keeps boots in it, so anything else is bot lane.
+const ROLE_QUEST_ITEMS = {
+  1200: "top", 1220: "top", 1221: "top", 1201: "mid", 1206: "mid", 1202: "adc", 1207: "adc", 1203: "support", 1208: "support", 2055: "support",
+  1204: "jungle", 1205: "jungle", 1209: "jungle", 1210: "jungle", 1211: "jungle",
+};
+
+// The role a player's own game proves, or null.
+function lolProvenRole(p) {
+  const quest = Number(p.questItem) || 0;
+  if (quest) return ROLE_QUEST_ITEMS[quest] || "adc";
+  if ((p.spells || []).map(Number).includes(SMITE_SPELL)) return "jungle";
+  return (p.items || []).some((id) => SUPPORT_ITEMS.includes(Number(id))) ? "support" : null;
+}
+
+// Five players of one team -> their five roles. The League client only reports an old lane guess
+// that is wrong for every third player, so the roles come from what each player did in the game:
+// role quest, Smite, support item, then the champion's usual lanes and CS.
+// p.fixed: a role that is already known for certain.
+function lolAssignRoles(team) {
+  if (team.length !== LOL_ROLES.length) return null;
+  const byCs = team.map((p) => Number(p.cs) || 0).sort((a, b) => a - b);
+  const points = team.map((p) => {
+    const proven = lolProvenRole(p);
+    const champ = lolChampionById(p.championId);
+    const lanes = ((champ && champ.lanes) || []).map((l) => String(l).toLowerCase());
+    const csRank = byCs.indexOf(Number(p.cs) || 0); // 0 = least
+    return LOL_ROLES.map((role) => {
+      const lane = lanes.indexOf(role);
+      return (p.fixed === role ? 1000 : 0) + (proven === role ? 100 : 0) + (lane < 0 ? 0 : 6 - Math.min(lane, 4)) + (role === "support" ? (csRank === 0 ? 5 : -2 * csRank) : 0);
+    });
+  });
+  let best = null;
+  const walk = (i, used, sum, roles) => {
+    if (i === team.length) {
+      if (!best || sum > best.sum) best = { sum, roles };
+      return;
+    }
+    LOL_ROLES.forEach((role, r) => {
+      if (!used.includes(role)) walk(i + 1, used.concat(role), sum + points[i][r], roles.concat(role));
+    });
+  };
+  walk(0, [], 0, []);
+  return best.roles;
+}
+
+const LOL_QUEUES = { 420: "Ranked Solo", 440: "Ranked Flex", 710: "Ranked 5s", 450: "ARAM", 0: "Custom", 400: "Normal", 430: "Normal", 480: "Normal", 490: "Normal", 700: "Normal" };
+
+// Bot games and special modes (URF, One for All, Swarm...) have their own names: their numbers do not
+// belong in the averages of normal games. queueId is missing in games saved by older versions.
+function lolQueueLabel(queueId, gameMode, mapId) {
+  const mode = String(gameMode || "").toUpperCase();
+  const id = queueId === undefined || queueId === null ? null : Number(queueId);
+  if (mode === "CHERRY" || (id >= 1700 && id < 1800)) return "Arena";
+  if (id !== null && LOL_QUEUES[id]) return LOL_QUEUES[id];
+  if ((id >= 800 && id <= 899) || (id >= 31 && id <= 33)) return "Co-op vs AI";
+  if (mode === "ARAM" || Number(mapId) === 12) return "ARAM";
+  if ((mode && !["CLASSIC", "SWIFTPLAY"].includes(mode)) || (id >= 4300 && id < 4400)) return "Other modes";
+  return "Normal";
+}
+
 if (typeof window !== "undefined") {
   Object.assign(window, {
+    lolProvenRole, lolAssignRoles, lolQueueLabel,
     lolDdragonVersion, lolChampionById, lolChampionName, lolChampionIconUrl, lolItemIconUrl, lolItemName,
     lolSpellById, lolSpellIconUrl, lolRuneById, lolRuneIconUrl, lolRankCrestUrl, lolPositionIconUrl,
     lolRankedRecord,

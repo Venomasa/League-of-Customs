@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "profile_stats.js", "overlay.js"]);
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "profile_stats.js", "overlay.js", "overlay_settings.js"]);
 const run = (code) => vm.runInContext(code, ctx);
 const get = (code) => JSON.parse(run(`JSON.stringify(${code})`));
 
@@ -21,9 +21,13 @@ run(`
 const hidden = get(`overlayRowFor(player({ hiddenByGame: true }), "enemy")`);
 assert.deepStrictEqual([hidden.champ, hidden.name, hidden.rank, hidden.crest, hidden.games, hidden.form, hidden.tags.length, hidden.mains.length], ["Ahri", "", "", "", 0, "", 0, 0]);
 
-const ally = get(`overlayRowFor(player(), "ally")`), enemy = get(`overlayRowFor(player(), "enemy")`);
+const ally = get(`overlayRowFor(player())`);
 assert.deepStrictEqual([ally.rank, ally.champGames, ally.champWr, ally.form], ["Gold II", 10, 70, "WWWWWWWL"]);
-assert.ok(ally.tags.some((t) => t.t === "DUO 1") && !enemy.tags.some((t) => /DUO/.test(t.t)), "who queues together is only shown for your own team");
+run(`SCOUT_STATE.premadeOf = { a: 1, b: 1 }`);
+assert.ok(ally.tags.some((t) => t.t === "DUO 1"));
+run(`SCOUT_STATE.premadeOf = { a: 1, b: 1, c: 1, d: 2, e: 2 }`);
+assert.ok(get(`overlayRowFor(player())`).tags.some((t) => t.t === "TRIO 1"));
+assert.strictEqual(hidden.tags.length, 0, "a hidden player is in no group");
 assert.strictEqual(get(`overlayRowFor(player({ championId: 0, championName: "None" }), "ally")`).champ, "");
 
 // Each view only takes data of its own phase; champion select fills the loading screen.
@@ -49,7 +53,9 @@ run(`APP_SETTINGS.overlaySelect = false; window._lcuPhase = "ChampSelect"; sent.
 assert.strictEqual(run("sent.length"), 0);
 assert.strictEqual(run("overlayNeedsLobby()"), false);
 run("syncOverlaySettings()");
-assert.deepStrictEqual(JSON.parse(run("sent[0]").slice("overlay-settings:".length)), { lobby: true, select: false, game: true });
+assert.deepStrictEqual(JSON.parse(run("sent[0]").slice("overlay-settings:".length)), {
+  mouse: true, size: 100, opacity: 100, autoHide: 3, hideKey: "Ctrl+Shift+Z", moveKey: "Ctrl+Shift+X", lobby: true, select: false, game: true,
+});
 
 // Nothing in the messages may look like live game information.
 run(`APP_SETTINGS.overlaySelect = true; window._lcuPhase = "InProgress"; _currentLobbyData = { status: "active", phase: "InProgress", gameTime: 700, allies: [player({ kills: 3, cs: 90, level: 9 })], enemies: [player({ kills: 7, cs: 91, level: 11 })] }; sent.length = 0; pushOverlayModel();`);
@@ -58,4 +64,75 @@ assert.ok(!/kills|"cs"|level|gameTime|cooldown|timer|gold"/i.test(run("sent[0]")
 // A running game gives the champion's name only; the number is filled in for icons and records.
 run(`handleCurrentLobbyResult({ status: "active", phase: "InProgress", allies: [{ championName: "MonkeyKing", championId: 0 }], enemies: [{ championName: "Kaisa", championId: 0 }] })`);
 assert.deepStrictEqual(get("[_currentLobbyData.allies[0].championId, _currentLobbyData.enemies[0].championId]"), [62, 145]);
+
+// The enemy names only come with the game's own list: keep looking until it is there.
+run(`
+  var delays = []; scheduleLobbyRefresh = (ms) => delays.push(ms); isLobbyPageActive = () => true;
+  window._lcuPhase = "InProgress"; handleCurrentLobbyResult({ status: "active", phase: "InProgress", allies: [], enemies: [] });
+  handleCurrentLobbyResult({ status: "active", phase: "InProgress", gameTime: 3, allies: [], enemies: [] });
+  window._lcuPhase = "Lobby"; handleCurrentLobbyResult({ status: "active", phase: "Lobby", allies: [], enemies: [] });
+`);
+assert.deepStrictEqual(get("delays"), [4000, 30000]);
+
+// Parts the user switched off are not sent, and the rest stays.
+run(`
+  APP_SETTINGS.overlayHidden = [];
+  Object.assign(BUILD_STATE, { champId: 103, champKey: "AHRI", position: "mid", mode: "ranked", error: null, savedDays: null, build: { games: 1200, core: [1, 2, 3], situational: [4], boots: [3020], starter: [1056], spells: [4, 14],
+    skillMax: ["Q", "W", "E"], skillOrder: ["Q", "W"], runes: { primary: [8112] }, good: [{ id: 81, rate: 56 }], bad: [{ id: 64, rate: 43 }] } });
+  var inGame = { status: "active", phase: "InProgress", allies: [player({ isMe: true })], enemies: [player({ championId: 64 })] };
+  var inSelect = { status: "active", phase: "ChampSelect", allies: [player({ isMe: true }), player({ championId: 64 })], enemies: [] };
+`);
+const g = model("InProgress", "inGame");
+assert.deepStrictEqual([g.build.bad[0].rate, g.build.bad[0].here, g.build.good[0].here, g.build.runes.length, g.build.start.length], [43, true, false, 0, 1]);
+assert.deepStrictEqual([g.allyDamage, g.enemyDamage], [{ p: 0, m: 1, x: 0 }, { p: 1, m: 0, x: 0 }]);
+const s = model("ChampSelect", "inSelect");
+assert.deepStrictEqual([s.build.mineRate, s.build.mine, s.allies.length], [70, "your 10 games, 5.0 KDA", 1], "your record is on top, so your row is not repeated");
+run(`APP_SETTINGS.overlayHidden = ["game.enemies", "game.items", "game.matchups", "game.labels", "select.record", "select.runes", "select.players"]`);
+const g2 = model("InProgress", "inGame");
+assert.deepStrictEqual([g2.enemies.length, g2.enemyDamage, g2.allies.length, g2.allies[0].tags.length], [0, null, 1, 0]);
+assert.deepStrictEqual([g2.build.core.length, g2.build.start.length, g2.build.bad.length, g2.build.skills.length], [0, 0, 0, 3]);
+const s2 = model("ChampSelect", "inSelect");
+assert.deepStrictEqual([s2.build.mine, s2.build.runes.length, s2.build.core.length, s2.allies.length, s2.allyDamage.p], [undefined, 0, 3, 0, 1]);
+run(`APP_SETTINGS.overlayHidden = ["game.items", "game.matchups", "game.skills", "game.levels"]`);
+assert.strictEqual(model("InProgress", "inGame").build, null, "a champion's name alone is not a build");
+
+// Settings page: one switch changes one part, and the examples follow the switches.
+run(`APP_SETTINGS.overlayHidden = ["game.items"]; setOverlayPart("game", "damage", false); setOverlayPart("game", "items", true)`);
+assert.deepStrictEqual(get("APP_SETTINGS.overlayHidden"), ["game.damage"]);
+const example = get(`overlayExampleModel("game")`);
+assert.deepStrictEqual([example.allies.length, example.enemies.length, example.allyDamage, example.build.core.length, example.build.bad[0].here], [5, 5, undefined, 3, true]);
+assert.strictEqual(run("BUILD_STATE.champKey"), "AHRI", "the example leaves the real build alone");
+run(`["lobby", "select", "game"].forEach((v) => OVERLAY_PARTS[v].forEach(([part]) => { APP_SETTINGS.overlayHidden = [v + "." + part]; const a = JSON.stringify(overlayExampleModel(v)); APP_SETTINGS.overlayHidden = []; if (a === JSON.stringify(overlayExampleModel(v))) throw new Error("no effect: " + v + "." + part); }))`);
+
+// Keys: the physical key counts, so an Arabic layout gives the same result.
+const key = (o) => run(`overlayKeyText(${JSON.stringify(o)})`);
+assert.strictEqual(key({ key: "\u0626", code: "KeyZ", ctrlKey: true, shiftKey: true }), "Ctrl+Shift+Z");
+assert.strictEqual(key({ key: "F9", code: "F9" }), "F9");
+assert.strictEqual(key({ key: "q", code: "KeyQ" }), null, "a bare letter casts a spell");
+assert.strictEqual(key({ key: "Q", code: "KeyQ", shiftKey: true }), null);
+assert.strictEqual(key({ key: "Shift", code: "ShiftLeft", shiftKey: true }), "");
+
+// OP.GG does not answer: it asks again by itself and says so, instead of "no build".
+run(`
+  var timers = []; setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; }; clearTimeout = () => {};
+  window._lcuPhase = "ChampSelect"; resetBuildState(); sent.length = 0;
+  handleMyChampSelect({ inChampSelect: true, championId: 166, gameMode: "PRACTICETOOL", assignedPosition: "" });
+`);
+const asked = () => get(`sent.filter((m) => m.startsWith("get-champion-build:")).map((m) => JSON.parse(m.slice(19)))`);
+assert.deepStrictEqual([asked()[0].champion, asked()[0].position, asked()[0].mode], ["AKSHAN", "mid", "ranked"]);
+run(`handleChampionBuild({ requestId: BUILD_STATE.requestId, ok: false, error: "The operation has timed out" })`);
+assert.strictEqual(run("overlaySelectNote()"), "OP.GG does not answer, trying again...");
+run(`{ const t = timers.filter((x) => x.ms === 2000).pop(); t.fn(); }`);
+assert.strictEqual(asked().length, 2);
+run(`handleChampionBuild({ requestId: BUILD_STATE.requestId, ok: false, error: "x" })`);
+assert.ok(run("timers.some((x) => x.ms === 5000)"), "and waits longer the next time");
+
+// A lane without numbers falls back to the champion's usual lane, once.
+run(`sent.length = 0; handleMyChampSelect({ inChampSelect: true, championId: 166, gameMode: "CLASSIC", assignedPosition: "utility" });
+  handleChampionBuild({ requestId: BUILD_STATE.requestId, ok: true, text: "class LolGetChampionAnalysis: data\\nclass Data: runes\\n\\nLolGetChampionAnalysis(Data(null))" })`);
+assert.deepStrictEqual(asked().map((r) => r.position), ["support", "mid"]);
+
+// The app was opened during the game: the build still comes, and nothing is imported.
+run(`resetBuildState(); sent.length = 0; ensureBuildForGame({ phase: "InProgress", gameMode: "PRACTICETOOL", allies: [{ isMe: true, championId: 166 }], enemies: [] })`);
+assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHAN", false]);
 console.log("overlay: ok");

@@ -27,15 +27,14 @@ function parseMatchId(text, region) {
 }
 
 function matchQueueName(queueId, mode, mapId) {
-  const known = { 420: "Ranked Solo", 440: "Ranked Flex", 710: "Ranked 5s", 450: "ARAM", 0: "Custom" }[queueId];
-  if (mode === "CHERRY") return "Arena";
-  return known || (mode === "ARAM" || mapId === 12 ? "ARAM" : "Normal");
+  return lolQueueLabel(queueId, mode, mapId);
 }
 
 // A full scoreboard -> the same shape as a game of the list, seen by the profile's player when they
 // played in it, else by the first winner (viewedAs).
 function matchFromDetail(id, data, profile) {
-  const rows = matchPlayers({ participants: [] }, data);
+  const queue = matchQueueName(data.queueId, data.gameMode, data.mapId);
+  const rows = matchPlayers({ participants: [], queue }, data);
   if (!rows.length) return null;
   const same = (a, b) => !!a && String(a).toLowerCase() === String(b || "").toLowerCase();
   const own = profile && (rows.find((p) => p.puuid && p.puuid === profile.puuid) || rows.find((p) => same(p.name, profile.gameName) && same(p.tag, profile.tagLine)));
@@ -44,7 +43,7 @@ function matchFromDetail(id, data, profile) {
     gameId: id,
     createdAt: data.gameCreation ? new Date(data.gameCreation).toISOString() : "",
     durationSec: data.gameDuration || 0,
-    queue: matchQueueName(data.queueId, data.gameMode, data.mapId),
+    queue,
     queueId: data.queueId,
     gameType: data.gameMode || "CLASSIC",
     map: data.mapId === 12 ? "Howling Abyss" : "Summoner's Rift",
@@ -84,6 +83,10 @@ function finishMatchSearch(data) {
   find.match = data ? matchFromDetail(find.id, data, currentProfileData) : null;
   find.status = find.match ? "found" : "failed";
   if (find.match) fillMatchChampionNames(find.match);
+  if (find.match && isCustomMatch(find.match) && (find.match.viewedAs || !ownsProfile(currentProfileData))) {
+    find.match = null;
+    find.status = "private";
+  }
   renderMatchCards();
   if (find.match) toggleMatch(find.id);
 }
@@ -105,6 +108,8 @@ function renderMatchFindNote() {
     ? `Looking for ${find.id}...`
     : find.status === "failed"
       ? `No game was found with the ID ${find.id}.`
+      : find.status === "private"
+      ? `${find.id} is a custom game of other players. Riot only lets apps show those to the players themselves.`
       : seen
         ? `${find.id}: this player was not in it, so it is shown as ${seen.name} played it.`
         : `Showing ${find.id}.`;

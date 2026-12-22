@@ -8,6 +8,7 @@
 // ============================================================================
 
 let _overlayLastJson = "";
+let _overlayLastOptions = "";
 
 const OVERLAY_VIEWS = {
   Lobby: "lobby", Matchmaking: "lobby", ReadyCheck: "lobby",
@@ -15,6 +16,42 @@ const OVERLAY_VIEWS = {
   GameStart: "game", InProgress: "game", Reconnect: "game",
 };
 const OVERLAY_SETTINGS = { lobby: "overlayLobby", select: "overlaySelect", game: "overlayEnabled" };
+
+// What can be shown in each place, for the settings page. Hidden parts are in APP_SETTINGS.overlayHidden
+// as "place.part"; everything else is shown.
+const OVERLAY_PARTS = {
+  lobby: [
+    ["form", "Recent form", "Wins and losses of the last games, as small squares."],
+    ["mains", "Most played champions", "The three champions each player plays most."],
+    ["enemies", "Other team", "Both teams of a custom game, instead of only yours."],
+  ],
+  select: [
+    ["record", "Your record", "Your win rate and KDA on the champion you picked."],
+    ["runes", "Runes", "Both trees and the stat shards."],
+    ["spells", "Spells and starting items", ""],
+    ["items", "Items", "Boots, core items and others to choose from."],
+    ["skills", "Skill order", "Which skill to max first."],
+    ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
+    ["matchups", "Matchups", "Who your champion does well and badly against."],
+    ["damage", "Damage types", "How much physical and magic damage both teams have."],
+    ["players", "Teammates", "Rank and champion record, when the game shows their names."],
+  ],
+  game: [
+    ["allies", "Your team", "Rank and record on their champion."],
+    ["enemies", "Enemy team", "Hide one team or both for a narrow overlay."],
+    ["labels", "Labels", "Duo groups, one-trick and streak labels."],
+    ["damage", "Damage types", "How much physical and magic damage each team has."],
+    ["items", "Items", "Starting items, core items and others to choose from."],
+    ["skills", "Skill order", "Which skill to max first."],
+    ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
+    ["matchups", "Matchups", "Who your champion does well and badly against. A frame marks those in this game."],
+  ],
+};
+
+function overlayShows(view, part) {
+  const hidden = typeof APP_SETTINGS !== "undefined" && APP_SETTINGS.overlayHidden;
+  return !(Array.isArray(hidden) && hidden.includes(`${view}.${part}`));
+}
 
 const OVERLAY_TAG_COLORS = { otp: "#c792ea", main: "#e6d3a3", hot: "#3ddc97", cold: "#e8606a", premade: "#4fc3f7" };
 
@@ -59,8 +96,9 @@ function overlayChampName(p) {
   return ""; // nothing picked yet
 }
 
-// side: "ally" or "enemy". Who queues together is only shown for your own team.
-function overlayRowFor(p, side) {
+const OVERLAY_GROUP_NAMES = { 2: "DUO", 3: "TRIO", 4: "4 STACK", 5: "5 STACK" };
+
+function overlayRowFor(p) {
   const row = {
     champ: overlayChampName(p),
     name: p.hiddenByGame ? "" : p.gameName || p.summonerName || "",
@@ -98,8 +136,8 @@ function overlayRowFor(p, side) {
         row.champWr = Math.round(a.champWinRate * 100);
         if (a.champKda !== null) row.champKda = a.champKda.toFixed(1);
       }
-      const group = side === "enemy" ? 0 : SCOUT_STATE.premadeOf[p.puuid];
-      if (group) row.tags.push({ t: `DUO ${group}`, c: OVERLAY_TAG_COLORS.premade });
+      const group = SCOUT_STATE.premadeOf[p.puuid];
+      if (group) row.tags.push({ t: `${OVERLAY_GROUP_NAMES[premadeSize(p.puuid)] || "DUO"} ${group}`, c: OVERLAY_TAG_COLORS.premade });
       scoutTags(a).forEach((tag) => {
         if (OVERLAY_TAG_COLORS[tag.cls]) row.tags.push({ t: tag.label.replace(" STREAK", ""), c: OVERLAY_TAG_COLORS[tag.cls] });
       });
@@ -139,7 +177,8 @@ function overlayDamage(players) {
 // ---------------------------------------------------------------------------
 // Your build
 // ---------------------------------------------------------------------------
-function overlayBuild() {
+// view: only the parts that are switched on there. enemies: to mark the matchups that are in this game.
+function overlayBuild(view = "select", players = {}) {
   if (typeof BUILD_STATE === "undefined" || !BUILD_STATE.build || !BUILD_STATE.champId) return null;
   const b = BUILD_STATE.build;
   const runes = b.runes || {};
@@ -150,7 +189,7 @@ function overlayBuild() {
     champ: lolChampionName(BUILD_STATE.champId),
     icon: lolChampionIconUrl(BUILD_STATE.champId),
     role: BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.position] || "",
-    source: `Popular on OP.GG, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
+    source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `Popular on OP.GG, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
     status: imported ? "Runes, spells and items imported"
       : BUILD_STATE.importing ? "Importing..."
       : BUILD_STATE.locked ? (buildImportEnabled() ? "" : "Import it from Current Lobby")
@@ -167,14 +206,55 @@ function overlayBuild() {
     options: (b.situational || []).slice(0, 5).map(lolItemIconUrl),
     skills: letters(b.skillMax, 3),
     order: letters(b.skillOrder, 18),
+    good: overlayMatchups(b.good, players.enemies),
+    bad: overlayMatchups(b.bad, players.enemies),
   };
-  return build.core.length || build.skills.length ? build : null;
+  if (!build.core.length && !build.skills.length) return null;
+  const show = (part) => overlayShows(view, part);
+  const clear = (...keys) => keys.forEach((k) => (build[k] = Array.isArray(build[k]) ? [] : ""));
+  if (view === "game") {
+    clear("runes", "tree", "second", "shards", "spells", "status"); // chosen already
+    if (!show("items")) clear("start");
+  } else {
+    if (!show("runes")) clear("runes", "tree", "second", "shards");
+    if (!show("spells")) clear("spells", "start");
+    if (show("record")) Object.assign(build, overlayMyRecord(players.me));
+  }
+  if (!show("items")) clear("core", "boots", "options");
+  if (!show("skills")) clear("skills");
+  if (!show("levels")) clear("order");
+  if (!show("matchups")) clear("good", "bad");
+  // In game a champion's name alone is not worth a panel.
+  const used = ["start", "core", "skills", "order", "good", "bad"].some((k) => build[k].length);
+  return view === "game" && !used ? null : build;
+}
+
+function overlayMatchups(list, enemies) {
+  return (list || []).map((c) => ({
+    icon: lolChampionIconUrl(c.id),
+    rate: c.rate,
+    here: (enemies || []).some((p) => Number(p.championId) === c.id),
+  }));
+}
+
+// Your own games on the pick, out of the recent ones the app already has.
+function overlayMyRecord(me) {
+  const scout = me && typeof SCOUT_STATE !== "undefined" ? SCOUT_STATE.data[me.puuid] : null;
+  if (!scout) return {};
+  const a = analyzeScout(scout.games, BUILD_STATE.champId, scout.mastery, SCOUT_STATE.queueId);
+  if (!a.games) return {};
+  if (!a.champGames) return { mine: `Not in your last ${a.games} ${a.games === 1 ? "game" : "games"}` };
+  return {
+    mine: `your ${a.champGames} ${a.champGames === 1 ? "game" : "games"}${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""}`,
+    mineRate: Math.round(a.champWinRate * 100),
+    mineGames: a.champGames,
+  };
 }
 
 function overlaySelectNote() {
   if (typeof BUILD_STATE === "undefined" || BUILD_STATE.build) return "";
   if (!BUILD_STATE.champId) return "Pick a champion to see its build";
-  if (BUILD_STATE.error) return `No build found for ${lolChampionName(BUILD_STATE.champId)}`;
+  if (BUILD_STATE.error) return `OP.GG does not answer, trying again...`;
   return BUILD_STATE.loading ? `Loading the ${lolChampionName(BUILD_STATE.champId)} build...` : "";
 }
 
@@ -190,15 +270,31 @@ function overlayModel(view, data) {
     title: { lobby: { Matchmaking: "In queue", ReadyCheck: "Match found" }[window._lcuPhase] || "Lobby", select: "Champion select", game: "" }[view],
     allyTitle: view !== "lobby" ? "Your team" : custom ? "Blue team" : "Your party",
     enemyTitle: view === "lobby" ? "Red team" : "Enemy team",
-    allies: allies.map((p) => overlayRowFor(p, "ally")),
-    enemies: enemies.map((p) => overlayRowFor(p, "enemy")),
-    build: view === "lobby" ? null : overlayBuild(),
+    allies: allies.map(overlayRowFor),
+    enemies: enemies.map(overlayRowFor),
+    build: view === "lobby" ? null : overlayBuild(view, { me: allies.find((p) => p.isMe), enemies }),
   };
-  if (view === "select") {
+  const show = (part) => overlayShows(view, part);
+  const rows = model.allies.concat(model.enemies);
+  if (view === "lobby") {
+    if (!show("form")) rows.forEach((r) => (r.form = ""));
+    if (!show("mains")) rows.forEach((r) => (r.mains = []));
+    if (!show("enemies")) model.enemies = [];
+    return model;
+  }
+  if (show("damage")) {
     model.allyDamage = overlayDamage(allies);
     model.enemyDamage = overlayDamage(enemies);
-    model.note = overlaySelectNote();
   }
+  if (view === "select") {
+    model.note = overlaySelectNote();
+    if (!show("players")) model.allies = model.enemies = [];
+    else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // already on top
+    return model;
+  }
+  if (!show("labels")) rows.forEach((r) => (r.tags = []));
+  if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
+  if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
   return model;
 }
 
@@ -217,10 +313,13 @@ function pushOverlayModel() {
 
 function syncOverlaySettings() {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
-  const on = {};
-  Object.keys(OVERLAY_SETTINGS).forEach((view) => (on[view] = overlayOn(view)));
+  const s = APP_SETTINGS;
+  const options = { mouse: s.overlayMouse !== false, size: s.overlaySize, opacity: s.overlayOpacity, autoHide: s.overlayAutoHide, hideKey: s.overlayHideKey, moveKey: s.overlayMoveKey };
+  Object.keys(OVERLAY_SETTINGS).forEach((view) => (options[view] = overlayOn(view)));
+  const json = JSON.stringify(options);
   try {
-    window.chrome.webview.postMessage("overlay-settings:" + JSON.stringify(on));
+    if (json !== _overlayLastOptions) window.chrome.webview.postMessage("overlay-settings:" + json);
+    _overlayLastOptions = json;
   } catch (e) {}
   pushOverlayModel();
   if (typeof scheduleLobbyRefresh === "function" && overlayNeedsLobby()) scheduleLobbyRefresh(300);

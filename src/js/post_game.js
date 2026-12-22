@@ -53,12 +53,6 @@ function normalizeMatchDetails(game) {
   const players = game.participants.map((p) => {
     const st = p.stats || {};
     const id = idents[p.participantId] || {};
-    const tl = p.timeline || {};
-    let role = null;
-    const lane = String(tl.lane || "").toUpperCase();
-    const r = String(tl.role || "").toUpperCase();
-    if (lane === "BOTTOM" || lane === "BOT") role = r === "DUO_SUPPORT" ? "support" : r === "DUO_CARRY" ? "adc" : null;
-    else role = pgPositionFrom(lane);
     return {
       puuid: id.puuid || "",
       name: id.gameName || id.summonerName || "Player",
@@ -67,7 +61,7 @@ function normalizeMatchDetails(game) {
       win: st.win !== undefined ? !!st.win : !!teamWin[p.teamId],
       championId: num(p.championId),
       spells: [num(p.spell1Id), num(p.spell2Id)],
-      role,
+      role: null, // the client's old lane guess is too often wrong, see lolAssignRoles()
       k: num(st.kills),
       d: num(st.deaths),
       a: num(st.assists),
@@ -167,28 +161,22 @@ function mergeGameSources(eog, game) {
       if (e && !p.subStyle && e.subStyle) p.subStyle = e.subStyle;
     });
   }
-  inferRoles(base.players);
+  if (base.gameMode !== "ARAM" && base.gameMode !== "CHERRY") inferRoles(base.players);
   return base;
 }
 
-// Fill in roles the client did not label: Smite = jungle, then by lane, then the
-// lower-CS bottom player is the support.
+// The end-of-game block names the positions; what is missing comes from the game itself.
 function inferRoles(players) {
   [100, 200].forEach((teamId) => {
     const team = players.filter((p) => p.teamId === teamId);
-    team.forEach((p) => {
-      if (!p.role && p.spells.includes(11)) p.role = "jungle";
+    const known = team.map((p) => p.role).filter(Boolean);
+    if (known.length === 5 && new Set(known).size === 5) return;
+    const distinct = new Set(known).size === known.length;
+    const roles = lolAssignRoles(team.map((p) => Object.assign({}, p, { fixed: distinct ? p.role : null })));
+    team.forEach((p, i) => {
+      if (roles) p.role = roles[i];
+      else p.role = p.role || lolProvenRole(p);
     });
-    const bottomless = team.filter((p) => !p.role);
-    const taken = new Set(team.filter((p) => p.role).map((p) => p.role));
-    if (bottomless.length === 1) {
-      const missing = ROLE_ORDER.filter((r) => !taken.has(r));
-      if (missing.length === 1) bottomless[0].role = missing[0];
-    } else if (bottomless.length === 2 && !taken.has("adc") && !taken.has("support")) {
-      bottomless.sort((a, b) => b.cs - a.cs);
-      bottomless[0].role = "adc";
-      bottomless[1].role = "support";
-    }
   });
 }
 

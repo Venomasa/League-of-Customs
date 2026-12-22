@@ -160,19 +160,8 @@ namespace LoLRandomizer
             return "Normal";
         }
 
-        // The client reports lanes the old way (lane + role); map them to the app's positions.
-        private static string LcuPosition(Dictionary<string, object> participant)
-        {
-            var tl = LcuDict(participant, "timeline");
-            string lane = LcuStr(tl, "lane").ToUpperInvariant();
-            string role = LcuStr(tl, "role").ToUpperInvariant();
-            if (lane == "TOP") return "TOP";
-            if (lane == "JUNGLE") return "JUNGLE";
-            if (lane == "MIDDLE" || lane == "MID") return "MID";
-            if (lane == "BOTTOM" || lane == "BOT") return role.Contains("SUPPORT") ? "SUPPORT" : "ADC";
-            return "";
-        }
-
+        // Positions are left empty: the client only has an old lane guess that is wrong for every third player.
+        // The page works them out from the role quest, Smite, items and CS (lolAssignRoles in lol_assets.js).
         private static List<object> LcuItems(Dictionary<string, object> st)
         {
             var items = new List<object>();
@@ -280,7 +269,7 @@ namespace LoLRandomizer
                         { "kills", LcuInt(ps, "kills") }, { "deaths", LcuInt(ps, "deaths") }, { "assists", LcuInt(ps, "assists") },
                         { "totalDamageDealtToChampions", LcuInt(ps, "totalDamageDealtToChampions") },
                         { "goldEarned", LcuInt(ps, "goldEarned") }, { "items", LcuItems(ps) },
-                        { "position", LcuPosition(pd) }, { "cs", LcuInt(ps, "totalMinionsKilled") + LcuInt(ps, "neutralMinionsKilled") },
+                        { "position", "" }, { "cs", LcuInt(ps, "totalMinionsKilled") + LcuInt(ps, "neutralMinionsKilled") },
                         { "damageTaken", LcuInt(ps, "totalDamageTaken") }, { "visionScore", LcuInt(ps, "visionScore") },
                         { "objectiveDamage", LcuInt(ps, "damageDealtToObjectives") },
                         { "spells", new List<object> { LcuInt(pd, "spell1Id"), LcuInt(pd, "spell2Id") } }
@@ -301,7 +290,7 @@ namespace LoLRandomizer
                 { "championLevel", Math.Max(1, LcuInt(st, "champLevel")) },
                 { "win", LcuBool(st, "win") },
                 { "championId", champId }, { "championName", ResolveChampionNameFromId(champId) },
-                { "position", LcuPosition(me) },
+                { "position", "" },
                 { "kills", kills }, { "deaths", deaths }, { "assists", assists },
                 { "kda", deaths == 0 ? "PERFECT" : ((kills + assists) / (double)deaths).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) },
                 { "cs", lane + jungle }, { "laneCs", lane }, { "jungleCs", jungle },
@@ -325,9 +314,9 @@ namespace LoLRandomizer
         // One page of a player's history from the client, newest first. Games already on disk are
         // reused; the rest get their full detail (all ten players) and are saved. Null when the
         // client has no history for this player; listed = how many games the client returned.
-        private static List<Dictionary<string, object>> LcuMatchPage(LcuSession s, string puuid, int start, out int listed)
+        private static List<Dictionary<string, object>> LcuMatchPage(LcuSession s, string puuid, int start, out int listed, out int failed)
         {
-            listed = 0;
+            listed = failed = 0;
             var root = LcuGetDict(s, "/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(puuid) +
                 "/matches?begIndex=" + start + "&endIndex=" + (start + LcuPageSize), 8000);
             var wrap = LcuDict(root, "games");
@@ -335,6 +324,8 @@ namespace LoLRandomizer
             if (games == null) return null;
             string platform = LcuStr(root, "platformId");
             listed = games.Count;
+            // Riot policy: somebody else's custom games are not shown.
+            if (puuid != s.Puuid) games = new System.Collections.ArrayList(games.OfType<Dictionary<string, object>>().Where(g => LcuInt(g, "queueId") != 0).ToArray());
 
             var store = LoadMatchStore(puuid);
             var page = new Dictionary<string, object>[games.Count];
@@ -374,6 +365,7 @@ namespace LoLRandomizer
                 if (full) lock (fresh) fresh.Add(m);
             });
             if (fresh.Count > 0) SaveMatchesToStore(puuid, fresh);
+            failed = page.Count(m => m == null);
             return page.Where(m => m != null).ToList();
         }
 
@@ -452,8 +444,8 @@ namespace LoLRandomizer
                 if (!PuuidRe.IsMatch(puuid)) return null;
             }
 
-            int listed;
-            var matches = LcuMatchPage(s, puuid, 0, out listed);
+            int listed, failed;
+            var matches = LcuMatchPage(s, puuid, 0, out listed, out failed);
             // The client may list nothing for someone else even though they have games.
             if (matches == null || (listed == 0 && !isMe)) return null;
 
@@ -489,12 +481,12 @@ namespace LoLRandomizer
         {
             var s = GetLcuSession();
             if (s == null || s.Region != region) return null;
-            int listed;
-            var matches = LcuMatchPage(s, puuid, start, out listed);
+            int listed, failed;
+            var matches = LcuMatchPage(s, puuid, start, out listed, out failed);
             if (matches == null || listed == 0) return null;
             return ser.Serialize(new Dictionary<string, object> {
                 { "matchPageType", "page" }, { "puuid", puuid }, { "start", start }, { "nextStart", start + listed },
-                { "done", false }, { "failed", listed - matches.Count }, { "fromDisk", 0 }, { "downloaded", matches.Count },
+                { "done", false }, { "failed", failed }, { "fromDisk", 0 }, { "downloaded", matches.Count },
                 { "source", "client" }, { "matches", matches }
             });
         }
@@ -543,7 +535,7 @@ namespace LoLRandomizer
                         { "gold", LcuInt(st, "goldEarned") }, { "damageDealt", LcuInt(st, "totalDamageDealtToChampions") },
                         { "damageTaken", LcuInt(st, "totalDamageTaken") }, { "heal", LcuInt(st, "totalHeal") },
                         { "visionScore", LcuInt(st, "visionScore") }, { "objectiveDamage", LcuInt(st, "damageDealtToObjectives") },
-                        { "position", LcuPosition(pd) }, { "participantId", LcuInt(pd, "participantId") },
+                        { "position", "" }, { "participantId", LcuInt(pd, "participantId") },
                         { "items", LcuItems(st) }, { "spells", new List<object> { LcuInt(pd, "spell1Id"), LcuInt(pd, "spell2Id") } },
                         { "primaryRune", LcuInt(st, "perk0") }, { "subRuneStyle", LcuInt(st, "perkSubStyle") },
                         { "runes", LcuRunes(st) }
@@ -578,8 +570,8 @@ namespace LoLRandomizer
                     System.Threading.Thread.Sleep(15000); // the client needs a moment to list the finished game
                     var s = GetLcuSession();
                     if (s == null) return;
-                    int listed;
-                    LcuMatchPage(s, s.Puuid, 0, out listed);
+                    int listed, failed;
+                    LcuMatchPage(s, s.Puuid, 0, out listed, out failed);
                 }
                 catch (Exception ex) { AppLog.Swallowed(ex); }
             });

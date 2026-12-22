@@ -24,8 +24,10 @@ function isRemakeMatch(m) {
 }
 
 function isRiftMatch(m) {
-  return m.queue !== "ARAM" && m.queue !== "Arena" && m.map !== "Howling Abyss";
+  return !["ARAM", "Arena", "Co-op vs AI", "Other modes"].includes(m.queue) && m.map !== "Howling Abyss";
 }
+
+const isBotMatch = (m) => m.queue === "Co-op vs AI";
 
 function normalizeStatsRole(position) {
   const p = String(position || "").toUpperCase().trim();
@@ -33,6 +35,32 @@ function normalizeStatsRole(position) {
   if (p === "BOTTOM" || p === "BOT") return "ADC";
   if (p === "UTILITY" || p === "SUPP") return "SUPPORT";
   return STATS_ROLES.includes(p) ? p : null;
+}
+
+// Gives every player of a Summoner's Rift game a role where Riot's own is missing or cannot be trusted.
+// read(p) -> { championId, spells, items, questItem, cs }, own: the row whose role is certain.
+function fillTeamRoles(players, trusted, read, own, ownRole) {
+  [100, 200].forEach((teamId) => {
+    const team = players.filter((p) => p.teamId === teamId);
+    const roles = team.map((p) => normalizeStatsRole(p.role || p.position));
+    if (trusted && new Set(roles.filter(Boolean)).size === 5) return;
+    // Without the summoner spells there is no telling who the jungler was.
+    if (team.length !== 5 || !team.every((p) => (p.spells || []).length)) return;
+    const found = lolAssignRoles(team.map((p) => Object.assign(read(p), { fixed: p === own ? ownRole : null })));
+    if (found) team.forEach((p, i) => (p[p.role !== undefined ? "role" : "position"] = found[i].toUpperCase()));
+  });
+}
+
+function fillMatchRoles(m) {
+  if (!isRiftMatch(m) || m.queue === undefined) return;
+  const fromClient = m.source === "client";
+  const players = Array.isArray(m.participants) ? m.participants : [];
+  const mine = players.find((p) => Number(p.championId) === Number(m.championId) && p.kills === m.kills && p.deaths === m.deaths && p.assists === m.assists);
+  const known = fromClient ? null : normalizeStatsRole(m.position);
+  if (players.length === 10) fillTeamRoles(players, !fromClient, (p) => p, mine, known && known.toLowerCase());
+  if (!fromClient) return;
+  const proven = lolProvenRole({ questItem: m.questItem, items: m.items, spells: [m.spell1Id, m.spell2Id] });
+  m.position = (mine && normalizeStatsRole(mine.position)) || (proven || "").toUpperCase();
 }
 
 // Kills of the player's team in one game, or null when the players are not known.
@@ -104,10 +132,14 @@ function tallyCsPerMin(t) {
 // matches: newest first. Remakes are only counted in .remakes.
 function summarizeMatches(matches, puuid) {
   const list = matches || [];
-  const real = list.filter((m) => !isRemakeMatch(m));
+  // Games against bots are not counted next to real ones, only when they are all there is.
+  const onlyBots = list.length > 0 && list.every(isBotMatch);
+  const played = list.filter((m) => !isRemakeMatch(m));
+  const real = onlyBots ? played : played.filter((m) => !isBotMatch(m));
   const out = {
+    bots: played.length - real.length,
     total: emptyTally(),
-    remakes: list.length - real.length,
+    remakes: list.length - played.length,
     games: real,
     roles: {},
     roleGames: 0,
@@ -194,7 +226,7 @@ function playstyleBadges(s) {
 const STATS_ROLE_NAMES = { TOP: "Top", JUNGLE: "Jungle", MID: "Mid", ADC: "Bot", SUPPORT: "Support" };
 const STATS_ROLE_ICON_KEYS = { TOP: "top", JUNGLE: "jungle", MID: "middle", ADC: "bottom", SUPPORT: "utility" };
 const STATS_QUEUES = [
-  ["SOLO", "Ranked Solo"], ["FLEX", "Ranked Flex"], ["FIVES", "Ranked 5s"], ["NORMAL", "Normal"], ["ARAM", "ARAM"], ["ARENA", "Arena"], ["CUSTOM", "Custom"],
+  ["SOLO", "Ranked Solo"], ["FLEX", "Ranked Flex"], ["FIVES", "Ranked 5s"], ["NORMAL", "Normal"], ["ARAM", "ARAM"], ["ARENA", "Arena"], ["OTHER", "Other modes"], ["BOTS", "Co-op vs AI"], ["CUSTOM", "Custom"],
 ];
 
 const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
@@ -257,6 +289,7 @@ function renderProfileStats() {
   const notes = [plural(t.games, "game")];
   if (oldest) notes.push("since " + new Date(oldest).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
   if (s.remakes) notes.push(`${plural(s.remakes, "remake")} not counted`);
+  if (s.bots) notes.push(`${plural(s.bots, "bot game")} not counted`);
 
   const row = (label, value, hint) =>
     `<div class="stats-metric-row"${hint ? ` title="${escapeHtml(hint)}"` : ""}><span class="stats-metric-lbl">${label}</span><span class="stats-metric-val">${value}</span></div>`;

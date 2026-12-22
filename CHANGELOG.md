@@ -4,6 +4,35 @@ All notable changes to **League of Customs** are documented here.
 
 ## [Unreleased]
 
+## [v0.8.3] — 2026-12-22
+
+### Overlay
+- **Move, fold and hide it with the mouse in game:** drag it by its title bar, fold it with the arrow, hide it with the X. Clicks go through the rest of it to the game. Until now this needed two hotkeys, which did not work for everyone in the game itself.
+- The keys are also recognised when the hotkey does not reach the app, and you can choose your own.
+- **New Overlay page in Settings** with a live picture: switch every part on or off for the lobby, champion select and the game. Also size, opacity, how long it stays in game, keys, and Reset position.
+- **Matchups:** who your champion does well and badly against, with win rates from OP.GG. In game a frame marks the ones on the enemy team.
+- **Your record** on the champion you pick, damage types of both teams in game, and the skill for every level in champion select (off at first).
+- Hide one team, or both, for a narrow overlay.
+- **Builds no longer give up after one failed request.** The overlay said "No build found" when OP.GG was only slow. It now asks again by itself, uses the last saved build meanwhile, and takes the champion's usual lane when OP.GG has nothing for yours.
+- The build also shows when the app is opened during a game.
+
+### Fair Play and Safety
+- **Loading screen:** your own team is always shown as yours. On the red side the two teams were swapped before the game started.
+- **Hidden names stay hidden:** while the game loads, only you and the players whose names you already saw in the lobby or champion select are looked up. The others show their champion until the game lists them, and players in streamer mode are never looked up.
+- PREMADE groups are more reliable: players who also met as opponents are no longer called premades (strangers at high ranks often are), Arena games are left out, and ranked solo shows two at most. The overlay says DUO, TRIO or STACK, and now shows the enemy team's groups too.
+- Custom games are only shown on your own profile, as Riot asks. Your accounts are recognised after the League client was open once.
+- Item sets are only sent through the League client. The app no longer writes a file into the game's folder, removes the one older versions left there, and says so when the client refuses the set. Your own item sets are never overwritten when the client does not list them.
+
+### Correct Numbers
+- **Roles in games read from the League client were wrong for about every third player.** They now come from the role quest slot, Smite, the support item, the champion's usual lanes and CS. Saved games are corrected too.
+- Games against bots and special modes (URF, One for All and others) have their own names instead of "Normal". Bot games no longer count in your averages and are not rated.
+- A player's rank is only looked up by full Riot ID (name#tag), so somebody with the same name can no longer be shown.
+- Current Lobby looks again by itself until the game has started, so the enemy names fill in, and then every 30 seconds for the scores while the page is open.
+- Champion select no longer goes stale while many things change at once, and your last lock-in is never missed by the automatic import. A build that failed to load is asked for again.
+- "Scouting recent games..." no longer stays forever when the client did not answer.
+- Copy Intel names the teams correctly on the red side, and does not call hidden players unranked.
+- Win rates in Current Lobby use the same colours as everywhere else, and stay neutral with only a few games.
+
 ## [v0.8.2] — 2026-12-22
 
 ### Role Quests and Runes

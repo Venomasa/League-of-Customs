@@ -12,6 +12,7 @@ let _lobbyPollInterval = null;
 window._lcuLive = false;        // true while the event socket is connected to the client
 window._lcuPhase = "None";      // last gameflow phase (Lobby, ChampSelect, InProgress, ...)
 let _lcuRefreshTimer = null;
+let _lcuRefreshDue = 0;
 
 const LCU_PHASES_WITH_PLAYERS = ["Lobby", "Matchmaking", "ReadyCheck", "ChampSelect", "GameStart", "InProgress", "Reconnect"];
 const LCU_PHASE_LABELS = {
@@ -33,11 +34,15 @@ function isLobbyPageActive() {
   return !!(page && page.classList.contains("active"));
 }
 
-// Coalesce bursts of events into one scan (scans look up every player's rank).
+// Coalesce bursts of events into one scan (scans look up every player's rank). A scan that is already
+// due sooner stays: champion select sends events non-stop and would push it back forever.
 function scheduleLobbyRefresh(delayMs) {
   const wanted = isLobbyPageActive() || (typeof overlayNeedsLobby === "function" && overlayNeedsLobby());
   if (!_isLobbyAutoRefresh || !wanted) return;
+  const due = Date.now() + delayMs;
+  if (_lcuRefreshTimer && _lcuRefreshDue <= due) return;
   if (_lcuRefreshTimer) clearTimeout(_lcuRefreshTimer);
+  _lcuRefreshDue = due;
   _lcuRefreshTimer = setTimeout(() => {
     _lcuRefreshTimer = null;
     fetchCurrentLobby(false);
@@ -315,6 +320,16 @@ function handleCurrentLobbyResult(data) {
   });
   _currentLobbyData = data;
   renderCurrentLobbyView(data);
+  keepGameFresh(data);
+}
+
+// The client sends no event when loading ends or while the game runs: look again until the game's own
+// player list is there (names of the enemy team), then now and then for the scores on the open page.
+function keepGameFresh(data) {
+  if (!["GameStart", "InProgress", "Reconnect"].includes(window._lcuPhase)) return;
+  const started = data.status === "active" && typeof data.gameTime === "number";
+  if (!started) scheduleLobbyRefresh(4000);
+  else if (isLobbyPageActive()) scheduleLobbyRefresh(30000);
 }
 
 function renderCurrentLobbyView(data) {
@@ -379,6 +394,17 @@ function renderCurrentLobbyView(data) {
           </button>
         </div>
       `;
+    }
+    return;
+  }
+
+  if (data.status === "error") {
+    if (statusBadge) statusBadge.innerHTML = `<span class="lobby-badge status-disconnected"><span class="pulse-dot"></span>Not loaded</span>`;
+    if (modeBadge) modeBadge.style.display = "none";
+    contentArea.style.display = "none";
+    if (emptyState) {
+      emptyState.style.display = "flex";
+      emptyState.innerHTML = `<div class="lobby-empty-card"><div class="lobby-empty-title">COULD NOT READ THE LEAGUE CLIENT</div><div class="lobby-empty-desc">${escapeHtml(data.message || "Try again in a moment.")}</div><button class="btn btn-primary btn-sm" onclick="fetchCurrentLobby(true)" style="margin-top:16px;">TRY AGAIN</button></div>`;
     }
     return;
   }
@@ -451,6 +477,7 @@ function renderCurrentLobbyView(data) {
   }
 
   // Scout every player's recent games in the background; cards fill in as results arrive.
+  if (typeof ensureBuildForGame === "function") ensureBuildForGame(data);
   if (typeof requestScouting === "function") {
     requestScouting(data);
     if (typeof applyScoutingToCards === "function") applyScoutingToCards();
@@ -496,7 +523,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
     wrHtml = wr === null
       ? `<span class="player-rank-wr wr-mid" title="Ranked ${queue}. The client does not share this player's losses."><span class="wr-record">${record.wins} ${soloRecord ? "" : "Flex "}wins</span></span>`
       : `
-      <span class="player-rank-wr ${wr >= 55 ? "wr-high" : wr < 50 ? "wr-low" : "wr-mid"}" title="Ranked ${queue} Win Rate">
+      <span class="player-rank-wr ${{ good: "wr-high", bad: "wr-low" }[winRateTone(wr, record.wins + record.losses)] || "wr-mid"}" title="Ranked ${queue} Win Rate">
         <span class="wr-pct">${wr}% ${soloRecord ? "" : "Flex "}WR</span>
         <span class="wr-record">(${record.wins}W ${record.losses}L)</span>
       </span>
@@ -640,27 +667,16 @@ function copyLobbyToDiscord() {
   const enemies = _currentLobbyData.enemies || [];
   let text = `[LoC] **League of Customs - Live Match Intel** (${_currentLobbyData.gameMode || 'Match'})\n\n`;
 
-  text += `[Blue Team] **${_currentLobbyData.allyTeamName || 'Blue Team'}:**\n`;
-  if (allies.length === 0) text += `• (None)\n`;
-  allies.forEach(p => {
-    const name = p.summonerName || p.gameName || 'Summoner';
-    const tag = p.tagLine ? `#${p.tagLine}` : '';
-    const champ = lobbyChampionName(p) || 'Champion';
-    const rank = getRankBadgeData(p.soloTier, p.soloDivision, 0).label;
-    const wr = p.soloWinRate ? ` [${p.soloWinRate}% WR]` : '';
-    text += `• **${name}${tag}** - ${champ} (${rank}${wr})\n`;
-  });
-
-  text += `\n[Red Team] **${_currentLobbyData.enemyTeamName || 'Red Team'}:**\n`;
-  if (enemies.length === 0) text += `• (None)\n`;
-  enemies.forEach(p => {
-    const name = p.summonerName || p.gameName || 'Summoner';
-    const tag = p.tagLine ? `#${p.tagLine}` : '';
-    const champ = lobbyChampionName(p) || 'Champion';
-    const rank = getRankBadgeData(p.soloTier, p.soloDivision, 0).label;
-    const wr = p.soloWinRate ? ` [${p.soloWinRate}% WR]` : '';
-    text += `• **${name}${tag}** - ${champ} (${rank}${wr})\n`;
-  });
+  const line = (p) => {
+    const champ = lobbyChampionName(p) || "Champion";
+    if (p.hiddenByGame) return `• ${champ}\n`;
+    const record = lolRankedRecord(p.soloWins, p.soloLosses);
+    const wr = record && record.winRate !== null ? ` [${record.winRate}% WR]` : "";
+    const rank = p.ranksKnown === false ? "rank not loaded" : getRankBadgeData(p.soloTier, p.soloDivision, 0).label;
+    return `• **${p.summonerName || p.gameName || "Summoner"}${p.tagLine ? `#${p.tagLine}` : ""}** - ${champ} (${rank}${wr})\n`;
+  };
+  const block = (title, list) => `**${title}:**\n${list.map(line).join("") || "• (None)\n"}`;
+  text += block(_currentLobbyData.allyTeamName || "Your team", allies) + "\n" + block(_currentLobbyData.enemyTeamName || "Enemy team", enemies);
 
   if (navigator.clipboard) {
     navigator.clipboard.writeText(text).then(() => {

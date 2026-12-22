@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.2";
+const APP_VERSION = "v0.8.3";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -104,6 +104,8 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handlePostGameMessage === "function") handlePostGameMessage(data);
       } else if (data && data.scoutType) {
         if (typeof handleScoutMessage === "function") handleScoutMessage(data);
+      } else if (data && data.overlayPreview) {
+        if (typeof handleOverlayPreview === "function") handleOverlayPreview(data);
       } else if (data && data.buildType) {
         if (typeof handleBuildImportMessage === "function") handleBuildImportMessage(data);
       } else if (data && data.injectType === "build-import") {
@@ -1387,6 +1389,13 @@ const DEFAULT_SETTINGS = {
   overlayEnabled: true, // boolean: overlay in game (Ctrl+Shift+Z)
   overlaySelect: true, // boolean: overlay next to the client in champion select
   overlayLobby: true, // boolean: overlay next to the client in a lobby
+  overlayHidden: ["select.levels"], // parts that are not shown, "place.part" (OVERLAY_PARTS)
+  overlaySize: 100, // percent, 70 to 140
+  overlayOpacity: 100, // percent, 40 to 100
+  overlayAutoHide: 3, // minutes in game before it hides itself, 0: never
+  overlayMouse: true, // boolean: the title bar takes clicks in game
+  overlayHideKey: "Ctrl+Shift+Z",
+  overlayMoveKey: "Ctrl+Shift+X",
 };
 
 let APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS);
@@ -1443,10 +1452,6 @@ function applyAppSettings() {
     animNormal.checked = !animInstant.checked;
   }
 
-  [["settingOverlayEnabled", "overlayEnabled"], ["settingOverlaySelect", "overlaySelect"], ["settingOverlayLobby", "overlayLobby"]].forEach(([id, key]) => {
-    const toggle = document.getElementById(id);
-    if (toggle) toggle.checked = APP_SETTINGS[key] !== false;
-  });
   if (typeof syncOverlaySettings === "function") syncOverlaySettings();
   const autoImportToggle = document.getElementById("settingAutoImportBuilds");
   if (autoImportToggle) autoImportToggle.checked = APP_SETTINGS.autoImportBuilds !== false;
@@ -1577,6 +1582,7 @@ function switchSettingsTab(tabName) {
   if (tabName === "cache" && typeof initCacheSettingsTab === "function") {
     initCacheSettingsTab();
   }
+  if (tabName === "overlay") renderOverlaySettings();
 }
 
 function openSettingsModal() {

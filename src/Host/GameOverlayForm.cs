@@ -18,10 +18,10 @@ namespace LoLRandomizer
     // Riot policy: only static data that was available before the game. No timers, no cooldowns, no live
     // enemy information, nobody the game hides, and it never presses anything for the player.
     // It is a normal window of its own: nothing is injected and the game's memory is not read.
-    // It never takes the keyboard focus. In game clicks go through it; next to the client it has a
-    // title bar to drag it and an arrow to fold it.
-    //   Ctrl+Shift+Z  show / hide in game  (Ctrl+Alt+Z if another app owns it)
-    //   Ctrl+Shift+X  unlock to drag it, press again to lock (Ctrl+Alt+X)
+    // It never takes the keyboard focus. Drag it by its title bar, fold it with the arrow, close it with the X.
+    // In game only the title bar takes clicks (OverlayOptions.Mouse); they go through the rest.
+    // Two keys do the same in game (OverlayOptions.HideKey / MoveKey). League does not always let a
+    // registered hotkey through, so the state of those two keys is looked at as well.
     // ======================================================================
     internal class GameOverlayForm : Form
     {
@@ -31,6 +31,7 @@ namespace LoLRandomizer
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out OverlayRect r);
         [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
         [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int cmd);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
@@ -54,30 +55,33 @@ namespace LoLRandomizer
         private struct OverlayBlend { public byte Op, Flags, Alpha, Format; }
 
         private const int HotkeyHideId = 0x4C4F, HotkeyMoveId = 0x4C50;
-        private const uint ModCtrl = 0x2, ModShift = 0x4, ModAlt = 0x1, ModNoRepeat = 0x4000;
+        private const uint ModNoRepeat = 0x4000;
         private const int DockGap = 6, SnapDistance = 18;
         private static readonly IntPtr HwndTopmost = new IntPtr(-1);
 
-        private readonly System.Windows.Forms.Timer _timer;
+        private readonly System.Windows.Forms.Timer _timer, _inputTimer;
         private readonly OverlayPainter _painter = new OverlayPainter();
         private readonly string _gameProcessName, _clientProcessName;
 
         private OverlayModel _model = new OverlayModel();
-        private bool _inLobby = true, _inSelect = true, _inGame = true; // settings
+        private OverlayOptions _options = new OverlayOptions();
         private string _phase = "None", _view = "";
         private Size _size = new Size(1, 1);
-        private Rectangle _button = Rectangle.Empty;
+        private OverlayButtons _buttons = new OverlayButtons();
         private bool _dirty = true, _drawnCollapsed;
         private float _scale = 1f;
 
         // In game
         private bool _userVisible = true, _userToggled;
         private DateTime _gameStartUtc = DateTime.MinValue;
-        private string _hideKeyLabel = "", _moveKeyLabel = "";
+        private bool _keysOn, _gameInFront, _gameFolded;
+        private readonly KeyWatch _hideKey = new KeyWatch(HotkeyHideId), _moveKey = new KeyWatch(HotkeyMoveId);
         private bool _moveMode;
-        private double _posX = 0.012, _posY = 0.10; // top-left corner as a share of the game window
+        private const double StartX = 0.012, StartY = 0.10;
+        private double _posX = StartX, _posY = StartY; // top-left corner as a share of the game window
 
         // Next to the client
+        private bool _closed;        // the X; back with the next phase
         private bool? _collapsed;    // null: folded only when there is no room next to the client
         private Point? _clientPos;   // where the user dragged it, from the client's top left corner
         private Rectangle _target;   // the game or client window it belongs to
@@ -85,8 +89,15 @@ namespace LoLRandomizer
         private bool _pressed, _dragging;
         private Point _dragStartCursor, _dragStartLocation;
 
-        // Shown automatically for the loading screen and first minutes; the hotkey brings it back any time.
-        private const int AutoHideSeconds = 180;
+        // One of the two keys. A press can arrive twice, as a hotkey and as a changed key state: it counts once.
+        private class KeyWatch
+        {
+            public readonly int Id;
+            public bool Registered, Down;
+            public int HotkeyAt = Environment.TickCount - 5000, StateAt = Environment.TickCount - 5000;
+            public KeyWatch(int id) { Id = id; }
+        }
+        private const int SamePressMs = 400;
 
         public GameOverlayForm()
         {
@@ -105,6 +116,9 @@ namespace LoLRandomizer
             _timer.Interval = 250;
             _timer.Tick += delegate { UpdateVisibility(); };
             // Only looks at the foreground window in a lobby, champion select or game (see SetPhase).
+            _inputTimer = new System.Windows.Forms.Timer();
+            _inputTimer.Interval = 30;
+            _inputTimer.Tick += delegate { WatchInput(); };
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -120,29 +134,67 @@ namespace LoLRandomizer
             }
         }
 
-        // ---- hotkeys: only while a game runs, so other programs keep Ctrl+Shift+Z the rest of the time ----
-        private string RegisterWithFallback(int id, uint vk, string keyName)
-        {
-            if (RegisterHotKey(Handle, id, ModCtrl | ModShift | ModNoRepeat, vk)) return "Ctrl+Shift+" + keyName;
-            if (RegisterHotKey(Handle, id, ModCtrl | ModAlt | ModNoRepeat, vk)) return "Ctrl+Alt+" + keyName;
-            AppLog.Warn("overlay", "Could not register a hotkey for " + keyName + ": another program uses it.");
-            return "";
-        }
-
+        // ---- keys: only while a game runs, so other programs keep them the rest of the time ----
         private void SetHotkeys(bool on)
         {
-            if (on && _hideKeyLabel.Length == 0 && _moveKeyLabel.Length == 0)
+            if (on == _keysOn) return;
+            _keysOn = on;
+            if (!on)
             {
-                _hideKeyLabel = RegisterWithFallback(HotkeyHideId, 0x5A, "Z");
-                _moveKeyLabel = RegisterWithFallback(HotkeyMoveId, 0x58, "X");
-                _dirty = true;
+                foreach (var k in new[] { _hideKey, _moveKey })
+                {
+                    if (k.Registered) UnregisterHotKey(Handle, k.Id);
+                    k.Registered = k.Down = false;
+                }
+                _inputTimer.Stop();
+                return;
             }
-            else if (!on)
+            _hideKey.Registered = RegisterHotKey(Handle, _hideKey.Id, _options.HideKey.Mods | ModNoRepeat, _options.HideKey.Code);
+            _moveKey.Registered = RegisterHotKey(Handle, _moveKey.Id, _options.MoveKey.Mods | ModNoRepeat, _options.MoveKey.Code);
+            AppLog.Info("overlay", "Game: hide " + _options.HideKey.Label + (_hideKey.Registered ? "" : " (used by another program)") + ", move " + _options.MoveKey.Label + (_moveKey.Registered ? "" : " (used by another program)"));
+            _inputTimer.Start();
+        }
+
+        private static bool IsDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+        // Every 30 ms while a game runs.
+        private void WatchInput()
+        {
+            try
             {
-                if (_hideKeyLabel.Length > 0) UnregisterHotKey(Handle, HotkeyHideId);
-                if (_moveKeyLabel.Length > 0) UnregisterHotKey(Handle, HotkeyMoveId);
-                _hideKeyLabel = _moveKeyLabel = "";
+                WatchKey(_hideKey, _options.HideKey);
+                WatchKey(_moveKey, _options.MoveKey);
+                UpdateClickThrough();
             }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+        }
+
+        private void WatchKey(KeyWatch watch, OverlayKey key)
+        {
+            bool down = IsDown((int)key.Code)
+                && IsDown(0x11) == ((key.Mods & OverlayKey.Ctrl) != 0)
+                && IsDown(0x10) == ((key.Mods & OverlayKey.Shift) != 0)
+                && IsDown(0x12) == ((key.Mods & OverlayKey.Alt) != 0);
+            bool pressed = down && !watch.Down;
+            watch.Down = down;
+            if (!pressed || !_gameInFront || Environment.TickCount - watch.HotkeyAt < SamePressMs) return;
+            watch.StateAt = Environment.TickCount;
+            OnKey(watch.Id);
+        }
+
+        private void OnKey(int id)
+        {
+            if (id == HotkeyMoveId) SetMoveMode(!_moveMode);
+            else SetShown(!(_userVisible && IsWindowVisible(Handle)));
+        }
+
+        private void SetShown(bool on)
+        {
+            _userVisible = on;
+            _userToggled = true;
+            _closed = !on;
+            if (!on && _moveMode) SetMoveMode(false);
+            UpdateVisibility();
         }
 
         protected override void OnHandleDestroyed(EventArgs e)
@@ -162,18 +214,12 @@ namespace LoLRandomizer
             if (m.Msg == WM_HOTKEY)
             {
                 int id = m.WParam.ToInt32();
-                if (id == HotkeyHideId)
+                var watch = id == _hideKey.Id ? _hideKey : id == _moveKey.Id ? _moveKey : null;
+                if (watch != null)
                 {
-                    bool shown = _userVisible && IsWindowVisible(Handle);
-                    _userVisible = !shown;
-                    _userToggled = true;
-                    if (shown && _moveMode) SetMoveMode(false);
-                    UpdateVisibility();
-                    return;
-                }
-                if (id == HotkeyMoveId)
-                {
-                    SetMoveMode(!_moveMode);
+                    if (Environment.TickCount - watch.StateAt < SamePressMs) return;
+                    watch.HotkeyAt = Environment.TickCount;
+                    OnKey(id);
                     return;
                 }
             }
@@ -186,7 +232,21 @@ namespace LoLRandomizer
             if (want != ex) SetWindowLong(Handle, -20, want);
         }
 
-        // ---- in game: clicks reach the overlay only while it is being moved ----
+        // In game clicks reach the title bar, and all of it while it is being moved.
+        // A button that is already held belongs to the game: dragging the camera over the bar changes nothing.
+        private void UpdateClickThrough()
+        {
+            if (_pressed) return;
+            bool through = false;
+            if (_view == "game" && !_moveMode)
+            {
+                bool now = (GetWindowLong(Handle, -20) & 0x20) != 0;
+                bool over = _options.Mouse && IsWindowVisible(Handle) && _buttons.Header.Contains(Cursor.Position.X - Left, Cursor.Position.Y - Top);
+                through = !over || (now && (IsDown(1) || IsDown(2) || IsDown(4)));
+            }
+            SetClickThrough(through);
+        }
+
         private void SetMoveMode(bool on)
         {
             _moveMode = on;
@@ -195,6 +255,7 @@ namespace LoLRandomizer
             {
                 _userVisible = true;
                 _userToggled = true;
+                _closed = false;
             }
             else SavePosition();
             _dirty = true;
@@ -204,7 +265,7 @@ namespace LoLRandomizer
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button != MouseButtons.Left || (_view == "game" && !_moveMode)) return;
+            if (e.Button != MouseButtons.Left || (_view == "game" && !_moveMode && !_buttons.Header.Contains(e.Location))) return;
             _pressed = true;
             _dragStartCursor = Cursor.Position;
             _dragStartLocation = Location;
@@ -215,11 +276,42 @@ namespace LoLRandomizer
         {
             base.OnMouseMove(e);
             var c = Cursor.Position;
-            Cursor = _view != "game" && !_dragging && (_drawnCollapsed || _button.Contains(e.Location)) ? Cursors.Hand : Cursors.Default;
+            bool onButton = _buttons.Fold.Contains(e.Location) || _buttons.Close.Contains(e.Location);
+            Cursor = !_dragging && onButton ? Cursors.Hand : _dragging || _moveMode || _buttons.Header.Contains(e.Location) ? Cursors.SizeAll : Cursors.Default;
             if (!_pressed) return;
             if (!_dragging && Math.Abs(c.X - _dragStartCursor.X) + Math.Abs(c.Y - _dragStartCursor.Y) < 5) return;
             _dragging = true;
             SetWindowPos(Handle, HwndTopmost, _dragStartLocation.X + c.X - _dragStartCursor.X, _dragStartLocation.Y + c.Y - _dragStartCursor.Y, 0, 0, 0x0001 | 0x0010); // NOSIZE | NOACTIVATE
+        }
+
+        // Another window took the mouse in the middle of a drag: keep it where it is.
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+            if (!_pressed || Capture) return;
+            bool dragged = _dragging;
+            _pressed = _dragging = false;
+            if (dragged) KeepDraggedPosition();
+        }
+
+        private void KeepDraggedPosition()
+        {
+            if (_view == "game")
+            {
+                if (_target.Width <= 0) return;
+                int s = OverlayPainter.ShadowSize(_scale);
+                _posX = Math.Max(0, Math.Min(0.95, (Left + s - _target.Left) / (double)_target.Width));
+                _posY = Math.Max(0, Math.Min(0.95, (Top + s - _target.Top) / (double)_target.Height));
+            }
+            else
+            {
+                // Dropped back at its own place: follow the client again.
+                bool room;
+                var home = DockPosition(_target, _size, out room);
+                if (Math.Abs(home.X - Left) < SnapDistance && Math.Abs(home.Y - Top) < SnapDistance) _clientPos = null;
+                else _clientPos = new Point(Left - _target.Left, Top - _target.Top);
+            }
+            SavePosition();
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
@@ -229,30 +321,15 @@ namespace LoLRandomizer
             bool dragged = _dragging;
             _pressed = _dragging = false;
             Capture = false;
-            if (_view == "game")
+            if (dragged) KeepDraggedPosition();
+            else if (_buttons.Close.Contains(e.Location)) { SetShown(false); return; }
+            else if (_buttons.Fold.Contains(e.Location) || (_drawnCollapsed && _buttons.Header.Contains(e.Location)))
             {
-                if (dragged && _target.Width > 0)
-                {
-                    int s = OverlayPainter.ShadowSize(_scale);
-                    _posX = Math.Max(0, Math.Min(0.95, (Left + s - _target.Left) / (double)_target.Width));
-                    _posY = Math.Max(0, Math.Min(0.95, (Top + s - _target.Top) / (double)_target.Height));
-                }
-            }
-            else if (dragged)
-            {
-                // Dropped back at its own place: follow the client again.
-                bool room;
-                var home = DockPosition(_target, _size, out room);
-                if (Math.Abs(home.X - Left) < SnapDistance && Math.Abs(home.Y - Top) < SnapDistance) _clientPos = null;
-                else _clientPos = new Point(Left - _target.Left, Top - _target.Top);
-            }
-            else if (_drawnCollapsed || _button.Contains(e.Location))
-            {
-                _collapsed = !_drawnCollapsed;
+                if (_view == "game") _gameFolded = !_drawnCollapsed; else _collapsed = !_drawnCollapsed;
                 _dirty = true;
+                SavePosition();
             }
             else return;
-            SavePosition();
             UpdateVisibility();
         }
 
@@ -285,6 +362,7 @@ namespace LoLRandomizer
                 double? cx = Number(d, "clientX", -9000, 9000), cy = Number(d, "clientY", -9000, 9000);
                 if (cx != null && cy != null) _clientPos = new Point((int)cx, (int)cy);
                 if (d.ContainsKey("folded") && d["folded"] is bool) _collapsed = (bool)d["folded"];
+                if (d.ContainsKey("gameFolded") && d["gameFolded"] is bool) _gameFolded = (bool)d["gameFolded"];
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
@@ -297,18 +375,38 @@ namespace LoLRandomizer
                 var d = new Dictionary<string, object> { { "x", Math.Round(_posX, 4) }, { "y", Math.Round(_posY, 4) } };
                 if (_clientPos != null) { d["clientX"] = _clientPos.Value.X; d["clientY"] = _clientPos.Value.Y; }
                 if (_collapsed != null) d["folded"] = _collapsed.Value;
+                if (_gameFolded) d["gameFolded"] = true;
                 File.WriteAllText(PositionFile, new JavaScriptSerializer().Serialize(d), new UTF8Encoding(false));
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
         // ---- input from the app ----
-        public void SetPlaces(bool lobby, bool select, bool game)
+        public void SetOptions(OverlayOptions options)
         {
-            _inLobby = lobby;
-            _inSelect = select;
-            _inGame = game;
+            bool newKeys = options.HideKey.Label != _options.HideKey.Label || options.MoveKey.Label != _options.MoveKey.Label;
+            _options = options;
+            _dirty = true;
+            if (newKeys) SetHotkeys(false); // ApplyPhase takes the new ones
             ApplyPhase();
+        }
+
+        // From the settings page: bring it back, or put it back where it started.
+        public void ShowNow()
+        {
+            _gameFolded = false;
+            _collapsed = null;
+            _dirty = true;
+            SetShown(true);
+        }
+
+        public void ResetPosition()
+        {
+            _posX = StartX;
+            _posY = StartY;
+            _clientPos = null;
+            SavePosition();
+            ShowNow();
         }
 
         private static string ViewOf(string phase)
@@ -338,12 +436,14 @@ namespace LoLRandomizer
         private void ApplyPhase()
         {
             string view = ViewOf(_phase);
-            if ((view == "lobby" && !_inLobby) || (view == "select" && !_inSelect) || (view == "game" && !_inGame)) view = "";
+            if ((view == "lobby" && !_options.Lobby) || (view == "select" && !_options.Select) || (view == "game" && !_options.Game)) view = "";
             if (view != _view)
             {
                 _view = view;
                 _dirty = true;
                 _pressed = _dragging = false;
+                _closed = false;
+                _gameInFront = false;
             }
             if (view != "game" && _moveMode) SetMoveMode(false);
             SetHotkeys(view == "game");
@@ -425,9 +525,11 @@ namespace LoLRandomizer
         {
             try
             {
-                if (_view == "game" && !_userToggled && _userVisible && (DateTime.UtcNow - _gameStartUtc).TotalSeconds > AutoHideSeconds) _userVisible = false;
+                if (_view == "game" && !_userToggled && _userVisible && _options.AutoHideMinutes > 0 && (DateTime.UtcNow - _gameStartUtc).TotalMinutes > _options.AutoHideMinutes) _userVisible = false;
                 Rectangle target = Rectangle.Empty;
-                bool want = _view.Length > 0 && HasContent() && (_view != "game" || _userVisible) && TryGetTarget(out target);
+                bool inFront = _view.Length > 0 && TryGetTarget(out target);
+                _gameInFront = inFront && _view == "game";
+                bool want = inFront && HasContent() && (_view == "game" ? _userVisible : !_closed);
                 if (!want)
                 {
                     if (IsWindowVisible(Handle) && !_pressed) ShowWindow(Handle, 0); // SW_HIDE
@@ -438,12 +540,13 @@ namespace LoLRandomizer
 
                 // Same look on every resolution.
                 float scale = _view == "game" ? Math.Max(0.75f, Math.Min(1.6f, target.Height / 1080f)) : Math.Max(0.9f, Math.Min(1.15f, target.Height / 720f));
+                scale *= _options.Scale;
                 if (Math.Abs(scale - _scale) > 0.01f) { _scale = scale; _dirty = true; }
-                SetClickThrough(_view == "game" && !_moveMode);
+                UpdateClickThrough();
 
                 bool room;
                 DockPosition(target, _size, out room);
-                bool collapsed = _view != "game" && (_collapsed ?? (!room && _clientPos == null));
+                bool collapsed = _view == "game" ? _gameFolded && !_moveMode : _collapsed ?? (!room && _clientPos == null);
                 if (collapsed != _drawnCollapsed) _dirty = true;
                 if (_dirty) Draw(collapsed);
 
@@ -473,18 +576,15 @@ namespace LoLRandomizer
 
         private string Hint()
         {
-            if (_moveMode) return "Drag to move, then " + (_moveKeyLabel.Length > 0 ? _moveKeyLabel : "the move key") + " to lock";
-            var parts = new List<string>();
-            if (_hideKeyLabel.Length > 0) parts.Add(_hideKeyLabel + " hide");
-            if (_moveKeyLabel.Length > 0) parts.Add(_moveKeyLabel + " move");
-            return parts.Count > 0 ? string.Join("     ", parts.ToArray()) : "Turn it off in Settings";
+            if (_moveMode) return "Drag to move, then " + _options.MoveKey.Label + " to lock";
+            return _options.HideKey.Label + " hide     " + _options.MoveKey.Label + " move";
         }
 
         // Hands the picture, with its own transparency, to Windows. Nothing is painted between two changes.
         private void Draw(bool collapsed)
         {
             _dirty = false;
-            using (var bmp = _painter.Render(_model, _scale, collapsed, _moveMode, Hint(), out _button))
+            using (var bmp = _painter.Render(_model, _scale, collapsed, _moveMode, Hint(), out _buttons))
             {
                 _drawnCollapsed = collapsed;
                 _size = bmp.Size;
@@ -495,7 +595,7 @@ namespace LoLRandomizer
                     old = SelectObject(dc, hbmp);
                     var size = new OverlaySize { Width = bmp.Width, Height = bmp.Height };
                     var src = new OverlayPoint();
-                    var blend = new OverlayBlend { Op = 0, Flags = 0, Alpha = 255, Format = 1 };
+                    var blend = new OverlayBlend { Op = 0, Flags = 0, Alpha = (byte)(_moveMode ? 255 : Math.Round(255 * _options.Opacity)), Format = 1 };
                     if (!UpdateLayeredWindow(Handle, screen, IntPtr.Zero, ref size, dc, ref src, 0, ref blend, 2))
                         AppLog.Warn("overlay", "Could not draw the overlay (error " + Marshal.GetLastWin32Error() + ").");
                 }
@@ -516,6 +616,8 @@ namespace LoLRandomizer
                 OverlayIcons.Loaded -= OnIconLoaded;
                 _timer.Stop();
                 _timer.Dispose();
+                _inputTimer.Stop();
+                _inputTimer.Dispose();
                 _painter.Dispose();
             }
             base.Dispose(disposing);

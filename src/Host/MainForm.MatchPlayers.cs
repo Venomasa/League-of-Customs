@@ -81,7 +81,7 @@ namespace LoLRandomizer
                 {
                     if (!p.ContainsKey("visionScore")) continue; // an answer without the number cannot rate anybody
                     var one = new Dictionary<string, object> { { "championId", LcuInt(p, "champId") } };
-                    foreach (string key in new[] { "kills", "deaths", "assists", "position", "cs", "damageTaken", "visionScore", "objectiveDamage", "spells" })
+                    foreach (string key in new[] { "kills", "deaths", "assists", "cs", "damageTaken", "visionScore", "objectiveDamage", "spells" })
                         if (p.ContainsKey(key)) one[key] = p[key];
                     players.Add(one);
                 }

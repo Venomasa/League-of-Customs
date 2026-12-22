@@ -10,6 +10,7 @@ const SCOUT_STATE = {
   data: {}, // puuid -> { games: [...], platformId, mastery, fetchedAt, error }
   champOf: {}, // puuid -> championId currently picked
   teamOf: {}, // puuid -> "ally" | "enemy"
+  asked: {}, // request number -> the players it asked for
   premadeOf: {}, // puuid -> group number (1, 2, ...)
   requestId: 0,
   queueId: 0, // queue being played (420 ranked solo, 450 ARAM...)
@@ -148,41 +149,41 @@ function analyzeScout(games, championId, mastery, queueId) {
   return out;
 }
 
-// Players on the same side who were on the same team in >= 2 of their recent games
-// are almost certainly queuing together.
-function detectPremades(teams, gamesByPuuid) {
+// Players on one team who shared a team in 2+ recent games and never played against each other are
+// almost certainly queuing together. Checked against the players of real games: friends were never on
+// opposite sides, while strangers at high ranks often meet, sometimes together and sometimes not.
+// maxGroup: ranked solo allows two at most.
+const isArenaQueue = (q) => Number(q) >= 1700 && Number(q) < 1800; // its team numbers do not say who played together
+
+function detectPremades(teams, gamesByPuuid, maxGroup = 5) {
   const groupOf = {};
   let nextGroup = 1;
   for (const team of teams) {
     const members = team.filter((pu) => gamesByPuuid[pu] && gamesByPuuid[pu].length);
-    const parent = {};
-    members.forEach((pu) => (parent[pu] = pu));
-    const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
     const sideOf = {};
     members.forEach((pu) => {
       sideOf[pu] = {};
-      gamesByPuuid[pu].forEach((g) => (sideOf[pu][String(g.id)] = g.tm));
+      gamesByPuuid[pu].filter((g) => !isArenaQueue(g.q)).forEach((g) => (sideOf[pu][String(g.id)] = g.tm));
     });
+    const pairs = [];
     for (let i = 0; i < members.length; i++) {
       for (let j = i + 1; j < members.length; j++) {
-        const a = members[i], b = members[j];
-        let together = 0;
-        for (const id of Object.keys(sideOf[a])) {
-          if (sideOf[b][id] !== undefined && sideOf[b][id] === sideOf[a][id]) together++;
-        }
-        if (together >= 2) parent[find(a)] = find(b);
+        const a = sideOf[members[i]], b = sideOf[members[j]];
+        const shared = Object.keys(a).filter((id) => b[id] !== undefined);
+        if (shared.length >= 2 && shared.every((id) => a[id] === b[id])) pairs.push({ a: members[i], b: members[j], games: shared.length });
       }
     }
-    const roots = {};
-    members.forEach((pu) => {
-      const r = find(pu);
-      roots[r] = roots[r] || [];
-      roots[r].push(pu);
+    // The strongest pairs first, so a group that may not grow any more is the most likely one.
+    const groups = members.map((pu) => [pu]);
+    pairs.sort((x, y) => y.games - x.games).forEach((pair) => {
+      const x = groups.find((g) => g.includes(pair.a)), y = groups.find((g) => g.includes(pair.b));
+      if (x === y || x.length + y.length > maxGroup) return;
+      x.push(...y);
+      groups.splice(groups.indexOf(y), 1);
     });
-    Object.values(roots).forEach((grp) => {
-      if (grp.length < 2) return;
+    groups.filter((g) => g.length > 1).forEach((g) => {
       const id = nextGroup++;
-      grp.forEach((pu) => (groupOf[pu] = id));
+      g.forEach((pu) => (groupOf[pu] = id));
     });
   }
   return groupOf;
@@ -232,6 +233,7 @@ function requestScouting(lobbyData) {
   if (!want.length) return;
   want.forEach((pu) => SCOUT_STATE.pending.add(pu));
   SCOUT_STATE.requestId++;
+  SCOUT_STATE.asked[SCOUT_STATE.requestId] = want;
   try {
     window.chrome.webview.postMessage("scout-players:" + JSON.stringify({ requestId: SCOUT_STATE.requestId, puuids: want }));
   } catch (e) {
@@ -239,18 +241,27 @@ function requestScouting(lobbyData) {
   }
 }
 
+// Both teams, for players whose names the game shows. It is an estimate from public match history.
 function recomputePremades() {
-  const allies = [], enemies = [], games = {};
+  const sides = { ally: [], enemy: [] }, games = {};
   Object.keys(SCOUT_STATE.teamOf).forEach((pu) => {
-    (SCOUT_STATE.teamOf[pu] === "ally" ? allies : enemies).push(pu);
+    sides[SCOUT_STATE.teamOf[pu]].push(pu);
     if (SCOUT_STATE.data[pu]) games[pu] = SCOUT_STATE.data[pu].games || [];
   });
-  SCOUT_STATE.premadeOf = detectPremades([allies, enemies], games);
+  SCOUT_STATE.premadeOf = detectPremades([sides.ally, sides.enemy], games, Number(SCOUT_STATE.queueId) === 420 ? 2 : 5);
+}
+
+function premadeSize(puuid) {
+  const group = SCOUT_STATE.premadeOf[puuid];
+  return group ? Object.keys(SCOUT_STATE.premadeOf).filter((pu) => SCOUT_STATE.premadeOf[pu] === group).length : 0;
 }
 
 function handleScoutMessage(data) {
   if (!data || data.scoutType !== "players") return;
   if (data.queueId !== undefined) SCOUT_STATE.queueId = Number(data.queueId) || 0;
+  // Whoever is missing from the answer (no client, too slow) can be asked for again.
+  (SCOUT_STATE.asked[data.requestId] || []).forEach((pu) => SCOUT_STATE.pending.delete(pu));
+  delete SCOUT_STATE.asked[data.requestId];
   const now = Date.now();
   (data.players || []).forEach((p) => {
     if (!p || !p.puuid) return;
@@ -299,7 +310,7 @@ function renderScoutRowHtml(puuid) {
 
   const group = SCOUT_STATE.premadeOf[puuid];
   const tags = scoutTags(a);
-  if (group) tags.unshift({ cls: `premade premade-${((group - 1) % 4) + 1}`, label: `PREMADE ${group}`, title: "Played on the same team in 2+ recent games with another player here" });
+  if (group) tags.unshift({ cls: `premade premade-${((group - 1) % 4) + 1}`, label: `PREMADE ${group}`, title: `Probably queued together (${premadeSize(puuid)} players): on the same team in 2+ recent games, never against each other` });
   const tagHtml = tags.map((t) => `<span class="scout-tag ${t.cls}" title="${escapeHtml(t.title)}">${escapeHtml(t.label)}</span>`).join("");
 
   const recent = (d.games || [])

@@ -32,6 +32,27 @@ namespace LoLRandomizer
             return string.Equals(bare, _appPageUri, StringComparison.OrdinalIgnoreCase);
         }
 
+        // Settings: the overlay drawn by its own painter, first at once and again when the icons are loaded.
+        private void SendOverlayPreview(string json)
+        {
+            try
+            {
+                var ser = new JavaScriptSerializer { MaxJsonLength = 20971520 };
+                var req = ser.Deserialize<Dictionary<string, object>>(json);
+                var model = OverlayModel.Parse(ser.Serialize(req["model"]));
+                string hint = Convert.ToString(req["hint"]);
+                if (hint.Length > 60) hint = hint.Substring(0, 60);
+                bool done = false;
+                for (int i = 0; i < 25 && !done; i++)
+                {
+                    string src = OverlayPainter.Preview(model, hint, out done);
+                    if (i == 0 || done || i == 24) PostToWeb(ser.Serialize(new Dictionary<string, object> { { "overlayPreview", req["id"] }, { "src", src } }));
+                    if (!done) System.Threading.Thread.Sleep(250);
+                }
+            }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+        }
+
         private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             try
@@ -47,8 +68,14 @@ namespace LoLRandomizer
                 }
                 else if (msg.StartsWith("overlay-settings:"))
                 {
-                    var on = new JavaScriptSerializer().Deserialize<Dictionary<string, bool>>(msg.Substring("overlay-settings:".Length));
-                    EnsureOverlay().SetPlaces(on["lobby"], on["select"], on["game"]);
+                    EnsureOverlay().SetOptions(OverlayOptions.Parse(msg.Substring("overlay-settings:".Length)));
+                }
+                else if (msg == "overlay-show") EnsureOverlay().ShowNow();
+                else if (msg == "overlay-reset") EnsureOverlay().ResetPosition();
+                else if (msg.StartsWith("overlay-preview:"))
+                {
+                    string previewReq = msg.Substring("overlay-preview:".Length);
+                    Task.Run(() => SendOverlayPreview(previewReq));
                 }
                 else if (msg.StartsWith("get-post-game:"))
                 {

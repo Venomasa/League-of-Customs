@@ -25,6 +25,9 @@ namespace LoLRandomizer
         public int Total { get { return Physical + Magic + Mixed; } }
     }
 
+    // A champion the pick does well or badly against. Here: that champion is on the enemy team.
+    internal class OverlayMatchup { public string Icon = ""; public int Rate; public bool Here; }
+
     internal class OverlayBuild
     {
         public string Champ = "", Icon = "", Role = "", Source = "", Status = "", Tree = "", Boots = "";
@@ -32,7 +35,10 @@ namespace LoLRandomizer
         public List<string> Runes = new List<string>(), Second = new List<string>(), Shards = new List<string>();
         public List<string> Spells = new List<string>(), Start = new List<string>(), Core = new List<string>(), Options = new List<string>();
         public List<string> Skills = new List<string>(), Order = new List<string>();
-        public bool HasItems { get { return Core.Count > 0 || Skills.Count > 0; } }
+        public string Mine = "";    // the player's own record on the pick
+        public int MineRate = -1, MineGames;
+        public List<OverlayMatchup> Good = new List<OverlayMatchup>(), Bad = new List<OverlayMatchup>();
+        public bool HasItems { get { return Start.Count + Core.Count + Options.Count + Skills.Count > 0; } }
     }
 
     // What the page (overlay.js) wants on screen. View: "lobby", "select" or "game".
@@ -44,7 +50,7 @@ namespace LoLRandomizer
         public OverlayDamage AllyDamage, EnemyDamage;
         public OverlayBuild Build;
 
-        public bool IsEmpty { get { return Allies.Count + Enemies.Count == 0 && Build == null; } }
+        public bool IsEmpty { get { return Allies.Count + Enemies.Count == 0 && Build == null && AllyDamage == null && EnemyDamage == null && Note.Length == 0; } }
 
         public static OverlayModel Parse(string json)
         {
@@ -68,7 +74,9 @@ namespace LoLRandomizer
                     Status = Str(b, "status", 60), Done = Flag(b, "done"), Tree = Str(b, "tree", 300), Boots = Str(b, "boots", 300),
                     Runes = Strings(b, "runes", 4, 300), Second = Strings(b, "second", 2, 300), Shards = Strings(b, "shards", 3, 300),
                     Spells = Strings(b, "spells", 2, 300), Start = Strings(b, "start", 3, 300), Core = Strings(b, "core", 4, 300),
-                    Options = Strings(b, "options", 5, 300), Skills = Strings(b, "skills", 3, 1), Order = Strings(b, "order", 18, 1)
+                    Options = Strings(b, "options", 5, 300), Skills = Strings(b, "skills", 3, 1), Order = Strings(b, "order", 18, 1),
+                    Mine = Str(b, "mine", 50), MineRate = Num(b, "mineRate", -1), MineGames = Math.Max(0, Num(b, "mineGames", 0)),
+                    Good = Matchups(b, "good"), Bad = Matchups(b, "bad")
                 };
             }
             return m;
@@ -86,6 +94,21 @@ namespace LoLRandomizer
             yield return Build.Icon; yield return Build.Tree; yield return Build.Boots;
             foreach (var list in new[] { Build.Runes, Build.Second, Build.Shards, Build.Spells, Build.Start, Build.Core, Build.Options })
                 foreach (var u in list) yield return u;
+            foreach (var list in new[] { Build.Good, Build.Bad })
+                foreach (var x in list) yield return x.Icon;
+        }
+
+        private static List<OverlayMatchup> Matchups(Dictionary<string, object> b, string key)
+        {
+            var result = new List<OverlayMatchup>();
+            var list = b.ContainsKey(key) ? b[key] as ArrayList : null;
+            if (list == null) return result;
+            foreach (var o in list)
+            {
+                var d = o as Dictionary<string, object>;
+                if (d != null && result.Count < 3) result.Add(new OverlayMatchup { Icon = Str(d, "icon", 300), Rate = Num(d, "rate", 0), Here = Flag(d, "here") });
+            }
+            return result;
         }
 
         private static List<OverlayRow> Rows(Dictionary<string, object> root, string key)

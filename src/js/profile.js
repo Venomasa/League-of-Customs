@@ -326,19 +326,31 @@ function matchSignature(m) {
 // or the same champion would show up twice in the statistics.
 function fillMatchChampionNames(m) {
   if (!m) return m;
-  // Arena (game mode CHERRY) has changed queue ids; saved games may carry it as "Normal".
-  if (m.gameType === "CHERRY") m.queue = "Arena";
-  if (m.queueId === 710) m.queue = "Ranked 5s";
   if (typeof lolChampionById !== "function") return m;
+  // Saved games may carry the name an older version gave the queue. OP.GG games have neither number nor mode.
+  if (m.gameType || typeof m.queueId === "number") {
+    const label = lolQueueLabel(m.queueId, m.gameType, m.map === "Howling Abyss" ? 12 : 11);
+    if (typeof m.queueId === "number" || label !== "Normal") m.queue = label;
+  }
   [m].concat(m.participants || []).forEach((p) => {
     const champ = p && p.championId ? lolChampionById(p.championId) : null;
     if (champ) p.championName = champ.name;
   });
+  if (typeof fillMatchRoles === "function") fillMatchRoles(m);
   return m;
 }
 
 // Merges new games into allLoadedMatches (newest first). Returns how many were really new.
+// Riot policy: custom games are only shown to the player they belong to. Those of anyone else stay out
+// of the list, and come back if the profile turns out to be yours (withheldCustoms).
+let withheldCustoms = [];
+
+function isCustomMatch(m) {
+  return m.queueId === 0 || m.queue === "Custom";
+}
+
 function mergeLoadedMatches(list) {
+  const mine = ownsProfile(currentProfileData);
   (list || []).forEach(fillMatchChampionNames);
   const isRiotId = (id) => /^[A-Z]+\d*_\d+$/.test(id || "");
   const ids = new Map(allLoadedMatches.filter((m) => m.gameId).map((m) => [m.gameId, m]));
@@ -346,6 +358,10 @@ function mergeLoadedMatches(list) {
   let added = 0;
   (list || []).forEach((m) => {
     if (!m) return;
+    if (!mine && isCustomMatch(m)) {
+      withheldCustoms.push(m);
+      return;
+    }
     const known = m.gameId && ids.get(m.gameId);
     if (known) {
       // The same game, read again with the role quest slot, all runes, its queue and Riot's remake mark.
@@ -447,6 +463,7 @@ function renderProfileMatches(matches) {
   if (!container) return;
 
   allLoadedMatches = [];
+  withheldCustoms = [];
   matchesBusy = false;
   skippedMatchPages = 0;
   mergeLoadedMatches(matches || []);
@@ -1021,6 +1038,30 @@ function isMyProfile(p) {
   );
 }
 
+// Accounts the client was signed in to on this PC: they stay yours while the client is closed.
+const MY_ACCOUNTS_KEY = "loc_my_accounts";
+
+function myAccounts() {
+  try {
+    const list = JSON.parse(localStorage.getItem(MY_ACCOUNTS_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function rememberMyAccount(puuid) {
+  const list = myAccounts();
+  if (!puuid || list.includes(puuid)) return;
+  try {
+    localStorage.setItem(MY_ACCOUNTS_KEY, JSON.stringify([puuid, ...list].slice(0, 20)));
+  } catch (e) {}
+}
+
+function ownsProfile(p) {
+  return isMyProfile(p) || !!(p && p.puuid && myAccounts().includes(p.puuid));
+}
+
 function openMyProfile(force = true) {
   if (!_lcuMe) {
     showToast("Open the League client to use your own profile");
@@ -1051,6 +1092,11 @@ function handleLcuMe(data) {
   }
   _lcuMeRetries = 0;
   _lcuMe = { gameName: data.gameName, tagLine: data.tagLine, puuid: data.puuid, region: data.region };
+  rememberMyAccount(data.puuid);
+  if (withheldCustoms.length && ownsProfile(currentProfileData) && mergeLoadedMatches(withheldCustoms.splice(0))) {
+    renderMatchCards();
+    renderProfileStats();
+  }
   if (typeof updateSettingsLcuStatus === "function") updateSettingsLcuStatus();
   if (btn) {
     btn.style.display = "";

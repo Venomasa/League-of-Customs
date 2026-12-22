@@ -368,19 +368,18 @@ namespace LoLRandomizer
                     gameName = knownName.Trim();
                 }
 
-                // If puuid still missing, try looking up by known summoner name
-                if (string.IsNullOrEmpty(puuid) && !string.IsNullOrEmpty(gameName))
+                // Without an id, only the full Riot ID finds the right player: a name alone can belong to many.
+                if (string.IsNullOrEmpty(puuid) && !string.IsNullOrEmpty(gameName) && !string.IsNullOrEmpty(tagLine))
                 {
                     try
                     {
-                        string sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/summoners?name=" + Uri.EscapeDataString(gameName), auth);
+                        string sResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v1/summoners?name=" + Uri.EscapeDataString(gameName + "#" + tagLine), auth);
                         if (!string.IsNullOrEmpty(sResp) && sResp.StartsWith("{"))
                         {
                             var sDict = serializer.Deserialize<Dictionary<string, object>>(sResp);
                             if (sDict != null)
                             {
                                 if (sDict.ContainsKey("puuid") && sDict["puuid"] != null) puuid = sDict["puuid"].ToString();
-                                if (sDict.ContainsKey("tagLine") && sDict["tagLine"] != null && string.IsNullOrEmpty(tagLine)) tagLine = sDict["tagLine"].ToString();
                             }
                         }
                     }
@@ -582,8 +581,14 @@ namespace LoLRandomizer
                                         string pName = pm.ContainsKey("summonerName") && pm["summonerName"] != null ? pm["summonerName"].ToString() : "";
                                         string pGameName = pm.ContainsKey("gameName") && pm["gameName"] != null ? pm["gameName"].ToString() : "";
 
-                                        if (!string.IsNullOrEmpty(pName)) { nameToPuuid[pName] = pPuuid; nameToSid[pName] = pSid; }
-                                        if (!string.IsNullOrEmpty(pGameName)) { nameToPuuid[pGameName] = pPuuid; nameToSid[pGameName] = pSid; }
+                                        // Two players can share a name; without the tag neither of them can be told apart.
+                                        foreach (string known in new[] { pName, pGameName, pGameName.Length > 0 ? pGameName + "#" + LcuStr(pm, "tagLine") : "" }.Distinct())
+                                        {
+                                            if (known.Length == 0) continue;
+                                            bool shared = nameToPuuid.ContainsKey(known) && nameToPuuid[known] != pPuuid;
+                                            nameToPuuid[known] = shared ? "" : pPuuid;
+                                            nameToSid[known] = shared ? "" : pSid;
+                                        }
                                     }
                                 }
                             }
@@ -615,6 +620,7 @@ namespace LoLRandomizer
                     if (p == null) continue;
 
                     string sName = p.ContainsKey("summonerName") && p["summonerName"] != null ? p["summonerName"].ToString() : "Player";
+                    string cleanName = sName.Split('#')[0].Trim();
                     string champName = p.ContainsKey("championName") && p["championName"] != null ? p["championName"].ToString() : "";
                     // championName is in the language of the game; the raw name always ends with the champion's id.
                     string shownChamp = champName;
@@ -625,7 +631,7 @@ namespace LoLRandomizer
                     // The game writes the champion instead of the name for players who hide theirs.
                     // Riot policy: do not look them up.
                     bool hiddenByGame = !isBot && sName != activePlayerName &&
-                        (sName.Length == 0 || sName == "Player" || string.Equals(sName, shownChamp, StringComparison.OrdinalIgnoreCase) || string.Equals(sName, champName, StringComparison.OrdinalIgnoreCase));
+                        (cleanName.Length == 0 || cleanName == "Player" || string.Equals(cleanName, shownChamp, StringComparison.OrdinalIgnoreCase) || string.Equals(cleanName, champName, StringComparison.OrdinalIgnoreCase));
                     string team = p.ContainsKey("team") && p["team"] != null ? p["team"].ToString() : "ORDER";
                     int level = 1;
                     if (p.ContainsKey("level") && p["level"] != null) int.TryParse(p["level"].ToString(), out level);
@@ -645,7 +651,6 @@ namespace LoLRandomizer
 
                     string resolvedPuuid = "";
                     string resolvedSid = "";
-                    string cleanName = sName.Contains("#") ? sName.Split('#')[0] : sName;
                     if (nameToPuuid.ContainsKey(sName)) resolvedPuuid = nameToPuuid[sName];
                     else if (nameToPuuid.ContainsKey(cleanName)) resolvedPuuid = nameToPuuid[cleanName];
 
@@ -719,6 +724,10 @@ namespace LoLRandomizer
             intel["hiddenByGame"] = true;
         }
 
+        // Players whose names were shown to you in this lobby or champion select. While the game loads, the client
+        // knows all ten players but not who hides their name, so nobody else is looked up before the game lists them.
+        private static volatile HashSet<string> _shownPlayers = new HashSet<string>();
+
         private static bool IsHiddenByGame(Dictionary<string, object> member, string puuid, string currentPuuid)
         {
             return LcuStr(member, "nameVisibilityType") == "HIDDEN" && !(puuid != "" && puuid == currentPuuid);
@@ -736,59 +745,43 @@ namespace LoLRandomizer
                 var gd = gf["gameData"] as Dictionary<string, object>;
                 if (gd == null) return null;
 
-                var allies = new List<object>();
-                var enemies = new List<object>();
-
-                if (gd.ContainsKey("teamOne") && gd["teamOne"] is System.Collections.ArrayList)
+                var sides = new Dictionary<string, List<object>>();
+                string mySide = "teamOne";
+                foreach (string key in new[] { "teamOne", "teamTwo" })
                 {
-                    var t1 = (System.Collections.ArrayList)gd["teamOne"];
-                    foreach (var item in t1)
+                    bool blue = key == "teamOne";
+                    var side = sides[key] = new List<object>();
+                    var members = LcuList(gd, key);
+                    if (members == null) continue;
+                    foreach (var m in members.OfType<Dictionary<string, object>>())
                     {
-                        var m = item as Dictionary<string, object>;
-                        if (m == null) continue;
-                        string sName = m.ContainsKey("summonerName") && m["summonerName"] != null ? m["summonerName"].ToString() : "";
-                        string puuid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
+                        string puuid = LcuStr(m, "puuid");
+                        bool isMe = puuid.Length > 0 && puuid == currentPuuid;
+                        if (isMe) mySide = key;
                         bool hiddenByGame = IsHiddenByGame(m, puuid, currentPuuid);
-                        if (hiddenByGame) { puuid = ""; sName = ""; }
-                        int champId = 0;
-                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
-                        string champName = ResolveChampionNameFromId(champId);
-                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puuid, "", sName, champName, champId, "100", currentPuuid, "", serializer);
-                        if (hiddenByGame) MarkHidden(intel);
-                        intel["teamLabel"] = "Blue Team";
-                        allies.Add(intel);
+                        bool notShownYet = !hiddenByGame && !isMe && !_shownPlayers.Contains(puuid);
+                        if (hiddenByGame || notShownYet) puuid = "";
+                        int champId = LcuInt(m, "championId");
+                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puuid, "", "", ResolveChampionNameFromId(champId), champId, blue ? "100" : "200", currentPuuid, "", serializer);
+                        if (hiddenByGame || notShownYet) MarkHidden(intel);
+                        if (notShownYet) intel["summonerName"] = intel["gameName"] = "Loading...";
+                        intel["teamLabel"] = blue ? "Blue Team" : "Red Team";
+                        side.Add(intel);
                     }
                 }
 
-                if (gd.ContainsKey("teamTwo") && gd["teamTwo"] is System.Collections.ArrayList)
-                {
-                    var t2 = (System.Collections.ArrayList)gd["teamTwo"];
-                    foreach (var item in t2)
-                    {
-                        var m = item as Dictionary<string, object>;
-                        if (m == null) continue;
-                        string sName = m.ContainsKey("summonerName") && m["summonerName"] != null ? m["summonerName"].ToString() : "";
-                        string puuid = m.ContainsKey("puuid") && m["puuid"] != null ? m["puuid"].ToString() : "";
-                        bool hiddenByGame = IsHiddenByGame(m, puuid, currentPuuid);
-                        if (hiddenByGame) { puuid = ""; sName = ""; }
-                        int champId = 0;
-                        if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
-                        string champName = ResolveChampionNameFromId(champId);
-                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puuid, "", sName, champName, champId, "200", currentPuuid, "", serializer);
-                        if (hiddenByGame) MarkHidden(intel);
-                        intel["teamLabel"] = "Red Team";
-                        enemies.Add(intel);
-                    }
-                }
-
+                bool iAmBlue = mySide == "teamOne";
+                var queue = LcuDict(gd, "queue");
+                string mode = LcuStr(queue, "shortName");
+                if (mode.Length == 0) mode = LcuStr(queue, "name");
                 return new Dictionary<string, object>
                 {
-                    { "gameMode", "Summoner's Rift" },
-                    { "mapName", "Summoner's Rift" },
-                    { "allies", allies },
-                    { "enemies", enemies },
-                    { "allyTeamName", "Blue Team" },
-                    { "enemyTeamName", "Red Team" }
+                    { "gameMode", mode.Length > 0 ? mode : "Game loading" },
+                    { "mapName", "" },
+                    { "allies", sides[mySide] },
+                    { "enemies", sides[iAmBlue ? "teamTwo" : "teamOne"] },
+                    { "allyTeamName", iAmBlue ? "Blue Team" : "Red Team" },
+                    { "enemyTeamName", iAmBlue ? "Red Team" : "Blue Team" }
                 };
             }
             catch { return null; }
@@ -803,6 +796,7 @@ namespace LoLRandomizer
 
                 var csDict = serializer.Deserialize<Dictionary<string, object>>(csJson);
                 if (csDict == null) return null;
+                var shown = new HashSet<string>();
 
                 var allies = new List<object>();
                 var enemies = new List<object>();
@@ -820,6 +814,7 @@ namespace LoLRandomizer
                         // Riot policy: never identify players the game deliberately hides (ranked champ select).
                         bool hiddenByGame = IsHiddenByGame(m, puid, currentPuuid);
                         if (hiddenByGame) { puid = ""; sid = ""; }
+                        else if (puid.Length > 0) shown.Add(puid);
                         int champId = 0;
                         if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
                         if (champId == 0 && m.ContainsKey("championPickIntent") && m["championPickIntent"] != null)
@@ -850,6 +845,7 @@ namespace LoLRandomizer
                         // Riot policy: never identify players the game deliberately hides (ranked champ select).
                         bool hiddenByGame = IsHiddenByGame(m, puid, currentPuuid);
                         if (hiddenByGame) { puid = ""; sid = ""; }
+                        else if (puid.Length > 0) shown.Add(puid);
                         int champId = 0;
                         if (m.ContainsKey("championId") && m["championId"] != null) int.TryParse(m["championId"].ToString(), out champId);
                         if (champId == 0 && m.ContainsKey("championPickIntent") && m["championPickIntent"] != null)
@@ -861,20 +857,21 @@ namespace LoLRandomizer
                         string role = m.ContainsKey("assignedPosition") && m["assignedPosition"] != null ? m["assignedPosition"].ToString() : "";
 
                         var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puid, sid, "", champName, champId, "200", currentPuuid, role, serializer);
-                        if (hiddenByGame) MarkHidden(intel);
+                        if (hiddenByGame || (puid.Length == 0 && !LcuBool(m, "isBot"))) MarkHidden(intel);
                         intel["teamLabel"] = "Enemies";
                         enemies.Add(intel);
                     }
                 }
 
+                _shownPlayers = shown;
                 var result = new Dictionary<string, object>
                 {
                     { "gameMode", "Champion Select" },
                     { "mapName", "Summoner's Rift" },
                     { "allies", allies },
                     { "enemies", enemies },
-                    { "allyTeamName", "Blue Team (Allies)" },
-                    { "enemyTeamName", "Red Team (Enemies)" }
+                    { "allyTeamName", "Your team" },
+                    { "enemyTeamName", "Enemy team" }
                 };
                 return result;
             }
@@ -894,6 +891,7 @@ namespace LoLRandomizer
                 var allies = new List<object>();
                 var enemies = new List<object>();
                 var processedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var shown = new HashSet<string>();
 
                 bool isCustom = false;
                 string gameMode = "Lobby";
@@ -1036,6 +1034,7 @@ namespace LoLRandomizer
                         }
                         else
                         {
+                            if (puid.Length > 0) shown.Add(puid);
                             var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puid, sid, ResolveMemberName(m), champName, botChampId, teamId.ToString(), currentPuuid, rolePreference, serializer);
 
                             if (isCustom && teamId == 200)
@@ -1052,6 +1051,7 @@ namespace LoLRandomizer
                     }
                 }
 
+                _shownPlayers = shown;
                 var result = new Dictionary<string, object>
                 {
                     { "gameMode", isCustom ? "Custom Game Lobby" : (gameMode + " Lobby") },

@@ -31,6 +31,7 @@ namespace LoLRandomizer
         private string _lastPhase = null;
         private DateTime _lastChampSelectPost = DateTime.MinValue;
         private DateTime _lastLobbyPost = DateTime.MinValue;
+        private int _champSelectWaiting; // 1 while a held back update is on its way
 
         private static readonly string[] Subscriptions = new[]
         {
@@ -199,7 +200,18 @@ namespace LoLRandomizer
             {
                 if (eventType == "Delete") { PostEvent("champ-select-ended", null); return; }
                 // Champ select fires many updates per second (hovers, timers): throttle.
-                if ((DateTime.UtcNow - _lastChampSelectPost).TotalMilliseconds < 900) return;
+                // The last change of a burst (often your lock-in) is still sent, a moment later.
+                if ((DateTime.UtcNow - _lastChampSelectPost).TotalMilliseconds < 900)
+                {
+                    if (Interlocked.Exchange(ref _champSelectWaiting, 1) == 1) return;
+                    Task.Delay(900).ContinueWith(x =>
+                    {
+                        Interlocked.Exchange(ref _champSelectWaiting, 0);
+                        _lastChampSelectPost = DateTime.UtcNow;
+                        if (_running && _lastPhase == "ChampSelect") PostEvent("champ-select-update", null);
+                    });
+                    return;
+                }
                 _lastChampSelectPost = DateTime.UtcNow;
                 PostEvent("champ-select-update", null);
             }
@@ -234,7 +246,7 @@ namespace LoLRandomizer
 
         private void PostEvent(string name, string value)
         {
-            _post(_ser.Serialize(new Dictionary<string, object>
+            _post(new JavaScriptSerializer().Serialize(new Dictionary<string, object>
             {
                 { "lcuEvent", name },
                 { "value", value }

@@ -2,6 +2,9 @@
 const path = require("path");
 const assert = require("assert");
 const SRC = path.join(__dirname, "..", "src", "js");
+const { loadScripts } = require("./helpers/browser_sandbox");
+const assets = loadScripts(["lol_data.js", "lol_assets.js"]);
+Object.assign(global, { lolAssignRoles: assets.lolAssignRoles, lolProvenRole: assets.lolProvenRole });
 const m = require(path.join(SRC, "post_game.js"));
 const fx = require(path.join(__dirname, "fixtures", "post_game_fixture.js"));
 const me = fx.pu("Tester");
@@ -47,5 +50,8 @@ assert.ok(m.analyzeGame({ ...m.mergeGameSources(null, marked), duration: 260 }, 
 const raw = fx.matchDetails(); raw.participants.forEach((p) => (p.timeline = {}));
 const inf = m.mergeGameSources(null, raw);
 assert.strictEqual(inf.players.find((p) => p.name === "JgBlue").role, "jungle");
-assert.strictEqual(m.analyzeGame(inf, me).opponent, null, "no fake lane opponent when lanes are unknown");
+assert.strictEqual(m.analyzeGame(inf, me).opponent.name, "MidRed", "the lane opponent is found without the client's lanes");
+// The client's lane guess is ignored: it calls every third player wrong.
+const lies = fx.matchDetails(); lies.participants.forEach((p) => (p.timeline = { lane: "JUNGLE", role: "NONE" }));
+assert.deepStrictEqual(m.mergeGameSources(null, lies).players.map((p) => p.role), inf.players.map((p) => p.role));
 console.log("post_game: ok");

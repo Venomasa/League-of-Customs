@@ -137,6 +137,10 @@ function matchPlayers(m, detail) {
     if (!me.runes) me.runes = m.runes || null;
     me.role = me.role || normalizeStatsRole(m.position);
   }
+  if (players.length === 10 && isRiftMatch(m)) {
+    const own = normalizeStatsRole(m.position);
+    fillTeamRoles(players, !(detail && detail.source === "client"), (p) => p, mine[0], own && own.toLowerCase());
+  }
   return players;
 }
 

@@ -5,6 +5,10 @@
 // ============================================================================
 
 const BUILD_STATE = {
+  tries: 0, // failed answers in a row; it asks again by itself, see scheduleBuildRetry()
+  retryTimer: null,
+  lane: null, // the lane the build is for, when OP.GG has none for the lane you are in
+  savedDays: null, // age of a saved build, shown while OP.GG does not answer
   champId: 0,
   champKey: null, // OP.GG key, e.g. MONKEY_KING
   position: null, // top | jungle | mid | adc | support
@@ -189,7 +193,16 @@ function buildFromOpgg(root) {
   const avg = data.summary && data.summary.average_stats ? data.summary.average_stats : {};
   const spells = data.summoner_spells && data.summoner_spells.ids ? data.summoner_spells.ids.slice(0, 2) : [];
 
+  // Win rate of this champion against the ones it meets most clearly well and badly.
+  const counters = (list) =>
+    (Array.isArray(list) ? list : [])
+      .filter((c) => c && Number(c.champion_id) > 0 && Number(c.my_win_rate) > 0)
+      .slice(0, 3)
+      .map((c) => ({ id: Number(c.champion_id), rate: Math.round(Number(c.my_win_rate) * 100), games: Number(c.play) || 0 }));
+
   return {
+    good: counters(data.strong_counters),
+    bad: counters(data.weak_counters),
     games: avg.play || 0,
     winRate: typeof avg.win_rate === "number" ? avg.win_rate : null,
     pickRate: typeof avg.pick_rate === "number" ? avg.pick_rate : null,
@@ -256,6 +269,12 @@ function resetBuildState() {
   BUILD_STATE.build = null;
   BUILD_STATE.error = null;
   BUILD_STATE.importedFor = null;
+  BUILD_STATE.loading = false;
+  BUILD_STATE.tries = 0;
+  BUILD_STATE.lane = null;
+  BUILD_STATE.savedDays = null;
+  clearTimeout(BUILD_STATE.retryTimer);
+  BUILD_STATE.requestId++; // an answer still on its way belongs to the old pick
   renderBuildPanel();
 }
 
@@ -282,6 +301,8 @@ function handleMyChampSelect(data) {
     BUILD_STATE.champKey = key;
     BUILD_STATE.position = position;
     BUILD_STATE.mode = mode;
+    BUILD_STATE.lane = null;
+    BUILD_STATE.tries = 0;
     fetchChampionBuild();
   } else {
     renderBuildPanel();
@@ -289,8 +310,38 @@ function handleMyChampSelect(data) {
   }
 }
 
+// The app was opened during a game, or champion select was missed: the build for the champion you are on.
+function ensureBuildForGame(data) {
+  if (BUILD_STATE.champId || !data || /loading/i.test(data.gameMode || "") || !["GameStart", "InProgress", "Reconnect"].includes(data.phase)) return;
+  const me = (data.allies || []).concat(data.enemies || []).find((p) => p.isMe);
+  const champ = me && lolChampionById(me.championId);
+  const mode = champ && opggModeFromGameMode(data.gameMode, false);
+  if (!mode) return;
+  BUILD_STATE.champId = Number(champ.key);
+  BUILD_STATE.champKey = opggChampionKey(champ);
+  BUILD_STATE.position = mode === "ranked" ? lcuToOpggPosition(me.assignedPosition || me.role, champ) : "mid";
+  BUILD_STATE.mode = mode;
+  BUILD_STATE.locked = false; // nothing to import any more
+  fetchChampionBuild();
+}
+
+const BUILD_RETRY_MS = [2000, 5000, 10000, 20000, 30000];
+
+// OP.GG did not answer: ask again by itself, as long as the build is still of use.
+function scheduleBuildRetry() {
+  clearTimeout(BUILD_STATE.retryTimer);
+  const asked = BUILD_STATE.requestId;
+  const wait = BUILD_RETRY_MS[Math.min(BUILD_STATE.tries, BUILD_RETRY_MS.length) - 1];
+  BUILD_STATE.retryTimer = setTimeout(() => {
+    const phase = window._lcuPhase;
+    if (asked !== BUILD_STATE.requestId || BUILD_STATE.loading) return;
+    if (phase === "ChampSelect" || (["GameStart", "InProgress", "Reconnect"].includes(phase) && BUILD_STATE.tries < 10)) fetchChampionBuild();
+  }, wait);
+}
+
 function fetchChampionBuild() {
   if (!BUILD_STATE.champKey) return;
+  clearTimeout(BUILD_STATE.retryTimer);
   BUILD_STATE.build = null;
   BUILD_STATE.error = null;
   BUILD_STATE.loading = true;
@@ -299,7 +350,7 @@ function fetchChampionBuild() {
   const req = {
     requestId: BUILD_STATE.requestId,
     champion: BUILD_STATE.champKey,
-    position: BUILD_STATE.position,
+    position: BUILD_STATE.lane || BUILD_STATE.position,
     mode: BUILD_STATE.mode,
   };
   try {
@@ -316,15 +367,28 @@ function handleChampionBuild(data) {
   BUILD_STATE.loading = false;
   if (!data.ok) {
     BUILD_STATE.error = data.error || "Could not load build.";
+    BUILD_STATE.tries++;
+    scheduleBuildRetry();
     renderBuildPanel();
     return;
   }
   try {
     BUILD_STATE.build = buildFromOpgg(parseOpggToolText(data.text));
     BUILD_STATE.error = null;
+    BUILD_STATE.tries = 0;
+    BUILD_STATE.savedDays = data.savedDays === undefined ? null : Number(data.savedDays);
   } catch (e) {
+    // An unusual lane has no numbers: take the champion's usual one instead.
+    const usual = lcuToOpggPosition("", lolChampionById(BUILD_STATE.champId));
+    if (BUILD_STATE.mode === "ranked" && !BUILD_STATE.lane && usual !== BUILD_STATE.position) {
+      BUILD_STATE.lane = usual;
+      fetchChampionBuild();
+      return;
+    }
     BUILD_STATE.build = null;
     BUILD_STATE.error = "Could not read build data: " + e.message;
+    BUILD_STATE.tries++;
+    scheduleBuildRetry();
   }
   renderBuildPanel();
   maybeAutoImport();
@@ -367,7 +431,7 @@ function importCurrentBuild(isAuto) {
     bootsId: b.boots[0] || 0,
     coreItemIds: b.core,
     itemBlocks: blocks,
-    setTitle: `LoC: ${champ.name} ${POSITION_LABELS[BUILD_STATE.position] || ""} (OP.GG)`.trim(),
+    setTitle: `LoC: ${champ.name} ${POSITION_LABELS[BUILD_STATE.lane || BUILD_STATE.position] || ""} (OP.GG)`.trim(),
     skipHover: true,
     replacePageId: 0,
   };
@@ -440,7 +504,7 @@ function renderBuildPanel() {
   }
   panel.style.display = "block";
   const icon = lolChampionIconUrl(champ.key);
-  const posLabel = BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.position] || "";
+  const posLabel = BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.lane || BUILD_STATE.position] || "";
   const b = BUILD_STATE.build;
 
   let status = "";
@@ -470,6 +534,7 @@ function renderBuildPanel() {
         : "";
     };
     body = `
+      ${BUILD_STATE.savedDays !== null ? `<div class="bi-few">OP.GG does not answer right now. This is the build saved ${BUILD_STATE.savedDays < 1 ? "today" : BUILD_STATE.savedDays === 1 ? "yesterday" : `${BUILD_STATE.savedDays} days ago`}.</div>` : ""}
       ${few ? `<div class="bi-few">Only ${Number(b.games).toLocaleString()} games of ${escapeHtml(champ.name)} ${escapeHtml(posLabel)} on this patch, so treat this build as a hint.</div>` : ""}
       <div class="bi-grid">
         <div class="bi-section">

@@ -135,6 +135,7 @@ namespace LoLRandomizer
             }
 
             string cacheKey = champion + "|" + position + "|" + mode;
+            string savedFile = Path.Combine(GetWikiCacheDir(), "build_" + champion + "_" + position + "_" + mode + ".txt");
             lock (_buildCache)
             {
                 KeyValuePair<DateTime, string> hit;
@@ -164,11 +165,15 @@ namespace LoLRandomizer
                             "data.fifth_items[].{ids[],ids_names[],play,win,pick_rate}",
                             "data.sixth_items[].{ids[],ids_names[],play,win,pick_rate}",
                             "data.skills.{order[],play,win,pick_rate}",
-                            "data.skill_masteries.{ids[],play,win,pick_rate}"
+                            "data.skill_masteries.{ids[],play,win,pick_rate}",
+                            "data.strong_counters[].{champion_id,champion_name,play,my_win_rate}",
+                            "data.weak_counters[].{champion_id,champion_name,play,my_win_rate}"
                         }
                     }
                 };
-                string raw = PostOpggJsonRpc("lol_get_champion_analysis", args, 15000);
+                string raw;
+                try { raw = PostOpggJsonRpc("lol_get_champion_analysis", args, 7000); }
+                catch (WebException) { raw = PostOpggJsonRpc("lol_get_champion_analysis", args, 12000); } // usually only a slow first connection
                 string text = null;
                 if (!string.IsNullOrEmpty(raw))
                 {
@@ -189,22 +194,39 @@ namespace LoLRandomizer
                     if (text == null && rpc != null && rpc.ContainsKey("error"))
                     {
                         var err = rpc["error"] as Dictionary<string, object>;
-                        res["ok"] = false; res["error"] = err != null && err.ContainsKey("message") ? Convert.ToString(err["message"]) : "OP.GG error";
-                        return ser.Serialize(res);
+                        return BuildFailure(ser, res, savedFile, err != null && err.ContainsKey("message") ? Convert.ToString(err["message"]) : "OP.GG error");
                     }
                 }
-                if (string.IsNullOrEmpty(text))
-                {
-                    res["ok"] = false; res["error"] = "No build data returned.";
-                    return ser.Serialize(res);
-                }
+                // A real answer starts with its field names; anything else is an error in words.
+                if (string.IsNullOrEmpty(text) || !text.TrimStart().StartsWith("class ")) return BuildFailure(ser, res, savedFile, "OP.GG sent no build data.");
+                try { File.WriteAllText(savedFile, text, new UTF8Encoding(false)); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                 lock (_buildCache) { _buildCache[cacheKey] = new KeyValuePair<DateTime, string>(DateTime.UtcNow, text); }
                 res["ok"] = true; res["text"] = text;
             }
             catch (Exception ex)
             {
-                res["ok"] = false; res["error"] = "Could not reach OP.GG: " + ex.Message;
+                return BuildFailure(ser, res, savedFile, "Could not reach OP.GG: " + ex.Message);
             }
+            return ser.Serialize(res);
+        }
+
+        // OP.GG did not answer: the last build it gave for this champion and lane, up to a month old, is better than none.
+        private static string BuildFailure(JavaScriptSerializer ser, Dictionary<string, object> res, string savedFile, string error)
+        {
+            AppLog.Warn("build", res["champion"] + " " + res["position"] + " " + res["mode"] + ": " + error);
+            res["ok"] = false;
+            res["error"] = error;
+            try
+            {
+                var file = new FileInfo(savedFile);
+                if (file.Exists && (DateTime.UtcNow - file.LastWriteTimeUtc).TotalDays < 30)
+                {
+                    res["text"] = File.ReadAllText(savedFile, Encoding.UTF8);
+                    res["ok"] = true;
+                    res["savedDays"] = (int)(DateTime.UtcNow - file.LastWriteTimeUtc).TotalDays;
+                }
+            }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             return ser.Serialize(res);
         }
     }

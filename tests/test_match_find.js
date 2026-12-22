@@ -57,6 +57,17 @@ assert.strictEqual(run(`matchImageModel(filteredMatches()[0], __d).matchId`), "E
 assert.strictEqual(run("allLoadedMatches.length"), 1, "a found game never changes the statistics");
 assert.ok(run(`matchBodyHtml(filteredMatches()[0])`).includes("copyContact('EUW1_2000002'"));
 
+// Somebody else's custom game is not shown; your own is.
+const custom = (mine) => { ctx.__d = Object.assign(detail(mine), { queueId: 0 }); input.value = "EUW1_2000002"; run("findMatch()"); run("handleGameDetail(__d)"); };
+custom("d");
+assert.strictEqual(run("MATCH_VIEW.find.status"), "private");
+custom("me");
+assert.strictEqual(run("MATCH_VIEW.find.status"), "private", "the open profile is not known to be yours");
+run('rememberMyAccount("me")');
+custom("me");
+assert.strictEqual(run("MATCH_VIEW.find.status"), "found");
+ctx.__d = detail("d");
+
 // The profile's own old game: found by puuid, even under an older name.
 run("findMatch()");
 ctx.__d = detail("me");

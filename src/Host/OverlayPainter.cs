@@ -7,6 +7,9 @@ using System.Drawing.Text;
 
 namespace LoLRandomizer
 {
+    // Where the title bar and its buttons are, in pixels of the picture.
+    internal struct OverlayButtons { public Rectangle Header, Fold, Close; }
+
     // Draws the overlay into a bitmap with real transparency. Sizes are for a 1080p game or a 1280x720 client;
     // the window scales them. Knows nothing about windows, so it can be tested by saving the picture.
     internal class OverlayPainter : IDisposable
@@ -47,11 +50,10 @@ namespace LoLRandomizer
         public static int ShadowSize(float scale) { return (int)Math.Ceiling(Shadow * scale); }
 
         // collapsed: only the title bar. hint: small text on the right of the title (the hotkeys in game).
-        // button: where the show/hide arrow is, in pixels of the picture (empty in game).
-        public Bitmap Render(OverlayModel m, float scale, bool collapsed, bool moving, string hint, out Rectangle button)
+        public Bitmap Render(OverlayModel m, float scale, bool collapsed, bool moving, string hint, out OverlayButtons buttons)
         {
             bool game = m.View == "game";
-            int width = game ? GameWidth : collapsed ? 196 : SideWidth;
+            int width = collapsed ? 212 : IsWide(m) ? GameWidth : SideWidth;
             int height;
             using (var probe = new Bitmap(1, 1, PixelFormat.Format32bppPArgb))
             using (_g = Graphics.FromImage(probe))
@@ -75,7 +77,12 @@ namespace LoLRandomizer
                 if (!collapsed) Content(m, width);
             }
             _g = null;
-            button = game ? Rectangle.Empty : new Rectangle(s + (int)((width - 34) * scale), s, (int)(34 * scale), (int)(HeaderH * scale));
+            int bh = (int)(HeaderH * scale), bw = (int)(28 * scale);
+            buttons = new OverlayButtons {
+                Header = new Rectangle(s, s, (int)(width * scale), bh),
+                Fold = new Rectangle(s + (int)((width - 58) * scale), s, bw, bh),
+                Close = new Rectangle(s + (int)((width - 30) * scale), s, bw, bh)
+            };
             return bmp;
         }
 
@@ -101,26 +108,33 @@ namespace LoLRandomizer
             var c = new PointF(Pad + 5, HeaderH / 2f);
             using (var b = new SolidBrush(Gold)) _g.FillPolygon(b, new[] { new PointF(c.X, c.Y - 5), new PointF(c.X + 5, c.Y), new PointF(c.X, c.Y + 5), new PointF(c.X - 5, c.Y) });
             Write(m.Title.Length > 0 ? m.Title : "League of Customs", _title, Text, Pad + 17, 8);
-            if (game) WriteRight(hint, _small, moving ? Text : Muted, w - Pad, 9);
-            else
+            string title = m.Title.Length > 0 ? m.Title : "League of Customs";
+            float room = w - 66 - (Pad + 17 + Width(title, _title) + 14);
+            if (game && !collapsed && Width(hint, _small) <= room) WriteRight(hint, _small, moving ? Text : Muted, w - 66, 9);
+            using (var p = new Pen(Gold, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             {
-                float x = w - 20, y = HeaderH / 2f + (collapsed ? -2 : 2), d = collapsed ? 4 : -4;
-                using (var p = new Pen(Gold, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-                    _g.DrawLines(p, new[] { new PointF(x - 4.5f, y), new PointF(x, y + d), new PointF(x + 4.5f, y) });
+                float x = w - 44, y = HeaderH / 2f + (collapsed ? -2 : 2), d = collapsed ? 4 : -4;
+                _g.DrawLines(p, new[] { new PointF(x - 4.5f, y), new PointF(x, y + d), new PointF(x + 4.5f, y) });
+                x = w - 17; y = HeaderH / 2f;
+                _g.DrawLine(p, x - 4, y - 4, x + 4, y + 4);
+                _g.DrawLine(p, x + 4, y - 4, x - 4, y + 4);
             }
             if (!collapsed) Line(1, HeaderH, w - 1, Color.FromArgb(70, GoldLine));
         }
+
+        // In game both teams stand side by side. With one of them, or only the build, a narrow column is enough.
+        private static bool IsWide(OverlayModel m) { return m.View == "game" && m.Allies.Count > 0 && m.Enemies.Count > 0; }
 
         // Returns the height of the whole panel.
         private int Content(OverlayModel m, int w)
         {
             int y = HeaderH + 8;
-            if (m.View == "game")
+            if (IsWide(m))
             {
                 int col = (w - Pad * 3) / 2;
-                int a = Team(m.Allies, m.AllyTitle, null, Blue, Pad, y, col), b = Team(m.Enemies, m.EnemyTitle, null, Red, Pad * 2 + col, y, col);
+                int a = Team(m.Allies, m.AllyTitle, m.AllyDamage, Blue, Pad, y, col), b = Team(m.Enemies, m.EnemyTitle, m.EnemyDamage, Red, Pad * 2 + col, y, col);
                 y = Math.Max(a, b);
-                if (m.Build != null && m.Build.HasItems) y = GameBuild(m.Build, y + 4, w);
+                if (m.Build != null) y = GameBuild(m.Build, y + 4, w);
                 return y + 8;
             }
             if (m.View == "lobby")
@@ -132,8 +146,9 @@ namespace LoLRandomizer
             }
             if (m.Build != null) y = SideBuild(m.Build, y, w);
             if (m.Note.Length > 0) y = NoteLine(m.Note, y, w);
-            if (ShowsTeam(m.Allies, m.AllyDamage)) y = Team(Known(m.Allies), m.AllyTitle, m.AllyDamage, Blue, Pad, y + 2, w - Pad * 2);
-            if (ShowsTeam(m.Enemies, m.EnemyDamage)) y = Team(Known(m.Enemies), m.EnemyTitle, m.EnemyDamage, Red, Pad, y + 6, w - Pad * 2);
+            bool select = m.View == "select";
+            if (ShowsTeam(m.Allies, m.AllyDamage)) y = Team(select ? Known(m.Allies) : m.Allies, m.AllyTitle, m.AllyDamage, Blue, Pad, y + 2, w - Pad * 2);
+            if (ShowsTeam(m.Enemies, m.EnemyDamage)) y = Team(select ? Known(m.Enemies) : m.Enemies, m.EnemyTitle, m.EnemyDamage, Red, Pad, y + 6, w - Pad * 2);
             return y + 8;
         }
 
@@ -293,7 +308,14 @@ namespace LoLRandomizer
             Write(b.Champ, _name, Text, Pad + 52, y + 2);
             if (b.Role.Length > 0) Write(b.Role, _body, Muted, Pad + 52 + Width(b.Champ, _name) + 7, y + 4);
             WriteIn(b.Source, _small, Muted, Pad + 52, y + 22, w - Pad * 2 - 52);
-            y += 52;
+            y += 50;
+            if (b.Mine.Length > 0)
+            {
+                float mx = Pad;
+                if (b.MineRate >= 0) mx = RateBar(b.MineRate, b.MineGames, mx, y);
+                WriteIn(b.Mine, _body, Muted, mx, y, w - Pad - mx);
+                y += 24;
+            }
             if (b.Runes.Count > 0)
             {
                 float x = Pad;
@@ -318,6 +340,8 @@ namespace LoLRandomizer
             if (b.Core.Count > 0) { Group("Core", b.Core, b.Boots, Pad, y, 28); y += 52; }
             if (b.Options.Count > 0) { Group("Then pick what fits", b.Options, "", Pad, y, 28); y += 52; }
             if (b.Skills.Count > 0) { MaxOrder(b.Skills, Pad, y); y += 28; }
+            if (b.Order.Count >= 6) y = Levels(b.Order, Pad, y, w - Pad * 2);
+            y = Matchups(b, y, w);
             if (b.Status.Length > 0)
             {
                 Fill(b.Done ? Color.FromArgb(30, Green) : Color.FromArgb(16, 255, 255, 255), Pad, y, w - Pad * 2, 24, 4);
@@ -341,22 +365,50 @@ namespace LoLRandomizer
                 float room = Width("Max", _body) + 6 + b.Skills.Count * 24 + (b.Skills.Count - 1) * 12;
                 MaxOrder(b.Skills, w - Pad - room, y + 20);
             }
-            y += 54;
-            if (b.Order.Count >= 6)
+            if (b.HasItems) y += 54;
+            if (b.Order.Count >= 6) y = Levels(b.Order, Pad, y, w - Pad * 2);
+            return Matchups(b, y, w);
+        }
+
+        // Which skill at every level.
+        private int Levels(List<string> order, int x, int y, int w)
+        {
+            float gap = w > 400 ? 4 : 2, cell = (w + gap) / 18f;
+            for (int i = 0; i < order.Count; i++)
             {
-                float cell = (w - Pad * 2 + 4f) / 18f;
-                for (int i = 0; i < b.Order.Count; i++)
-                {
-                    float cx = Pad + i * cell;
-                    Color c = b.Order[i] == "Q" ? SkillQ : b.Order[i] == "W" ? SkillW : b.Order[i] == "E" ? SkillE : SkillR;
-                    Fill(Color.FromArgb(38, c), cx, y, cell - 4, 20, 3);
-                    Write(b.Order[i], _strong, c, cx + (cell - 4 - Width(b.Order[i], _strong)) / 2, y + 2);
-                    string lv = (i + 1).ToString();
-                    Write(lv, _tag, Muted, cx + (cell - 4 - Width(lv, _tag)) / 2, y + 22);
-                }
-                y += 38;
+                float cx = x + i * cell;
+                Color c = order[i] == "Q" ? SkillQ : order[i] == "W" ? SkillW : order[i] == "E" ? SkillE : SkillR;
+                Fill(Color.FromArgb(38, c), cx, y, cell - gap, 20, 3);
+                Write(order[i], _strong, c, cx + (cell - gap - Width(order[i], _strong)) / 2, y + 2);
+                string lv = (i + 1).ToString();
+                Write(lv, _tag, Muted, cx + (cell - gap - Width(lv, _tag)) / 2, y + 22);
             }
-            return y;
+            return y + 40;
+        }
+
+        // Win rate of the pick against the champions it meets most clearly well or badly.
+        private int Matchups(OverlayBuild b, int y, int w)
+        {
+            if (b.Good.Count + b.Bad.Count == 0) return y;
+            float x = Pad;
+            if (b.Good.Count > 0) { MatchupGroup("Good against", b.Good, Green, x, y); x += w > 400 ? 150 : (w - Pad * 2) / 2f; }
+            if (b.Bad.Count > 0) MatchupGroup("Hard against", b.Bad, Red, x, y);
+            return y + 66;
+        }
+
+        private void MatchupGroup(string label, List<OverlayMatchup> list, Color c, float x, float y)
+        {
+            Write(label, _small, Muted, x, y);
+            foreach (var m in list)
+            {
+                Icon(m.Icon, x, y + 17, 30, 3, GoldLine);
+                if (m.Here) // on the enemy team right now
+                    using (var path = Rounded(x - 1, y + 16, 32, 32, 4))
+                    using (var p = new Pen(c, 2f)) _g.DrawPath(p, path);
+                string t = m.Rate + "%";
+                Write(t, _tag, c, x + (30 - Width(t, _tag)) / 2, y + 49);
+                x += 40;
+            }
         }
 
         // A small label with icons below it. first: boots, in front of the others.
@@ -456,6 +508,21 @@ namespace LoLRandomizer
             path.AddArc(x, y + h - d, d, d, 90, 90);
             path.CloseFigure();
             return path;
+        }
+
+        // The picture for the settings page, as a data address. done: every icon was there.
+        public static string Preview(OverlayModel m, string hint, out bool done)
+        {
+            done = true;
+            foreach (var u in m.IconUrls()) if (u.Length > 0 && OverlayIcons.Get(u) == null) done = false;
+            OverlayButtons buttons;
+            using (var painter = new OverlayPainter())
+            using (var bmp = painter.Render(m, 1f, false, false, hint, out buttons))
+            using (var stream = new System.IO.MemoryStream())
+            {
+                bmp.Save(stream, ImageFormat.Png);
+                return "data:image/png;base64," + Convert.ToBase64String(stream.ToArray());
+            }
         }
 
         public void Dispose()

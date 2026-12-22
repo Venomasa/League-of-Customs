@@ -5886,6 +5886,35 @@
       color: var(--gold-1);
     }
 
+    /* Overlay page: the picture is drawn by the overlay itself (OverlayPainter.Preview). */
+    .ovs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .ovs-preview {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 120px;
+      max-height: 300px;
+      margin-bottom: 12px;
+      padding: 10px;
+      overflow: auto;
+      background: linear-gradient(135deg, #1d3a34, #24452f 55%, #1b3140);
+      border: 1px solid var(--gold-4);
+      border-radius: 3px;
+    }
+    .ovs-preview img { display: block; max-width: 100%; height: auto; transform-origin: top center; }
+    .ovs-preview p { margin: auto; font-size: 0.82rem; color: var(--gold-1); }
+    .ovs-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ovs-parts > .stg-row { border-top: 1px solid rgba(200, 155, 60, 0.12); }
+    .ovs-parts > .stg-row:nth-child(odd) { border-right: 1px solid rgba(200, 155, 60, 0.12); }
+    .ovs-parts > .stg-row:nth-child(-n + 2) { border-top: none; }
+    .ovs-parts.is-off { opacity: 0.45; pointer-events: none; }
+    .ovs-range { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .ovs-range input { width: 170px; accent-color: var(--gold-2); cursor: pointer; }
+    .ovs-range output { width: 42px; text-align: right; font-size: 0.85rem; font-weight: 700; color: var(--gold-1); }
+    .ovs-key { min-width: 130px; justify-content: center; }
+    .ovs-key.is-listening { border-color: var(--blue); color: var(--blue); }
+    .ovs-note { margin: 12px 2px 0; }
+
     .stg-details > summary {
       display: flex;
       align-items: center;
@@ -5988,6 +6017,9 @@
       .settings-tab-btn span, .settings-nav-version { display: none; }
       .settings-body { padding: 16px 8px 20px 16px; }
       .stg-row { flex-wrap: wrap; }
+      .ovs-parts { grid-template-columns: minmax(0, 1fr); }
+      .ovs-parts > .stg-row:nth-child(2) { border-top: 1px solid rgba(200, 155, 60, 0.12); }
+      .ovs-parts > .stg-row:nth-child(odd) { border-right: none; }
       .stg-row > .stg-text { flex-basis: 220px; }
       .stg-facts { grid-template-columns: repeat(2, 1fr); }
     }
@@ -10964,6 +10996,10 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
             <span>League client</span>
           </button>
+          <button type="button" class="settings-tab-btn" data-tab="overlay" title="Overlay" onclick="switchSettingsTab('overlay')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h11v11"></path></svg>
+            <span>Overlay</span>
+          </button>
           <button type="button" class="settings-tab-btn" data-tab="data" title="Online data" onclick="switchSettingsTab('data')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
             <span>Online data</span>
@@ -10976,7 +11012,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             <span>About</span>
           </button>
-          <div class="settings-nav-version" id="modalFooterVersion">v0.8.2 <span class="v-patch">(LoL 26.24)</span></div>
+          <div class="settings-nav-version" id="modalFooterVersion">v0.8.3 <span class="v-patch">(LoL 26.24)</span></div>
         </nav>
 
         <div class="settings-body" id="settingsBody">
@@ -11045,39 +11081,26 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
               <span class="toggle-switch"><input type="checkbox" id="settingAutoImportBuilds" onchange="onSettingChange('autoImportBuilds', this.checked)" checked /><span class="toggle-slider"></span></span>
             </label>
           </div>
+        </section>
 
-          <h3 class="stg-heading">Overlay</h3>
-          <div class="stg-card">
-            <label class="stg-row is-toggle">
-              <span class="stg-text">
-                <span class="stg-label">In a lobby</span>
-                <span class="stg-desc">Ranks, recent form and most played champions of your party, next to the League client.</span>
-              </span>
-              <span class="toggle-switch"><input type="checkbox" id="settingOverlayLobby" onchange="onSettingChange('overlayLobby', this.checked)" checked /><span class="toggle-slider"></span></span>
-            </label>
-            <label class="stg-row is-toggle">
-              <span class="stg-text">
-                <span class="stg-label">In champion select</span>
-                <span class="stg-desc">The build for your pick and the damage types of both teams. Drag it by its title bar, fold it with the arrow.</span>
-              </span>
-              <span class="toggle-switch"><input type="checkbox" id="settingOverlaySelect" onchange="onSettingChange('overlaySelect', this.checked)" checked /><span class="toggle-slider"></span></span>
-            </label>
-            <label class="stg-row is-toggle">
-              <span class="stg-text">
-                <span class="stg-label">In game</span>
-                <span class="stg-desc">Both teams and your build, from the loading screen until minute 3. Needs Borderless or Windowed mode.</span>
-              </span>
-              <span class="toggle-switch"><input type="checkbox" id="settingOverlayEnabled" onchange="onSettingChange('overlayEnabled', this.checked)" checked /><span class="toggle-slider"></span></span>
-            </label>
-            <div class="stg-row is-sub">
-              <div class="stg-keys">
-                <span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Z</kbd> show or hide</span>
-                <span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>X</kbd> move, then press again to lock</span>
-              </div>
-              <span class="stg-desc">If another program uses these keys, the overlay uses Ctrl+Alt instead and shows the keys in its top bar.</span>
-              <span class="stg-desc">Follows Riot's overlay rules: only data from before the game, no timers or cooldowns, and nobody the game hides.</span>
+        <!-- OVERLAY (filled by overlay_settings.js) -->
+        <section class="settings-tab-pane" id="setTab_overlay">
+          <div class="ovs-top">
+            <div class="stg-segment" role="radiogroup" aria-label="Place" id="ovsPlaces"></div>
+            <div class="stg-actions">
+              <button type="button" class="stg-btn is-quiet" onclick="showOverlayNow()">Show it now</button>
+              <button type="button" class="stg-btn is-quiet" onclick="resetOverlayPosition()">Reset position</button>
             </div>
           </div>
+          <div class="ovs-preview" id="ovsPreview"></div>
+          <div class="stg-card" id="ovsParts"></div>
+
+          <h3 class="stg-heading">Look</h3>
+          <div class="stg-card" id="ovsLook"></div>
+
+          <h3 class="stg-heading">Move and hide in game</h3>
+          <div class="stg-card" id="ovsControls"></div>
+          <p class="stg-desc ovs-note">In game the overlay needs Borderless or Windowed mode. It follows Riot's overlay rules: only data from before the game, no timers or cooldowns, and nobody the game hides.</p>
         </section>
 
         <!-- ONLINE DATA -->
@@ -11210,7 +11233,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <img src="data:image/png;base64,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" width="48" height="48" alt="">
             <div class="stg-text">
               <span class="about-name">League of Customs</span>
-              <span class="stg-desc about-update-meta">v0.8.2</span>
+              <span class="stg-desc about-update-meta">v0.8.3</span>
               <span class="stg-desc" id="aboutUpdateStatus" role="status"></span>
             </div>
             <button type="button" class="stg-btn" id="btnCheckUpdate" onclick="onUpdateButton()">Check for updates</button>
@@ -14413,8 +14436,75 @@ function lolPositionIconUrl(role) {
   return key ? `${CDRAGON_PLUGINS}/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${key}.png` : "";
 }
 
+// ---------------------------------------------------------------------------
+// Roles and queues
+// ---------------------------------------------------------------------------
+const LOL_ROLES = ["top", "jungle", "mid", "adc", "support"];
+const SMITE_SPELL = 11;
+const SUPPORT_ITEMS = [3850, 3851, 3853, 3854, 3855, 3857, 3858, 3859, 3860, 3862, 3863, 3864, 3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877];
+// What the role quest slot holds for each role. Bot lane keeps boots in it, so anything else is bot lane.
+const ROLE_QUEST_ITEMS = {
+  1200: "top", 1220: "top", 1221: "top", 1201: "mid", 1206: "mid", 1202: "adc", 1207: "adc", 1203: "support", 1208: "support", 2055: "support",
+  1204: "jungle", 1205: "jungle", 1209: "jungle", 1210: "jungle", 1211: "jungle",
+};
+
+// The role a player's own game proves, or null.
+function lolProvenRole(p) {
+  const quest = Number(p.questItem) || 0;
+  if (quest) return ROLE_QUEST_ITEMS[quest] || "adc";
+  if ((p.spells || []).map(Number).includes(SMITE_SPELL)) return "jungle";
+  return (p.items || []).some((id) => SUPPORT_ITEMS.includes(Number(id))) ? "support" : null;
+}
+
+// Five players of one team -> their five roles. The League client only reports an old lane guess
+// that is wrong for every third player, so the roles come from what each player did in the game:
+// role quest, Smite, support item, then the champion's usual lanes and CS.
+// p.fixed: a role that is already known for certain.
+function lolAssignRoles(team) {
+  if (team.length !== LOL_ROLES.length) return null;
+  const byCs = team.map((p) => Number(p.cs) || 0).sort((a, b) => a - b);
+  const points = team.map((p) => {
+    const proven = lolProvenRole(p);
+    const champ = lolChampionById(p.championId);
+    const lanes = ((champ && champ.lanes) || []).map((l) => String(l).toLowerCase());
+    const csRank = byCs.indexOf(Number(p.cs) || 0); // 0 = least
+    return LOL_ROLES.map((role) => {
+      const lane = lanes.indexOf(role);
+      return (p.fixed === role ? 1000 : 0) + (proven === role ? 100 : 0) + (lane < 0 ? 0 : 6 - Math.min(lane, 4)) + (role === "support" ? (csRank === 0 ? 5 : -2 * csRank) : 0);
+    });
+  });
+  let best = null;
+  const walk = (i, used, sum, roles) => {
+    if (i === team.length) {
+      if (!best || sum > best.sum) best = { sum, roles };
+      return;
+    }
+    LOL_ROLES.forEach((role, r) => {
+      if (!used.includes(role)) walk(i + 1, used.concat(role), sum + points[i][r], roles.concat(role));
+    });
+  };
+  walk(0, [], 0, []);
+  return best.roles;
+}
+
+const LOL_QUEUES = { 420: "Ranked Solo", 440: "Ranked Flex", 710: "Ranked 5s", 450: "ARAM", 0: "Custom", 400: "Normal", 430: "Normal", 480: "Normal", 490: "Normal", 700: "Normal" };
+
+// Bot games and special modes (URF, One for All, Swarm...) have their own names: their numbers do not
+// belong in the averages of normal games. queueId is missing in games saved by older versions.
+function lolQueueLabel(queueId, gameMode, mapId) {
+  const mode = String(gameMode || "").toUpperCase();
+  const id = queueId === undefined || queueId === null ? null : Number(queueId);
+  if (mode === "CHERRY" || (id >= 1700 && id < 1800)) return "Arena";
+  if (id !== null && LOL_QUEUES[id]) return LOL_QUEUES[id];
+  if ((id >= 800 && id <= 899) || (id >= 31 && id <= 33)) return "Co-op vs AI";
+  if (mode === "ARAM" || Number(mapId) === 12) return "ARAM";
+  if ((mode && !["CLASSIC", "SWIFTPLAY"].includes(mode)) || (id >= 4300 && id < 4400)) return "Other modes";
+  return "Normal";
+}
+
 if (typeof window !== "undefined") {
   Object.assign(window, {
+    lolProvenRole, lolAssignRoles, lolQueueLabel,
     lolDdragonVersion, lolChampionById, lolChampionName, lolChampionIconUrl, lolItemIconUrl, lolItemName,
     lolSpellById, lolSpellIconUrl, lolRuneById, lolRuneIconUrl, lolRankCrestUrl, lolPositionIconUrl,
     lolRankedRecord,
@@ -14513,7 +14603,7 @@ function handleAutoUpdateMessage(data) {
 </script>
   <script>
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.2";
+const APP_VERSION = "v0.8.3";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -14618,6 +14708,8 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handlePostGameMessage === "function") handlePostGameMessage(data);
       } else if (data && data.scoutType) {
         if (typeof handleScoutMessage === "function") handleScoutMessage(data);
+      } else if (data && data.overlayPreview) {
+        if (typeof handleOverlayPreview === "function") handleOverlayPreview(data);
       } else if (data && data.buildType) {
         if (typeof handleBuildImportMessage === "function") handleBuildImportMessage(data);
       } else if (data && data.injectType === "build-import") {
@@ -15901,6 +15993,13 @@ const DEFAULT_SETTINGS = {
   overlayEnabled: true, // boolean: overlay in game (Ctrl+Shift+Z)
   overlaySelect: true, // boolean: overlay next to the client in champion select
   overlayLobby: true, // boolean: overlay next to the client in a lobby
+  overlayHidden: ["select.levels"], // parts that are not shown, "place.part" (OVERLAY_PARTS)
+  overlaySize: 100, // percent, 70 to 140
+  overlayOpacity: 100, // percent, 40 to 100
+  overlayAutoHide: 3, // minutes in game before it hides itself, 0: never
+  overlayMouse: true, // boolean: the title bar takes clicks in game
+  overlayHideKey: "Ctrl+Shift+Z",
+  overlayMoveKey: "Ctrl+Shift+X",
 };
 
 let APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS);
@@ -15957,10 +16056,6 @@ function applyAppSettings() {
     animNormal.checked = !animInstant.checked;
   }
 
-  [["settingOverlayEnabled", "overlayEnabled"], ["settingOverlaySelect", "overlaySelect"], ["settingOverlayLobby", "overlayLobby"]].forEach(([id, key]) => {
-    const toggle = document.getElementById(id);
-    if (toggle) toggle.checked = APP_SETTINGS[key] !== false;
-  });
   if (typeof syncOverlaySettings === "function") syncOverlaySettings();
   const autoImportToggle = document.getElementById("settingAutoImportBuilds");
   if (autoImportToggle) autoImportToggle.checked = APP_SETTINGS.autoImportBuilds !== false;
@@ -16091,6 +16186,7 @@ function switchSettingsTab(tabName) {
   if (tabName === "cache" && typeof initCacheSettingsTab === "function") {
     initCacheSettingsTab();
   }
+  if (tabName === "overlay") renderOverlaySettings();
 }
 
 function openSettingsModal() {
@@ -16744,6 +16840,7 @@ let _lobbyPollInterval = null;
 window._lcuLive = false;        // true while the event socket is connected to the client
 window._lcuPhase = "None";      // last gameflow phase (Lobby, ChampSelect, InProgress, ...)
 let _lcuRefreshTimer = null;
+let _lcuRefreshDue = 0;
 
 const LCU_PHASES_WITH_PLAYERS = ["Lobby", "Matchmaking", "ReadyCheck", "ChampSelect", "GameStart", "InProgress", "Reconnect"];
 const LCU_PHASE_LABELS = {
@@ -16765,11 +16862,15 @@ function isLobbyPageActive() {
   return !!(page && page.classList.contains("active"));
 }
 
-// Coalesce bursts of events into one scan (scans look up every player's rank).
+// Coalesce bursts of events into one scan (scans look up every player's rank). A scan that is already
+// due sooner stays: champion select sends events non-stop and would push it back forever.
 function scheduleLobbyRefresh(delayMs) {
   const wanted = isLobbyPageActive() || (typeof overlayNeedsLobby === "function" && overlayNeedsLobby());
   if (!_isLobbyAutoRefresh || !wanted) return;
+  const due = Date.now() + delayMs;
+  if (_lcuRefreshTimer && _lcuRefreshDue <= due) return;
   if (_lcuRefreshTimer) clearTimeout(_lcuRefreshTimer);
+  _lcuRefreshDue = due;
   _lcuRefreshTimer = setTimeout(() => {
     _lcuRefreshTimer = null;
     fetchCurrentLobby(false);
@@ -17047,6 +17148,16 @@ function handleCurrentLobbyResult(data) {
   });
   _currentLobbyData = data;
   renderCurrentLobbyView(data);
+  keepGameFresh(data);
+}
+
+// The client sends no event when loading ends or while the game runs: look again until the game's own
+// player list is there (names of the enemy team), then now and then for the scores on the open page.
+function keepGameFresh(data) {
+  if (!["GameStart", "InProgress", "Reconnect"].includes(window._lcuPhase)) return;
+  const started = data.status === "active" && typeof data.gameTime === "number";
+  if (!started) scheduleLobbyRefresh(4000);
+  else if (isLobbyPageActive()) scheduleLobbyRefresh(30000);
 }
 
 function renderCurrentLobbyView(data) {
@@ -17111,6 +17222,17 @@ function renderCurrentLobbyView(data) {
           </button>
         </div>
       `;
+    }
+    return;
+  }
+
+  if (data.status === "error") {
+    if (statusBadge) statusBadge.innerHTML = `<span class="lobby-badge status-disconnected"><span class="pulse-dot"></span>Not loaded</span>`;
+    if (modeBadge) modeBadge.style.display = "none";
+    contentArea.style.display = "none";
+    if (emptyState) {
+      emptyState.style.display = "flex";
+      emptyState.innerHTML = `<div class="lobby-empty-card"><div class="lobby-empty-title">COULD NOT READ THE LEAGUE CLIENT</div><div class="lobby-empty-desc">${escapeHtml(data.message || "Try again in a moment.")}</div><button class="btn btn-primary btn-sm" onclick="fetchCurrentLobby(true)" style="margin-top:16px;">TRY AGAIN</button></div>`;
     }
     return;
   }
@@ -17183,6 +17305,7 @@ function renderCurrentLobbyView(data) {
   }
 
   // Scout every player's recent games in the background; cards fill in as results arrive.
+  if (typeof ensureBuildForGame === "function") ensureBuildForGame(data);
   if (typeof requestScouting === "function") {
     requestScouting(data);
     if (typeof applyScoutingToCards === "function") applyScoutingToCards();
@@ -17228,7 +17351,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
     wrHtml = wr === null
       ? `<span class="player-rank-wr wr-mid" title="Ranked ${queue}. The client does not share this player's losses."><span class="wr-record">${record.wins} ${soloRecord ? "" : "Flex "}wins</span></span>`
       : `
-      <span class="player-rank-wr ${wr >= 55 ? "wr-high" : wr < 50 ? "wr-low" : "wr-mid"}" title="Ranked ${queue} Win Rate">
+      <span class="player-rank-wr ${{ good: "wr-high", bad: "wr-low" }[winRateTone(wr, record.wins + record.losses)] || "wr-mid"}" title="Ranked ${queue} Win Rate">
         <span class="wr-pct">${wr}% ${soloRecord ? "" : "Flex "}WR</span>
         <span class="wr-record">(${record.wins}W ${record.losses}L)</span>
       </span>
@@ -17372,27 +17495,16 @@ function copyLobbyToDiscord() {
   const enemies = _currentLobbyData.enemies || [];
   let text = `[LoC] **League of Customs - Live Match Intel** (${_currentLobbyData.gameMode || 'Match'})\n\n`;
 
-  text += `[Blue Team] **${_currentLobbyData.allyTeamName || 'Blue Team'}:**\n`;
-  if (allies.length === 0) text += `• (None)\n`;
-  allies.forEach(p => {
-    const name = p.summonerName || p.gameName || 'Summoner';
-    const tag = p.tagLine ? `#${p.tagLine}` : '';
-    const champ = lobbyChampionName(p) || 'Champion';
-    const rank = getRankBadgeData(p.soloTier, p.soloDivision, 0).label;
-    const wr = p.soloWinRate ? ` [${p.soloWinRate}% WR]` : '';
-    text += `• **${name}${tag}** - ${champ} (${rank}${wr})\n`;
-  });
-
-  text += `\n[Red Team] **${_currentLobbyData.enemyTeamName || 'Red Team'}:**\n`;
-  if (enemies.length === 0) text += `• (None)\n`;
-  enemies.forEach(p => {
-    const name = p.summonerName || p.gameName || 'Summoner';
-    const tag = p.tagLine ? `#${p.tagLine}` : '';
-    const champ = lobbyChampionName(p) || 'Champion';
-    const rank = getRankBadgeData(p.soloTier, p.soloDivision, 0).label;
-    const wr = p.soloWinRate ? ` [${p.soloWinRate}% WR]` : '';
-    text += `• **${name}${tag}** - ${champ} (${rank}${wr})\n`;
-  });
+  const line = (p) => {
+    const champ = lobbyChampionName(p) || "Champion";
+    if (p.hiddenByGame) return `• ${champ}\n`;
+    const record = lolRankedRecord(p.soloWins, p.soloLosses);
+    const wr = record && record.winRate !== null ? ` [${record.winRate}% WR]` : "";
+    const rank = p.ranksKnown === false ? "rank not loaded" : getRankBadgeData(p.soloTier, p.soloDivision, 0).label;
+    return `• **${p.summonerName || p.gameName || "Summoner"}${p.tagLine ? `#${p.tagLine}` : ""}** - ${champ} (${rank}${wr})\n`;
+  };
+  const block = (title, list) => `**${title}:**\n${list.map(line).join("") || "• (None)\n"}`;
+  text += block(_currentLobbyData.allyTeamName || "Your team", allies) + "\n" + block(_currentLobbyData.enemyTeamName || "Enemy team", enemies);
 
   if (navigator.clipboard) {
     navigator.clipboard.writeText(text).then(() => {
@@ -17410,6 +17522,10 @@ function copyLobbyToDiscord() {
 // ============================================================================
 
 const BUILD_STATE = {
+  tries: 0, // failed answers in a row; it asks again by itself, see scheduleBuildRetry()
+  retryTimer: null,
+  lane: null, // the lane the build is for, when OP.GG has none for the lane you are in
+  savedDays: null, // age of a saved build, shown while OP.GG does not answer
   champId: 0,
   champKey: null, // OP.GG key, e.g. MONKEY_KING
   position: null, // top | jungle | mid | adc | support
@@ -17594,7 +17710,16 @@ function buildFromOpgg(root) {
   const avg = data.summary && data.summary.average_stats ? data.summary.average_stats : {};
   const spells = data.summoner_spells && data.summoner_spells.ids ? data.summoner_spells.ids.slice(0, 2) : [];
 
+  // Win rate of this champion against the ones it meets most clearly well and badly.
+  const counters = (list) =>
+    (Array.isArray(list) ? list : [])
+      .filter((c) => c && Number(c.champion_id) > 0 && Number(c.my_win_rate) > 0)
+      .slice(0, 3)
+      .map((c) => ({ id: Number(c.champion_id), rate: Math.round(Number(c.my_win_rate) * 100), games: Number(c.play) || 0 }));
+
   return {
+    good: counters(data.strong_counters),
+    bad: counters(data.weak_counters),
     games: avg.play || 0,
     winRate: typeof avg.win_rate === "number" ? avg.win_rate : null,
     pickRate: typeof avg.pick_rate === "number" ? avg.pick_rate : null,
@@ -17661,6 +17786,12 @@ function resetBuildState() {
   BUILD_STATE.build = null;
   BUILD_STATE.error = null;
   BUILD_STATE.importedFor = null;
+  BUILD_STATE.loading = false;
+  BUILD_STATE.tries = 0;
+  BUILD_STATE.lane = null;
+  BUILD_STATE.savedDays = null;
+  clearTimeout(BUILD_STATE.retryTimer);
+  BUILD_STATE.requestId++; // an answer still on its way belongs to the old pick
   renderBuildPanel();
 }
 
@@ -17687,6 +17818,8 @@ function handleMyChampSelect(data) {
     BUILD_STATE.champKey = key;
     BUILD_STATE.position = position;
     BUILD_STATE.mode = mode;
+    BUILD_STATE.lane = null;
+    BUILD_STATE.tries = 0;
     fetchChampionBuild();
   } else {
     renderBuildPanel();
@@ -17694,8 +17827,38 @@ function handleMyChampSelect(data) {
   }
 }
 
+// The app was opened during a game, or champion select was missed: the build for the champion you are on.
+function ensureBuildForGame(data) {
+  if (BUILD_STATE.champId || !data || /loading/i.test(data.gameMode || "") || !["GameStart", "InProgress", "Reconnect"].includes(data.phase)) return;
+  const me = (data.allies || []).concat(data.enemies || []).find((p) => p.isMe);
+  const champ = me && lolChampionById(me.championId);
+  const mode = champ && opggModeFromGameMode(data.gameMode, false);
+  if (!mode) return;
+  BUILD_STATE.champId = Number(champ.key);
+  BUILD_STATE.champKey = opggChampionKey(champ);
+  BUILD_STATE.position = mode === "ranked" ? lcuToOpggPosition(me.assignedPosition || me.role, champ) : "mid";
+  BUILD_STATE.mode = mode;
+  BUILD_STATE.locked = false; // nothing to import any more
+  fetchChampionBuild();
+}
+
+const BUILD_RETRY_MS = [2000, 5000, 10000, 20000, 30000];
+
+// OP.GG did not answer: ask again by itself, as long as the build is still of use.
+function scheduleBuildRetry() {
+  clearTimeout(BUILD_STATE.retryTimer);
+  const asked = BUILD_STATE.requestId;
+  const wait = BUILD_RETRY_MS[Math.min(BUILD_STATE.tries, BUILD_RETRY_MS.length) - 1];
+  BUILD_STATE.retryTimer = setTimeout(() => {
+    const phase = window._lcuPhase;
+    if (asked !== BUILD_STATE.requestId || BUILD_STATE.loading) return;
+    if (phase === "ChampSelect" || (["GameStart", "InProgress", "Reconnect"].includes(phase) && BUILD_STATE.tries < 10)) fetchChampionBuild();
+  }, wait);
+}
+
 function fetchChampionBuild() {
   if (!BUILD_STATE.champKey) return;
+  clearTimeout(BUILD_STATE.retryTimer);
   BUILD_STATE.build = null;
   BUILD_STATE.error = null;
   BUILD_STATE.loading = true;
@@ -17704,7 +17867,7 @@ function fetchChampionBuild() {
   const req = {
     requestId: BUILD_STATE.requestId,
     champion: BUILD_STATE.champKey,
-    position: BUILD_STATE.position,
+    position: BUILD_STATE.lane || BUILD_STATE.position,
     mode: BUILD_STATE.mode,
   };
   try {
@@ -17721,15 +17884,28 @@ function handleChampionBuild(data) {
   BUILD_STATE.loading = false;
   if (!data.ok) {
     BUILD_STATE.error = data.error || "Could not load build.";
+    BUILD_STATE.tries++;
+    scheduleBuildRetry();
     renderBuildPanel();
     return;
   }
   try {
     BUILD_STATE.build = buildFromOpgg(parseOpggToolText(data.text));
     BUILD_STATE.error = null;
+    BUILD_STATE.tries = 0;
+    BUILD_STATE.savedDays = data.savedDays === undefined ? null : Number(data.savedDays);
   } catch (e) {
+    // An unusual lane has no numbers: take the champion's usual one instead.
+    const usual = lcuToOpggPosition("", lolChampionById(BUILD_STATE.champId));
+    if (BUILD_STATE.mode === "ranked" && !BUILD_STATE.lane && usual !== BUILD_STATE.position) {
+      BUILD_STATE.lane = usual;
+      fetchChampionBuild();
+      return;
+    }
     BUILD_STATE.build = null;
     BUILD_STATE.error = "Could not read build data: " + e.message;
+    BUILD_STATE.tries++;
+    scheduleBuildRetry();
   }
   renderBuildPanel();
   maybeAutoImport();
@@ -17772,7 +17948,7 @@ function importCurrentBuild(isAuto) {
     bootsId: b.boots[0] || 0,
     coreItemIds: b.core,
     itemBlocks: blocks,
-    setTitle: `LoC: ${champ.name} ${POSITION_LABELS[BUILD_STATE.position] || ""} (OP.GG)`.trim(),
+    setTitle: `LoC: ${champ.name} ${POSITION_LABELS[BUILD_STATE.lane || BUILD_STATE.position] || ""} (OP.GG)`.trim(),
     skipHover: true,
     replacePageId: 0,
   };
@@ -17845,7 +18021,7 @@ function renderBuildPanel() {
   }
   panel.style.display = "block";
   const icon = lolChampionIconUrl(champ.key);
-  const posLabel = BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.position] || "";
+  const posLabel = BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.lane || BUILD_STATE.position] || "";
   const b = BUILD_STATE.build;
 
   let status = "";
@@ -17875,6 +18051,7 @@ function renderBuildPanel() {
         : "";
     };
     body = `
+      ${BUILD_STATE.savedDays !== null ? `<div class="bi-few">OP.GG does not answer right now. This is the build saved ${BUILD_STATE.savedDays < 1 ? "today" : BUILD_STATE.savedDays === 1 ? "yesterday" : `${BUILD_STATE.savedDays} days ago`}.</div>` : ""}
       ${few ? `<div class="bi-few">Only ${Number(b.games).toLocaleString()} games of ${escapeHtml(champ.name)} ${escapeHtml(posLabel)} on this patch, so treat this build as a hint.</div>` : ""}
       <div class="bi-grid">
         <div class="bi-section">
@@ -17934,6 +18111,7 @@ const SCOUT_STATE = {
   data: {}, // puuid -> { games: [...], platformId, mastery, fetchedAt, error }
   champOf: {}, // puuid -> championId currently picked
   teamOf: {}, // puuid -> "ally" | "enemy"
+  asked: {}, // request number -> the players it asked for
   premadeOf: {}, // puuid -> group number (1, 2, ...)
   requestId: 0,
   queueId: 0, // queue being played (420 ranked solo, 450 ARAM...)
@@ -18072,41 +18250,41 @@ function analyzeScout(games, championId, mastery, queueId) {
   return out;
 }
 
-// Players on the same side who were on the same team in >= 2 of their recent games
-// are almost certainly queuing together.
-function detectPremades(teams, gamesByPuuid) {
+// Players on one team who shared a team in 2+ recent games and never played against each other are
+// almost certainly queuing together. Checked against the players of real games: friends were never on
+// opposite sides, while strangers at high ranks often meet, sometimes together and sometimes not.
+// maxGroup: ranked solo allows two at most.
+const isArenaQueue = (q) => Number(q) >= 1700 && Number(q) < 1800; // its team numbers do not say who played together
+
+function detectPremades(teams, gamesByPuuid, maxGroup = 5) {
   const groupOf = {};
   let nextGroup = 1;
   for (const team of teams) {
     const members = team.filter((pu) => gamesByPuuid[pu] && gamesByPuuid[pu].length);
-    const parent = {};
-    members.forEach((pu) => (parent[pu] = pu));
-    const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
     const sideOf = {};
     members.forEach((pu) => {
       sideOf[pu] = {};
-      gamesByPuuid[pu].forEach((g) => (sideOf[pu][String(g.id)] = g.tm));
+      gamesByPuuid[pu].filter((g) => !isArenaQueue(g.q)).forEach((g) => (sideOf[pu][String(g.id)] = g.tm));
     });
+    const pairs = [];
     for (let i = 0; i < members.length; i++) {
       for (let j = i + 1; j < members.length; j++) {
-        const a = members[i], b = members[j];
-        let together = 0;
-        for (const id of Object.keys(sideOf[a])) {
-          if (sideOf[b][id] !== undefined && sideOf[b][id] === sideOf[a][id]) together++;
-        }
-        if (together >= 2) parent[find(a)] = find(b);
+        const a = sideOf[members[i]], b = sideOf[members[j]];
+        const shared = Object.keys(a).filter((id) => b[id] !== undefined);
+        if (shared.length >= 2 && shared.every((id) => a[id] === b[id])) pairs.push({ a: members[i], b: members[j], games: shared.length });
       }
     }
-    const roots = {};
-    members.forEach((pu) => {
-      const r = find(pu);
-      roots[r] = roots[r] || [];
-      roots[r].push(pu);
+    // The strongest pairs first, so a group that may not grow any more is the most likely one.
+    const groups = members.map((pu) => [pu]);
+    pairs.sort((x, y) => y.games - x.games).forEach((pair) => {
+      const x = groups.find((g) => g.includes(pair.a)), y = groups.find((g) => g.includes(pair.b));
+      if (x === y || x.length + y.length > maxGroup) return;
+      x.push(...y);
+      groups.splice(groups.indexOf(y), 1);
     });
-    Object.values(roots).forEach((grp) => {
-      if (grp.length < 2) return;
+    groups.filter((g) => g.length > 1).forEach((g) => {
       const id = nextGroup++;
-      grp.forEach((pu) => (groupOf[pu] = id));
+      g.forEach((pu) => (groupOf[pu] = id));
     });
   }
   return groupOf;
@@ -18156,6 +18334,7 @@ function requestScouting(lobbyData) {
   if (!want.length) return;
   want.forEach((pu) => SCOUT_STATE.pending.add(pu));
   SCOUT_STATE.requestId++;
+  SCOUT_STATE.asked[SCOUT_STATE.requestId] = want;
   try {
     window.chrome.webview.postMessage("scout-players:" + JSON.stringify({ requestId: SCOUT_STATE.requestId, puuids: want }));
   } catch (e) {
@@ -18163,18 +18342,27 @@ function requestScouting(lobbyData) {
   }
 }
 
+// Both teams, for players whose names the game shows. It is an estimate from public match history.
 function recomputePremades() {
-  const allies = [], enemies = [], games = {};
+  const sides = { ally: [], enemy: [] }, games = {};
   Object.keys(SCOUT_STATE.teamOf).forEach((pu) => {
-    (SCOUT_STATE.teamOf[pu] === "ally" ? allies : enemies).push(pu);
+    sides[SCOUT_STATE.teamOf[pu]].push(pu);
     if (SCOUT_STATE.data[pu]) games[pu] = SCOUT_STATE.data[pu].games || [];
   });
-  SCOUT_STATE.premadeOf = detectPremades([allies, enemies], games);
+  SCOUT_STATE.premadeOf = detectPremades([sides.ally, sides.enemy], games, Number(SCOUT_STATE.queueId) === 420 ? 2 : 5);
+}
+
+function premadeSize(puuid) {
+  const group = SCOUT_STATE.premadeOf[puuid];
+  return group ? Object.keys(SCOUT_STATE.premadeOf).filter((pu) => SCOUT_STATE.premadeOf[pu] === group).length : 0;
 }
 
 function handleScoutMessage(data) {
   if (!data || data.scoutType !== "players") return;
   if (data.queueId !== undefined) SCOUT_STATE.queueId = Number(data.queueId) || 0;
+  // Whoever is missing from the answer (no client, too slow) can be asked for again.
+  (SCOUT_STATE.asked[data.requestId] || []).forEach((pu) => SCOUT_STATE.pending.delete(pu));
+  delete SCOUT_STATE.asked[data.requestId];
   const now = Date.now();
   (data.players || []).forEach((p) => {
     if (!p || !p.puuid) return;
@@ -18223,7 +18411,7 @@ function renderScoutRowHtml(puuid) {
 
   const group = SCOUT_STATE.premadeOf[puuid];
   const tags = scoutTags(a);
-  if (group) tags.unshift({ cls: `premade premade-${((group - 1) % 4) + 1}`, label: `PREMADE ${group}`, title: "Played on the same team in 2+ recent games with another player here" });
+  if (group) tags.unshift({ cls: `premade premade-${((group - 1) % 4) + 1}`, label: `PREMADE ${group}`, title: `Probably queued together (${premadeSize(puuid)} players): on the same team in 2+ recent games, never against each other` });
   const tagHtml = tags.map((t) => `<span class="scout-tag ${t.cls}" title="${escapeHtml(t.title)}">${escapeHtml(t.label)}</span>`).join("");
 
   const recent = (d.games || [])
@@ -18315,12 +18503,6 @@ function normalizeMatchDetails(game) {
   const players = game.participants.map((p) => {
     const st = p.stats || {};
     const id = idents[p.participantId] || {};
-    const tl = p.timeline || {};
-    let role = null;
-    const lane = String(tl.lane || "").toUpperCase();
-    const r = String(tl.role || "").toUpperCase();
-    if (lane === "BOTTOM" || lane === "BOT") role = r === "DUO_SUPPORT" ? "support" : r === "DUO_CARRY" ? "adc" : null;
-    else role = pgPositionFrom(lane);
     return {
       puuid: id.puuid || "",
       name: id.gameName || id.summonerName || "Player",
@@ -18329,7 +18511,7 @@ function normalizeMatchDetails(game) {
       win: st.win !== undefined ? !!st.win : !!teamWin[p.teamId],
       championId: num(p.championId),
       spells: [num(p.spell1Id), num(p.spell2Id)],
-      role,
+      role: null, // the client's old lane guess is too often wrong, see lolAssignRoles()
       k: num(st.kills),
       d: num(st.deaths),
       a: num(st.assists),
@@ -18429,28 +18611,22 @@ function mergeGameSources(eog, game) {
       if (e && !p.subStyle && e.subStyle) p.subStyle = e.subStyle;
     });
   }
-  inferRoles(base.players);
+  if (base.gameMode !== "ARAM" && base.gameMode !== "CHERRY") inferRoles(base.players);
   return base;
 }
 
-// Fill in roles the client did not label: Smite = jungle, then by lane, then the
-// lower-CS bottom player is the support.
+// The end-of-game block names the positions; what is missing comes from the game itself.
 function inferRoles(players) {
   [100, 200].forEach((teamId) => {
     const team = players.filter((p) => p.teamId === teamId);
-    team.forEach((p) => {
-      if (!p.role && p.spells.includes(11)) p.role = "jungle";
+    const known = team.map((p) => p.role).filter(Boolean);
+    if (known.length === 5 && new Set(known).size === 5) return;
+    const distinct = new Set(known).size === known.length;
+    const roles = lolAssignRoles(team.map((p) => Object.assign({}, p, { fixed: distinct ? p.role : null })));
+    team.forEach((p, i) => {
+      if (roles) p.role = roles[i];
+      else p.role = p.role || lolProvenRole(p);
     });
-    const bottomless = team.filter((p) => !p.role);
-    const taken = new Set(team.filter((p) => p.role).map((p) => p.role));
-    if (bottomless.length === 1) {
-      const missing = ROLE_ORDER.filter((r) => !taken.has(r));
-      if (missing.length === 1) bottomless[0].role = missing[0];
-    } else if (bottomless.length === 2 && !taken.has("adc") && !taken.has("support")) {
-      bottomless.sort((a, b) => b.cs - a.cs);
-      bottomless[0].role = "adc";
-      bottomless[1].role = "support";
-    }
   });
 }
 
@@ -18864,6 +19040,7 @@ if (typeof module !== "undefined" && module.exports) {
 // ============================================================================
 
 let _overlayLastJson = "";
+let _overlayLastOptions = "";
 
 const OVERLAY_VIEWS = {
   Lobby: "lobby", Matchmaking: "lobby", ReadyCheck: "lobby",
@@ -18871,6 +19048,42 @@ const OVERLAY_VIEWS = {
   GameStart: "game", InProgress: "game", Reconnect: "game",
 };
 const OVERLAY_SETTINGS = { lobby: "overlayLobby", select: "overlaySelect", game: "overlayEnabled" };
+
+// What can be shown in each place, for the settings page. Hidden parts are in APP_SETTINGS.overlayHidden
+// as "place.part"; everything else is shown.
+const OVERLAY_PARTS = {
+  lobby: [
+    ["form", "Recent form", "Wins and losses of the last games, as small squares."],
+    ["mains", "Most played champions", "The three champions each player plays most."],
+    ["enemies", "Other team", "Both teams of a custom game, instead of only yours."],
+  ],
+  select: [
+    ["record", "Your record", "Your win rate and KDA on the champion you picked."],
+    ["runes", "Runes", "Both trees and the stat shards."],
+    ["spells", "Spells and starting items", ""],
+    ["items", "Items", "Boots, core items and others to choose from."],
+    ["skills", "Skill order", "Which skill to max first."],
+    ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
+    ["matchups", "Matchups", "Who your champion does well and badly against."],
+    ["damage", "Damage types", "How much physical and magic damage both teams have."],
+    ["players", "Teammates", "Rank and champion record, when the game shows their names."],
+  ],
+  game: [
+    ["allies", "Your team", "Rank and record on their champion."],
+    ["enemies", "Enemy team", "Hide one team or both for a narrow overlay."],
+    ["labels", "Labels", "Duo groups, one-trick and streak labels."],
+    ["damage", "Damage types", "How much physical and magic damage each team has."],
+    ["items", "Items", "Starting items, core items and others to choose from."],
+    ["skills", "Skill order", "Which skill to max first."],
+    ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
+    ["matchups", "Matchups", "Who your champion does well and badly against. A frame marks those in this game."],
+  ],
+};
+
+function overlayShows(view, part) {
+  const hidden = typeof APP_SETTINGS !== "undefined" && APP_SETTINGS.overlayHidden;
+  return !(Array.isArray(hidden) && hidden.includes(`${view}.${part}`));
+}
 
 const OVERLAY_TAG_COLORS = { otp: "#c792ea", main: "#e6d3a3", hot: "#3ddc97", cold: "#e8606a", premade: "#4fc3f7" };
 
@@ -18915,8 +19128,9 @@ function overlayChampName(p) {
   return ""; // nothing picked yet
 }
 
-// side: "ally" or "enemy". Who queues together is only shown for your own team.
-function overlayRowFor(p, side) {
+const OVERLAY_GROUP_NAMES = { 2: "DUO", 3: "TRIO", 4: "4 STACK", 5: "5 STACK" };
+
+function overlayRowFor(p) {
   const row = {
     champ: overlayChampName(p),
     name: p.hiddenByGame ? "" : p.gameName || p.summonerName || "",
@@ -18954,8 +19168,8 @@ function overlayRowFor(p, side) {
         row.champWr = Math.round(a.champWinRate * 100);
         if (a.champKda !== null) row.champKda = a.champKda.toFixed(1);
       }
-      const group = side === "enemy" ? 0 : SCOUT_STATE.premadeOf[p.puuid];
-      if (group) row.tags.push({ t: `DUO ${group}`, c: OVERLAY_TAG_COLORS.premade });
+      const group = SCOUT_STATE.premadeOf[p.puuid];
+      if (group) row.tags.push({ t: `${OVERLAY_GROUP_NAMES[premadeSize(p.puuid)] || "DUO"} ${group}`, c: OVERLAY_TAG_COLORS.premade });
       scoutTags(a).forEach((tag) => {
         if (OVERLAY_TAG_COLORS[tag.cls]) row.tags.push({ t: tag.label.replace(" STREAK", ""), c: OVERLAY_TAG_COLORS[tag.cls] });
       });
@@ -18995,7 +19209,8 @@ function overlayDamage(players) {
 // ---------------------------------------------------------------------------
 // Your build
 // ---------------------------------------------------------------------------
-function overlayBuild() {
+// view: only the parts that are switched on there. enemies: to mark the matchups that are in this game.
+function overlayBuild(view = "select", players = {}) {
   if (typeof BUILD_STATE === "undefined" || !BUILD_STATE.build || !BUILD_STATE.champId) return null;
   const b = BUILD_STATE.build;
   const runes = b.runes || {};
@@ -19006,7 +19221,7 @@ function overlayBuild() {
     champ: lolChampionName(BUILD_STATE.champId),
     icon: lolChampionIconUrl(BUILD_STATE.champId),
     role: BUILD_STATE.mode === "aram" ? "ARAM" : BUILD_STATE.mode === "urf" ? "URF" : POSITION_LABELS[BUILD_STATE.position] || "",
-    source: `Popular on OP.GG, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
+    source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `Popular on OP.GG, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
     status: imported ? "Runes, spells and items imported"
       : BUILD_STATE.importing ? "Importing..."
       : BUILD_STATE.locked ? (buildImportEnabled() ? "" : "Import it from Current Lobby")
@@ -19023,14 +19238,55 @@ function overlayBuild() {
     options: (b.situational || []).slice(0, 5).map(lolItemIconUrl),
     skills: letters(b.skillMax, 3),
     order: letters(b.skillOrder, 18),
+    good: overlayMatchups(b.good, players.enemies),
+    bad: overlayMatchups(b.bad, players.enemies),
   };
-  return build.core.length || build.skills.length ? build : null;
+  if (!build.core.length && !build.skills.length) return null;
+  const show = (part) => overlayShows(view, part);
+  const clear = (...keys) => keys.forEach((k) => (build[k] = Array.isArray(build[k]) ? [] : ""));
+  if (view === "game") {
+    clear("runes", "tree", "second", "shards", "spells", "status"); // chosen already
+    if (!show("items")) clear("start");
+  } else {
+    if (!show("runes")) clear("runes", "tree", "second", "shards");
+    if (!show("spells")) clear("spells", "start");
+    if (show("record")) Object.assign(build, overlayMyRecord(players.me));
+  }
+  if (!show("items")) clear("core", "boots", "options");
+  if (!show("skills")) clear("skills");
+  if (!show("levels")) clear("order");
+  if (!show("matchups")) clear("good", "bad");
+  // In game a champion's name alone is not worth a panel.
+  const used = ["start", "core", "skills", "order", "good", "bad"].some((k) => build[k].length);
+  return view === "game" && !used ? null : build;
+}
+
+function overlayMatchups(list, enemies) {
+  return (list || []).map((c) => ({
+    icon: lolChampionIconUrl(c.id),
+    rate: c.rate,
+    here: (enemies || []).some((p) => Number(p.championId) === c.id),
+  }));
+}
+
+// Your own games on the pick, out of the recent ones the app already has.
+function overlayMyRecord(me) {
+  const scout = me && typeof SCOUT_STATE !== "undefined" ? SCOUT_STATE.data[me.puuid] : null;
+  if (!scout) return {};
+  const a = analyzeScout(scout.games, BUILD_STATE.champId, scout.mastery, SCOUT_STATE.queueId);
+  if (!a.games) return {};
+  if (!a.champGames) return { mine: `Not in your last ${a.games} ${a.games === 1 ? "game" : "games"}` };
+  return {
+    mine: `your ${a.champGames} ${a.champGames === 1 ? "game" : "games"}${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""}`,
+    mineRate: Math.round(a.champWinRate * 100),
+    mineGames: a.champGames,
+  };
 }
 
 function overlaySelectNote() {
   if (typeof BUILD_STATE === "undefined" || BUILD_STATE.build) return "";
   if (!BUILD_STATE.champId) return "Pick a champion to see its build";
-  if (BUILD_STATE.error) return `No build found for ${lolChampionName(BUILD_STATE.champId)}`;
+  if (BUILD_STATE.error) return `OP.GG does not answer, trying again...`;
   return BUILD_STATE.loading ? `Loading the ${lolChampionName(BUILD_STATE.champId)} build...` : "";
 }
 
@@ -19046,15 +19302,31 @@ function overlayModel(view, data) {
     title: { lobby: { Matchmaking: "In queue", ReadyCheck: "Match found" }[window._lcuPhase] || "Lobby", select: "Champion select", game: "" }[view],
     allyTitle: view !== "lobby" ? "Your team" : custom ? "Blue team" : "Your party",
     enemyTitle: view === "lobby" ? "Red team" : "Enemy team",
-    allies: allies.map((p) => overlayRowFor(p, "ally")),
-    enemies: enemies.map((p) => overlayRowFor(p, "enemy")),
-    build: view === "lobby" ? null : overlayBuild(),
+    allies: allies.map(overlayRowFor),
+    enemies: enemies.map(overlayRowFor),
+    build: view === "lobby" ? null : overlayBuild(view, { me: allies.find((p) => p.isMe), enemies }),
   };
-  if (view === "select") {
+  const show = (part) => overlayShows(view, part);
+  const rows = model.allies.concat(model.enemies);
+  if (view === "lobby") {
+    if (!show("form")) rows.forEach((r) => (r.form = ""));
+    if (!show("mains")) rows.forEach((r) => (r.mains = []));
+    if (!show("enemies")) model.enemies = [];
+    return model;
+  }
+  if (show("damage")) {
     model.allyDamage = overlayDamage(allies);
     model.enemyDamage = overlayDamage(enemies);
-    model.note = overlaySelectNote();
   }
+  if (view === "select") {
+    model.note = overlaySelectNote();
+    if (!show("players")) model.allies = model.enemies = [];
+    else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // already on top
+    return model;
+  }
+  if (!show("labels")) rows.forEach((r) => (r.tags = []));
+  if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
+  if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
   return model;
 }
 
@@ -19073,16 +19345,254 @@ function pushOverlayModel() {
 
 function syncOverlaySettings() {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
-  const on = {};
-  Object.keys(OVERLAY_SETTINGS).forEach((view) => (on[view] = overlayOn(view)));
+  const s = APP_SETTINGS;
+  const options = { mouse: s.overlayMouse !== false, size: s.overlaySize, opacity: s.overlayOpacity, autoHide: s.overlayAutoHide, hideKey: s.overlayHideKey, moveKey: s.overlayMoveKey };
+  Object.keys(OVERLAY_SETTINGS).forEach((view) => (options[view] = overlayOn(view)));
+  const json = JSON.stringify(options);
   try {
-    window.chrome.webview.postMessage("overlay-settings:" + JSON.stringify(on));
+    if (json !== _overlayLastOptions) window.chrome.webview.postMessage("overlay-settings:" + json);
+    _overlayLastOptions = json;
   } catch (e) {}
   pushOverlayModel();
   if (typeof scheduleLobbyRefresh === "function" && overlayNeedsLobby()) scheduleLobbyRefresh(300);
 }
 
 if (typeof window !== "undefined") Object.assign(window, { pushOverlayModel, syncOverlaySettings });
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Settings > Overlay
+// Which parts the overlay shows in each place, how it looks and its keys. The
+// picture is drawn by the overlay itself, with example players.
+// ============================================================================
+
+const OVERLAY_PLACES = [
+  ["game", "In game", "Shown on the loading screen and in the first minutes."],
+  ["select", "Champion select", "Shown next to the League client while you pick."],
+  ["lobby", "Lobby", "Shown next to the League client: your party before the game."],
+];
+
+const OVS = { place: "game", listening: null, previewId: 0, timer: null };
+
+function setOverlaySetting(key, value) {
+  APP_SETTINGS[key] = value;
+  saveAppSettings();
+  syncOverlaySettings();
+  requestOverlayPreview();
+}
+
+function setOverlayPart(place, part, on) {
+  const id = `${place}.${part}`;
+  const hidden = (APP_SETTINGS.overlayHidden || []).filter((x) => x !== id);
+  setOverlaySetting("overlayHidden", on ? hidden : hidden.concat(id));
+}
+
+function setOverlayPlace(place) {
+  OVS.place = place;
+  renderOverlaySettings();
+}
+
+function ovsToggle(label, desc, checked, onchange) {
+  return `<label class="stg-row is-toggle">
+    <span class="stg-text"><span class="stg-label">${label}</span>${desc ? `<span class="stg-desc">${desc}</span>` : ""}</span>
+    <span class="toggle-switch"><input type="checkbox" onchange="${onchange}" ${checked ? "checked" : ""} /><span class="toggle-slider"></span></span>
+  </label>`;
+}
+
+function ovsRange(label, desc, key, min, max) {
+  const value = Number(APP_SETTINGS[key]) || 100;
+  return `<div class="stg-row">
+    <div class="stg-text"><span class="stg-label">${label}</span><span class="stg-desc">${desc}</span></div>
+    <div class="ovs-range"><input type="range" min="${min}" max="${max}" step="5" value="${value}" aria-label="${label}"
+      oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="setOverlaySetting('${key}', Number(this.value))" /><output>${value}%</output></div>
+  </div>`;
+}
+
+function ovsKey(label, key) {
+  return `<div class="stg-row">
+    <div class="stg-text"><span class="stg-label">${label}</span></div>
+    <button type="button" class="stg-btn ovs-key${OVS.listening === key ? " is-listening" : ""}" onclick="listenOverlayKey('${key}')">${OVS.listening === key ? "Press the keys..." : escapeHtml(APP_SETTINGS[key])}</button>
+  </div>`;
+}
+
+function renderOverlaySettings() {
+  const set = (id, html) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  };
+  const place = OVERLAY_PLACES.find((p) => p[0] === OVS.place);
+  const setting = OVERLAY_SETTINGS[OVS.place];
+  const on = APP_SETTINGS[setting] !== false;
+  set("ovsPlaces", OVERLAY_PLACES.map(([id, label]) =>
+    `<label><input type="radio" name="ovsPlace" onchange="setOverlayPlace('${id}')" ${id === OVS.place ? "checked" : ""} /><span>${label}</span></label>`).join(""));
+  set("ovsParts",
+    ovsToggle(`Overlay: ${place[1].toLowerCase()}`, place[2], on, `setOverlaySetting('${setting}', this.checked); renderOverlaySettings()`) +
+    `<div class="ovs-parts${on ? "" : " is-off"}">${OVERLAY_PARTS[OVS.place].map(([part, label, desc]) =>
+      ovsToggle(label, desc, overlayShows(OVS.place, part), `setOverlayPart('${OVS.place}', '${part}', this.checked)`)).join("")}</div>`);
+  const hide = Number(APP_SETTINGS.overlayAutoHide);
+  set("ovsLook",
+    ovsRange("Size", "It also grows with the game's resolution.", "overlaySize", 70, 140) +
+    ovsRange("Opacity", "Lower lets more of the game show through.", "overlayOpacity", 40, 100) +
+    `<div class="stg-row">
+      <div class="stg-text"><span class="stg-label">Hide in game after</span><span class="stg-desc">Bring it back with its key at any time.</span></div>
+      <div class="stg-segment" role="radiogroup" aria-label="Hide in game after">${[[1, "1 min"], [3, "3 min"], [10, "10 min"], [0, "Never"]].map(([min, label]) =>
+        `<label><input type="radio" name="ovsAutoHide" onchange="setOverlaySetting('overlayAutoHide', ${min})" ${hide === min ? "checked" : ""} /><span>${label}</span></label>`).join("")}</div>
+    </div>`);
+  set("ovsControls",
+    ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow and hide it with the X. Clicks go through the rest of it to the game.",
+      APP_SETTINGS.overlayMouse !== false, "setOverlaySetting('overlayMouse', this.checked)") +
+    ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey"));
+  requestOverlayPreview();
+}
+
+// ---------------------------------------------------------------------------
+// Keys
+// ---------------------------------------------------------------------------
+const OVERLAY_PLAIN_KEYS = ["Insert", "Delete", "Home", "End", "PageUp", "PageDown"];
+
+// The key of a keydown event as text ("Ctrl+Shift+Z"), "" while only Ctrl, Alt or Shift are down,
+// null when it cannot be used. Reads the physical key, so it works with an Arabic layout too.
+function overlayKeyText(e) {
+  if (["Control", "Shift", "Alt", "Meta", "AltGraph"].includes(e.key)) return "";
+  const m = /^(?:Key([A-Z])|Digit([0-9])|(F(?:[1-9]|1[0-2])))$/.exec(e.code || "");
+  const name = m ? m[1] || m[2] || m[3] : OVERLAY_PLAIN_KEYS.includes(e.code) ? e.code : null;
+  if (!name || e.metaKey) return null;
+  if (m && !m[3] && !e.ctrlKey && !e.altKey) return null; // a bare letter is typed in chat and casts spells
+  return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", name].filter(Boolean).join("+");
+}
+
+function listenOverlayKey(key) {
+  OVS.listening = OVS.listening === key ? null : key;
+  renderOverlaySettings();
+}
+
+function onOverlayKeyDown(e) {
+  if (!OVS.listening) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const key = OVS.listening;
+  if (e.key !== "Escape") {
+    const text = overlayKeyText(e);
+    if (text === "") return;
+    if (text === null) return showToast("Use Ctrl or Alt with a letter or number, or F1 to F12", "error");
+    const other = key === "overlayHideKey" ? "overlayMoveKey" : "overlayHideKey";
+    if (APP_SETTINGS[other] === text) return showToast("The other action already uses these keys", "error");
+    setOverlaySetting(key, text);
+  }
+  OVS.listening = null;
+  renderOverlaySettings();
+}
+
+// ---------------------------------------------------------------------------
+// Preview
+// ---------------------------------------------------------------------------
+function overlayExampleModel(view) {
+  const show = (part) => overlayShows(view, part);
+  const tag = (t, c) => ({ t, c: OVERLAY_TAG_COLORS[c] });
+  const row = (id, name, tier, division, role, champWr, champGames, champKda, form, mains, tags, isMe) => ({
+    champ: view === "lobby" ? "" : lolChampionName(id), name, isMe: !!isMe, games: 20, wr: champWr, champGames: view === "lobby" ? 0 : champGames, champWr, champKda, form, tags: tags || [],
+    rank: `${tier} ${division}`, crest: overlayCrestUrl(tier), role: overlayRoleUrl(role),
+    icon: view === "lobby" ? "" : lolChampionIconUrl(id), mains: view === "lobby" ? mains.map(lolChampionIconUrl) : [],
+  });
+  const allies = [
+    row(122, "Example 1", "Gold", "II", "TOP", 58, 12, "2.4", "WWLWWLWL", [122, 86, 24]),
+    row(64, "Example 2", "Silver", "I", "JUNGLE", 50, 8, "2.9", "LWLWWLLW", [64, 11, 121]),
+    row(166, "You", "Gold", "III", "MIDDLE", 64, 14, "3.2", "WWWLWWLW", [166, 7, 103], [], true),
+    row(222, "Example 3", "Platinum", "IV", "BOTTOM", 55, 11, "2.7", "WLWWLWLW", [222, 51, 81], [tag("DUO 1", "premade")]),
+    row(412, "Example 4", "Gold", "I", "UTILITY", 47, 17, "3.0", "LLWWLWWL", [412, 53, 89], [tag("DUO 1", "premade")]),
+  ];
+  const enemies = [
+    row(86, "Example 5", "Gold", "IV", "TOP", 44, 9, "1.9", "LWLLWLWL", [86, 122, 54]),
+    row(121, "Example 6", "Emerald", "IV", "JUNGLE", 71, 14, "4.1", "WWWWLWWW", [121, 64, 107], [tag("HOT", "hot")]),
+    row(157, "Example 7", "Diamond", "IV", "MIDDLE", 61, 18, "2.8", "WLWWWLWL", [157, 777, 238], [tag("ONE TRICK", "otp")]),
+    row(51, "Example 8", "Silver", "II", "BOTTOM", 50, 6, "2.2", "LWWLLWWL", [51, 222, 202]),
+    row(99, "Example 9", "Gold", "II", "UTILITY", 53, 15, "3.4", "WLLWWWLW", [99, 101, 143]),
+  ];
+  const model = { view, title: { lobby: "Lobby", select: "Champion select", game: "" }[view], allies, enemies: view === "select" ? [] : enemies, build: null };
+  if (view === "lobby") {
+    Object.assign(model, { allyTitle: "Blue team", enemyTitle: "Red team" });
+    if (!show("form")) allies.concat(enemies).forEach((r) => (r.form = ""));
+    if (!show("mains")) allies.concat(enemies).forEach((r) => (r.mains = []));
+    if (!show("enemies")) Object.assign(model, { allyTitle: "Your party", enemies: [] });
+    model.allies = allies.slice(1, 4);
+    model.enemies = model.enemies.slice(0, 2);
+    return model;
+  }
+  // The real function draws the build, from an example one.
+  const saved = Object.assign({}, BUILD_STATE);
+  try {
+    Object.assign(BUILD_STATE, {
+      champId: 166, champKey: "AKSHAN", position: "mid", lane: null, mode: "ranked", locked: false, importing: false, importedFor: null, savedDays: null,
+      build: {
+        games: 92092, runes: { primary: [8005, 8009, 9104, 8017], secondaryTreeId: 8200, secondary: [8233, 8236], shards: [5005, 5008, 5011] },
+        spells: [4, 14], starter: [1055, 2003], boots: [3006], core: [6676, 3031, 3036], situational: [3094, 3026, 3072, 6672], skillMax: ["Q", "E", "W"],
+        skillOrder: ["E", "Q", "Q", "W", "Q", "R", "Q", "E", "Q", "E", "R", "E", "E", "W", "W"],
+        good: [{ id: 81, rate: 56 }, { id: 268, rate: 55 }, { id: 517, rate: 54 }], bad: [{ id: 157, rate: 42 }, { id: 115, rate: 43 }, { id: 8, rate: 44 }],
+      },
+    });
+    model.build = overlayBuild(view, { enemies: view === "game" ? [{ championId: 157 }] : [] });
+  } finally {
+    Object.assign(BUILD_STATE, saved);
+  }
+  if (show("damage")) Object.assign(model, { allyDamage: { p: 4, m: 1, x: 0 }, enemyDamage: { p: 3, m: 1, x: 1 } });
+  if (view === "select") {
+    if (model.build && show("record")) Object.assign(model.build, { mine: "your 14 games, 3.2 KDA", mineRate: 64, mineGames: 14 });
+    model.allies = show("players") ? allies.slice(3) : [];
+    return model;
+  }
+  if (!show("labels")) allies.concat(enemies).forEach((r) => (r.tags = []));
+  if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
+  if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
+  return model;
+}
+
+function requestOverlayPreview() {
+  const box = document.getElementById("ovsPreview");
+  if (!box) return;
+  if (APP_SETTINGS[OVERLAY_SETTINGS[OVS.place]] === false) {
+    OVS.previewId++;
+    box.innerHTML = "<p>The overlay is off here.</p>";
+    return;
+  }
+  clearTimeout(OVS.timer);
+  OVS.timer = setTimeout(() => {
+    if (!(window.chrome && window.chrome.webview)) return;
+    const hint = `${APP_SETTINGS.overlayHideKey} hide     ${APP_SETTINGS.overlayMoveKey} move`;
+    window.chrome.webview.postMessage("overlay-preview:" + JSON.stringify({ id: ++OVS.previewId, hint, model: overlayExampleModel(OVS.place) }));
+  }, 80);
+}
+
+function handleOverlayPreview(data) {
+  const box = document.getElementById("ovsPreview");
+  if (!box || data.overlayPreview !== OVS.previewId || !/^data:image\/png;base64,/.test(data.src)) return;
+  const img = document.createElement("img");
+  img.alt = "Example of the overlay";
+  img.src = data.src;
+  img.style.opacity = (Number(APP_SETTINGS.overlayOpacity) || 100) / 100;
+  box.replaceChildren(img);
+}
+
+function sendOverlayCommand(command, done) {
+  try {
+    window.chrome.webview.postMessage(command);
+    showToast(done, "success");
+  } catch (e) {}
+}
+
+function showOverlayNow() {
+  const active = typeof overlayView === "function" && overlayView();
+  sendOverlayCommand("overlay-show", active ? "The overlay is back" : "It shows in your next lobby, champion select or game");
+}
+
+function resetOverlayPosition() {
+  sendOverlayCommand("overlay-reset", "The overlay is back at its usual place");
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", onOverlayKeyDown, true);
+  Object.assign(window, { renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
+}
 
 </script>
   <script>
@@ -40710,8 +41220,10 @@ function isRemakeMatch(m) {
 }
 
 function isRiftMatch(m) {
-  return m.queue !== "ARAM" && m.queue !== "Arena" && m.map !== "Howling Abyss";
+  return !["ARAM", "Arena", "Co-op vs AI", "Other modes"].includes(m.queue) && m.map !== "Howling Abyss";
 }
+
+const isBotMatch = (m) => m.queue === "Co-op vs AI";
 
 function normalizeStatsRole(position) {
   const p = String(position || "").toUpperCase().trim();
@@ -40719,6 +41231,32 @@ function normalizeStatsRole(position) {
   if (p === "BOTTOM" || p === "BOT") return "ADC";
   if (p === "UTILITY" || p === "SUPP") return "SUPPORT";
   return STATS_ROLES.includes(p) ? p : null;
+}
+
+// Gives every player of a Summoner's Rift game a role where Riot's own is missing or cannot be trusted.
+// read(p) -> { championId, spells, items, questItem, cs }, own: the row whose role is certain.
+function fillTeamRoles(players, trusted, read, own, ownRole) {
+  [100, 200].forEach((teamId) => {
+    const team = players.filter((p) => p.teamId === teamId);
+    const roles = team.map((p) => normalizeStatsRole(p.role || p.position));
+    if (trusted && new Set(roles.filter(Boolean)).size === 5) return;
+    // Without the summoner spells there is no telling who the jungler was.
+    if (team.length !== 5 || !team.every((p) => (p.spells || []).length)) return;
+    const found = lolAssignRoles(team.map((p) => Object.assign(read(p), { fixed: p === own ? ownRole : null })));
+    if (found) team.forEach((p, i) => (p[p.role !== undefined ? "role" : "position"] = found[i].toUpperCase()));
+  });
+}
+
+function fillMatchRoles(m) {
+  if (!isRiftMatch(m) || m.queue === undefined) return;
+  const fromClient = m.source === "client";
+  const players = Array.isArray(m.participants) ? m.participants : [];
+  const mine = players.find((p) => Number(p.championId) === Number(m.championId) && p.kills === m.kills && p.deaths === m.deaths && p.assists === m.assists);
+  const known = fromClient ? null : normalizeStatsRole(m.position);
+  if (players.length === 10) fillTeamRoles(players, !fromClient, (p) => p, mine, known && known.toLowerCase());
+  if (!fromClient) return;
+  const proven = lolProvenRole({ questItem: m.questItem, items: m.items, spells: [m.spell1Id, m.spell2Id] });
+  m.position = (mine && normalizeStatsRole(mine.position)) || (proven || "").toUpperCase();
 }
 
 // Kills of the player's team in one game, or null when the players are not known.
@@ -40790,10 +41328,14 @@ function tallyCsPerMin(t) {
 // matches: newest first. Remakes are only counted in .remakes.
 function summarizeMatches(matches, puuid) {
   const list = matches || [];
-  const real = list.filter((m) => !isRemakeMatch(m));
+  // Games against bots are not counted next to real ones, only when they are all there is.
+  const onlyBots = list.length > 0 && list.every(isBotMatch);
+  const played = list.filter((m) => !isRemakeMatch(m));
+  const real = onlyBots ? played : played.filter((m) => !isBotMatch(m));
   const out = {
+    bots: played.length - real.length,
     total: emptyTally(),
-    remakes: list.length - real.length,
+    remakes: list.length - played.length,
     games: real,
     roles: {},
     roleGames: 0,
@@ -40880,7 +41422,7 @@ function playstyleBadges(s) {
 const STATS_ROLE_NAMES = { TOP: "Top", JUNGLE: "Jungle", MID: "Mid", ADC: "Bot", SUPPORT: "Support" };
 const STATS_ROLE_ICON_KEYS = { TOP: "top", JUNGLE: "jungle", MID: "middle", ADC: "bottom", SUPPORT: "utility" };
 const STATS_QUEUES = [
-  ["SOLO", "Ranked Solo"], ["FLEX", "Ranked Flex"], ["FIVES", "Ranked 5s"], ["NORMAL", "Normal"], ["ARAM", "ARAM"], ["ARENA", "Arena"], ["CUSTOM", "Custom"],
+  ["SOLO", "Ranked Solo"], ["FLEX", "Ranked Flex"], ["FIVES", "Ranked 5s"], ["NORMAL", "Normal"], ["ARAM", "ARAM"], ["ARENA", "Arena"], ["OTHER", "Other modes"], ["BOTS", "Co-op vs AI"], ["CUSTOM", "Custom"],
 ];
 
 const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
@@ -40943,6 +41485,7 @@ function renderProfileStats() {
   const notes = [plural(t.games, "game")];
   if (oldest) notes.push("since " + new Date(oldest).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
   if (s.remakes) notes.push(`${plural(s.remakes, "remake")} not counted`);
+  if (s.bots) notes.push(`${plural(s.bots, "bot game")} not counted`);
 
   const row = (label, value, hint) =>
     `<div class="stats-metric-row"${hint ? ` title="${escapeHtml(hint)}"` : ""}><span class="stats-metric-lbl">${label}</span><span class="stats-metric-val">${value}</span></div>`;
@@ -41800,6 +42343,10 @@ function matchPlayers(m, detail) {
     if (!me.runes) me.runes = m.runes || null;
     me.role = me.role || normalizeStatsRole(m.position);
   }
+  if (players.length === 10 && isRiftMatch(m)) {
+    const own = normalizeStatsRole(m.position);
+    fillTeamRoles(players, !(detail && detail.source === "client"), (p) => p, mine[0], own && own.toLowerCase());
+  }
   return players;
 }
 
@@ -42402,15 +42949,14 @@ function parseMatchId(text, region) {
 }
 
 function matchQueueName(queueId, mode, mapId) {
-  const known = { 420: "Ranked Solo", 440: "Ranked Flex", 710: "Ranked 5s", 450: "ARAM", 0: "Custom" }[queueId];
-  if (mode === "CHERRY") return "Arena";
-  return known || (mode === "ARAM" || mapId === 12 ? "ARAM" : "Normal");
+  return lolQueueLabel(queueId, mode, mapId);
 }
 
 // A full scoreboard -> the same shape as a game of the list, seen by the profile's player when they
 // played in it, else by the first winner (viewedAs).
 function matchFromDetail(id, data, profile) {
-  const rows = matchPlayers({ participants: [] }, data);
+  const queue = matchQueueName(data.queueId, data.gameMode, data.mapId);
+  const rows = matchPlayers({ participants: [], queue }, data);
   if (!rows.length) return null;
   const same = (a, b) => !!a && String(a).toLowerCase() === String(b || "").toLowerCase();
   const own = profile && (rows.find((p) => p.puuid && p.puuid === profile.puuid) || rows.find((p) => same(p.name, profile.gameName) && same(p.tag, profile.tagLine)));
@@ -42419,7 +42965,7 @@ function matchFromDetail(id, data, profile) {
     gameId: id,
     createdAt: data.gameCreation ? new Date(data.gameCreation).toISOString() : "",
     durationSec: data.gameDuration || 0,
-    queue: matchQueueName(data.queueId, data.gameMode, data.mapId),
+    queue,
     queueId: data.queueId,
     gameType: data.gameMode || "CLASSIC",
     map: data.mapId === 12 ? "Howling Abyss" : "Summoner's Rift",
@@ -42459,6 +43005,10 @@ function finishMatchSearch(data) {
   find.match = data ? matchFromDetail(find.id, data, currentProfileData) : null;
   find.status = find.match ? "found" : "failed";
   if (find.match) fillMatchChampionNames(find.match);
+  if (find.match && isCustomMatch(find.match) && (find.match.viewedAs || !ownsProfile(currentProfileData))) {
+    find.match = null;
+    find.status = "private";
+  }
   renderMatchCards();
   if (find.match) toggleMatch(find.id);
 }
@@ -42480,6 +43030,8 @@ function renderMatchFindNote() {
     ? `Looking for ${find.id}...`
     : find.status === "failed"
       ? `No game was found with the ID ${find.id}.`
+      : find.status === "private"
+      ? `${find.id} is a custom game of other players. Riot only lets apps show those to the players themselves.`
       : seen
         ? `${find.id}: this player was not in it, so it is shown as ${seen.name} played it.`
         : `Showing ${find.id}.`;
@@ -42513,7 +43065,7 @@ const MATCH_RATINGS = {
 
 const hasRatingData = (m) => Array.isArray(m.participants) && m.participants.length >= 4 && m.participants.every((p) => typeof p.visionScore === "number");
 // Remakes, Arena and games given up in the first minutes say nothing about how somebody played.
-const isRateable = (m) => m.queue !== "Arena" && !isRemakeMatch(m) && !(matchSeconds(m) > 0 && matchSeconds(m) < RATING_MIN_SECONDS);
+const isRateable = (m) => m.queue !== "Arena" && !isBotMatch(m) && !isRemakeMatch(m) && !(matchSeconds(m) > 0 && matchSeconds(m) < RATING_MIN_SECONDS);
 
 // { score, rank, badge, total } of the profile's owner in a saved game, or null.
 function matchRating(m) {
@@ -43515,19 +44067,31 @@ function matchSignature(m) {
 // or the same champion would show up twice in the statistics.
 function fillMatchChampionNames(m) {
   if (!m) return m;
-  // Arena (game mode CHERRY) has changed queue ids; saved games may carry it as "Normal".
-  if (m.gameType === "CHERRY") m.queue = "Arena";
-  if (m.queueId === 710) m.queue = "Ranked 5s";
   if (typeof lolChampionById !== "function") return m;
+  // Saved games may carry the name an older version gave the queue. OP.GG games have neither number nor mode.
+  if (m.gameType || typeof m.queueId === "number") {
+    const label = lolQueueLabel(m.queueId, m.gameType, m.map === "Howling Abyss" ? 12 : 11);
+    if (typeof m.queueId === "number" || label !== "Normal") m.queue = label;
+  }
   [m].concat(m.participants || []).forEach((p) => {
     const champ = p && p.championId ? lolChampionById(p.championId) : null;
     if (champ) p.championName = champ.name;
   });
+  if (typeof fillMatchRoles === "function") fillMatchRoles(m);
   return m;
 }
 
 // Merges new games into allLoadedMatches (newest first). Returns how many were really new.
+// Riot policy: custom games are only shown to the player they belong to. Those of anyone else stay out
+// of the list, and come back if the profile turns out to be yours (withheldCustoms).
+let withheldCustoms = [];
+
+function isCustomMatch(m) {
+  return m.queueId === 0 || m.queue === "Custom";
+}
+
 function mergeLoadedMatches(list) {
+  const mine = ownsProfile(currentProfileData);
   (list || []).forEach(fillMatchChampionNames);
   const isRiotId = (id) => /^[A-Z]+\d*_\d+$/.test(id || "");
   const ids = new Map(allLoadedMatches.filter((m) => m.gameId).map((m) => [m.gameId, m]));
@@ -43535,6 +44099,10 @@ function mergeLoadedMatches(list) {
   let added = 0;
   (list || []).forEach((m) => {
     if (!m) return;
+    if (!mine && isCustomMatch(m)) {
+      withheldCustoms.push(m);
+      return;
+    }
     const known = m.gameId && ids.get(m.gameId);
     if (known) {
       // The same game, read again with the role quest slot, all runes, its queue and Riot's remake mark.
@@ -43636,6 +44204,7 @@ function renderProfileMatches(matches) {
   if (!container) return;
 
   allLoadedMatches = [];
+  withheldCustoms = [];
   matchesBusy = false;
   skippedMatchPages = 0;
   mergeLoadedMatches(matches || []);
@@ -44210,6 +44779,30 @@ function isMyProfile(p) {
   );
 }
 
+// Accounts the client was signed in to on this PC: they stay yours while the client is closed.
+const MY_ACCOUNTS_KEY = "loc_my_accounts";
+
+function myAccounts() {
+  try {
+    const list = JSON.parse(localStorage.getItem(MY_ACCOUNTS_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function rememberMyAccount(puuid) {
+  const list = myAccounts();
+  if (!puuid || list.includes(puuid)) return;
+  try {
+    localStorage.setItem(MY_ACCOUNTS_KEY, JSON.stringify([puuid, ...list].slice(0, 20)));
+  } catch (e) {}
+}
+
+function ownsProfile(p) {
+  return isMyProfile(p) || !!(p && p.puuid && myAccounts().includes(p.puuid));
+}
+
 function openMyProfile(force = true) {
   if (!_lcuMe) {
     showToast("Open the League client to use your own profile");
@@ -44240,6 +44833,11 @@ function handleLcuMe(data) {
   }
   _lcuMeRetries = 0;
   _lcuMe = { gameName: data.gameName, tagLine: data.tagLine, puuid: data.puuid, region: data.region };
+  rememberMyAccount(data.puuid);
+  if (withheldCustoms.length && ownsProfile(currentProfileData) && mergeLoadedMatches(withheldCustoms.splice(0))) {
+    renderMatchCards();
+    renderProfileStats();
+  }
   if (typeof updateSettingsLcuStatus === "function") updateSettingsLcuStatus();
   if (btn) {
     btn.style.display = "";

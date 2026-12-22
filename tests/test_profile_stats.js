@@ -13,6 +13,25 @@ const game = (o) => ({
 });
 const many = (count, o) => Array.from({ length: count }, () => game(o));
 
+// Queues by Riot's queue id. Bot games and special modes are not normal games.
+[[420, "CLASSIC", 11, "Ranked Solo"], [440, "CLASSIC", 11, "Ranked Flex"], [450, "ARAM", 12, "ARAM"], [1700, "CHERRY", 30, "Arena"], [480, "SWIFTPLAY", 11, "Normal"], [400, "CLASSIC", 11, "Normal"],
+  [870, "CLASSIC", 11, "Co-op vs AI"], [900, "URF", 11, "Other modes"], [0, "CLASSIC", 11, "Custom"], [undefined, "CLASSIC", 11, "Normal"]]
+  .forEach(([id, mode, map, want]) => assert.strictEqual(ctx.lolQueueLabel(id, mode, map), want, `queue ${id}`));
+const withBots = ctx.summarizeMatches([game({ win: false }), game({ queue: "Co-op vs AI", kills: 40, deaths: 0 })]);
+assert.strictEqual(withBots.total.games, 1, "games against bots do not count");
+assert.strictEqual(withBots.bots, 1);
+assert.strictEqual(ctx.summarizeMatches([game({ queue: "Co-op vs AI" })]).total.games, 1, "unless there is nothing else");
+
+// Custom games only show on your own profile, also when the client connects after the profile opened.
+vm.runInContext('currentProfileData = { profileType: "riot_proxy", puuid: "p1" }; allLoadedMatches = [];', ctx);
+ctx.__c = [game({ queue: "Custom", queueId: 0 }), game({ queueId: 420 })];
+assert.strictEqual(vm.runInContext("mergeLoadedMatches(__c)", ctx), 1);
+vm.runInContext('renderMatchCards = renderProfileStats = () => {}; _lcuMeAutoLoaded = true; handleLcuMe({ lcuMeType: "me", gameName: "A", tagLine: "B", puuid: "p1", region: "euw" })', ctx);
+assert.strictEqual(vm.runInContext("allLoadedMatches.length", ctx), 2);
+vm.runInContext('_lcuMe = null; allLoadedMatches = [];', ctx);
+assert.strictEqual(vm.runInContext("mergeLoadedMatches(__c)", ctx), 2, "still yours with the client closed");
+vm.runInContext('currentProfileData = null; allLoadedMatches = [];', ctx);
+
 // Remakes: Riot's own mark decides; without it, games under four minutes. An unknown length is not a remake.
 assert.ok(ctx.isRemakeMatch({ durationSec: 108 }));
 assert.ok(!ctx.isRemakeMatch({ durationSec: 245 }), "an enemy surrender at 4:05 is a real win (EUN1_4043100643)");

@@ -839,6 +839,8 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                             string setsJson = LcuRequest(lcuPort, lcuPass, "GET", "/lol-item-sets/v1/item-sets/" + summonerId + "/sets");
                             var setsObj = serializer.Deserialize<Dictionary<string, object>>(setsJson);
                             var itemSetsList = new List<object>();
+                            // The whole list is written back: without a good copy of it your own sets would be lost.
+                            if (LcuList(setsObj, "itemSets") == null) throw new InvalidOperationException("the client did not list the item sets");
 
                             if (setsObj != null && setsObj.ContainsKey("itemSets") && setsObj["itemSets"] is System.Collections.ArrayList)
                             {
@@ -893,56 +895,13 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 }
                 catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
-                // 2.B Disk-based In-game Shop Config: Clean previous LoC files and write fresh
+                // Older versions also wrote the set into the game's own folder. Nothing is written there any more;
+                // the file they left behind is removed.
                 try
                 {
-                    string leagueDir = Path.GetDirectoryName(lockfile);
-                    string champsConfigDir = Path.Combine(leagueDir, "Config", "Champions");
+                    string champsConfigDir = Path.Combine(Path.GetDirectoryName(lockfile), "Config", "Champions");
                     if (Directory.Exists(champsConfigDir))
-                    {
-                        string[] oldLocFiles = Directory.GetFiles(champsConfigDir, "LoC*.json", SearchOption.AllDirectories);
-                        foreach (var oldF in oldLocFiles)
-                        {
-                            try { File.Delete(oldF); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                        }
-                        string[] oldLocFiles2 = Directory.GetFiles(champsConfigDir, "LeagueOfCustoms*.json", SearchOption.AllDirectories);
-                        foreach (var oldF in oldLocFiles2)
-                        {
-                            try { File.Delete(oldF); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                        }
-
-                        string champKey = champName;
-                        if (champName == "Wukong") champKey = "MonkeyKing";
-                        else if (champName == "Renata Glasc") champKey = "Renata";
-                        else if (champName == "Nunu & Willump") champKey = "Nunu";
-                        else if (champName == "Cho'Gath") champKey = "Chogath";
-                        else if (champName == "Kai'Sa") champKey = "Kaisa";
-                        else if (champName == "Kha'Zix") champKey = "Khazix";
-                        else if (champName == "Kog'Maw") champKey = "KogMaw";
-                        else if (champName == "LeBlanc") champKey = "Leblanc";
-                        else if (champName == "Vel'Koz") champKey = "Velkoz";
-                        else if (champName == "Bel'Veth") champKey = "Belveth";
-                        else if (champName == "K'Sante") champKey = "KSante";
-                        else champKey = System.Text.RegularExpressions.Regex.Replace(champName, @"[^a-zA-Z0-9]", "");
-
-                        string champRecDir = Path.Combine(champsConfigDir, champKey, "Recommended");
-                        Directory.CreateDirectory(champRecDir);
-                        string newRecFilePath = Path.Combine(champRecDir, "LeagueOfCustoms.json");
-
-                        var recPayload = new Dictionary<string, object>
-                        {
-                            { "title", itemSetTitle },
-                            { "champion", champKey },
-                            { "type", "custom" },
-                            { "map", "any" },
-                            { "mode", "any" },
-                            { "priority", true },
-                            { "blocks", itemSetBlocks }
-                        };
-
-                        File.WriteAllText(newRecFilePath, serializer.Serialize(recPayload), Encoding.UTF8);
-                        itemSetSuccess = true;
-                    }
+                        foreach (string old in Directory.GetFiles(champsConfigDir, "LeagueOfCustoms.json", SearchOption.AllDirectories)) File.Delete(old);
                 }
                 catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 

@@ -34,6 +34,28 @@ assert.strictEqual(groups.P1, groups.P2); assert.ok(groups.P1);
 assert.strictEqual(groups.P3, undefined, "opposite sides must not count");
 assert.strictEqual(groups.E1, undefined, "only 1 shared game is not enough");
 assert.strictEqual(m.scoutRegionFromPlatform("EUW1"), "euw");
+// Strangers at high ranks meet often: once against each other and they are not a group. Arena sides mean nothing.
+{
+  const solo = (ids, tm, q) => ids.map((id, i) => ({ id, t: now - i * H, d: 1800, c: 1, tm, w: true, q }));
+  assert.deepStrictEqual(m.detectPremades([["A", "B"]], { A: solo([1, 2, 3], 100, 420), B: [...solo([1, 2], 100, 420), ...solo([3], 200, 420)] }), {});
+  assert.deepStrictEqual(m.detectPremades([["A", "B"]], { A: solo([1, 2, 3], 100, 1740), B: solo([1, 2, 3], 100, 1740) }), {});
+  // Ranked solo: two at most, and the pair with the most games together wins.
+  const three = { A: solo([1, 2], 100, 420), B: solo([1, 2, 3, 4, 5], 100, 420), C: solo([3, 4, 5], 100, 420) };
+  assert.deepStrictEqual(m.detectPremades([["A", "B", "C"]], three, 2), { B: 1, C: 1 });
+  assert.deepStrictEqual(m.detectPremades([["A", "B", "C"]], three), { A: 1, B: 1, C: 1 });
+}
+// The page looks for groups in both teams.
+{
+  const vm = require("vm");
+  const ctx = require("./helpers/browser_sandbox").loadScripts(["lol_data.js", "lol_assets.js", "scouting.js"]);
+  ctx.__g = g([1, 2, 3], 100);
+  vm.runInContext(`["A", "B", "C", "D"].forEach((p) => { SCOUT_STATE.teamOf[p] = p < "C" ? "ally" : "enemy"; SCOUT_STATE.data[p] = { games: __g }; }); recomputePremades();`, ctx);
+  assert.deepStrictEqual(JSON.parse(vm.runInContext("JSON.stringify(SCOUT_STATE.premadeOf)", ctx)), { A: 1, B: 1, C: 2, D: 2 }, "both teams, never mixed");
+  assert.strictEqual(vm.runInContext('premadeSize("C")', ctx), 2);
+  // An answer without the players it was asked for: they can be asked for again.
+  vm.runInContext('SCOUT_STATE.pending.add("X"); SCOUT_STATE.asked[7] = ["X"]; applyScoutingToCards = () => {}; handleScoutMessage({ scoutType: "players", requestId: 7, players: [] });', ctx);
+  assert.strictEqual(vm.runInContext('SCOUT_STATE.pending.has("X")', ctx), false);
+}
 // Same-queue comparison: 10 ARAM wins + 8 ranked losses on Ahri.
 const Q = [];
 for (let i = 0; i < 10; i++) Q.push({ ...mk(i, 103, true, 100, 8000 + i), q: 450 });

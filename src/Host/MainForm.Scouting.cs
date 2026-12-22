@@ -92,6 +92,7 @@ namespace LoLRandomizer
                     if (me == null) continue;
                     var st = me.ContainsKey("stats") ? me["stats"] as Dictionary<string, object> : null;
                     if (st == null) continue;
+                    if (LcuInt(g, "queueId") == 0) continue; // custom games say little, and Riot asks not to show those of others
                     rows.Add(new Dictionary<string, object>
                     {
                         { "id", g.ContainsKey("gameId") ? g["gameId"] : 0 },
