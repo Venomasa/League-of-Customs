@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # ==============================================================================
 # League of Customs - Hextech Wiki In-Game Calculations & Abilities Compiler
-# Compiles canonical in-game champion abilities, scalings, and item effects
-# from Meraki Analytics / League Wiki data into offline-ready standalone JS.
+# Compiles champion abilities and scalings from Meraki Analytics into the offline
+# fallback. Meraki stopped at patch 25.15 (WIKI_SAVED_PATCH in wiki_live.js); the app
+# itself reads current numbers from the League of Legends Wiki.
 # ==============================================================================
 
 import urllib.request
@@ -12,7 +13,6 @@ import os
 import sys
 
 CHAMPIONS_URL = 'https://cdn.merakianalytics.com/riot/lol/resources/latest/en-US/champions.json'
-ITEMS_URL = 'https://cdn.merakianalytics.com/riot/lol/resources/latest/en-US/items.json'
 OUTPUT_FILE = os.path.join('src', 'js', 'wiki_calc_data.js')
 
 def eval_simple_math(expr):
@@ -274,89 +274,28 @@ def build_database():
         meraki_champs = json.loads(resp.read().decode('utf-8'))
     print(f"  -> Successfully fetched {len(meraki_champs)} champions.")
 
-    # 2. Fetch Items
-    print(f"Fetching items from {ITEMS_URL}...")
-    req_items = urllib.request.Request(ITEMS_URL, headers={'User-Agent': 'Mozilla/5.0'})
-    with urllib.request.urlopen(req_items, timeout=15) as resp:
-        meraki_items = json.loads(resp.read().decode('utf-8'))
-    print(f"  -> Successfully fetched {len(meraki_items)} items.")
-
-    # 3. Process Champions
+    # 2. Process Champions
     print("Processing champions abilities, recasts, and scalings...")
     compiled_champs = {}
-    legacy_scalings = {}
     
     for champ_name, champ_data in meraki_champs.items():
         processed_slots = process_champion_abilities(champ_data)
         compiled_champs[champ_name] = processed_slots
-        
-        # Legacy backward-compatible mapping for any code looking at WIKI_SKILL_SCALINGS
-        legacy_scalings[champ_name] = {}
-        for slot, abs_ in processed_slots.items():
-            if abs_:
-                primary = abs_[0]
-                legacy_scalings[champ_name][slot] = {
-                    'name': primary['name'],
-                    'leveling': primary['leveling'],
-                    'scalings': primary['scalings']
-                }
 
-    # 4. Process Items
-    print("Processing items passives, actives, and in-game formulas...")
-    compiled_items = {}
-    for item_id, item_data in meraki_items.items():
-        passives = []
-        for p in item_data.get('passives', []):
-            p_name = p.get('name')
-            p_effects = clean_wiki_text(p.get('effects', ''))
-            p_cd = p.get('cooldown')
-            if p_name or p_effects:
-                passives.append({
-                    'name': p_name,
-                    'effects': p_effects,
-                    'cooldown': str(p_cd) if p_cd is not None else None
-                })
-                
-        actives = []
-        for a in item_data.get('active', []):
-            a_name = a.get('name')
-            a_effects = clean_wiki_text(a.get('effects', ''))
-            a_cd = a.get('cooldown')
-            if a_name or a_effects:
-                actives.append({
-                    'name': a_name,
-                    'effects': a_effects,
-                    'cooldown': str(a_cd) if a_cd is not None else None
-                })
-                
-        if passives or actives:
-            compiled_items[str(item_id)] = {
-                'passives': passives,
-                'actives': actives
-            }
+    print(f"  -> Processed {len(compiled_champs)} champions.")
 
-    print(f"  -> Processed {len(compiled_champs)} champions and {len(compiled_items)} items.")
-
-    # 5. Write to src/js/wiki_calc_data.js
+    # 3. Write to src/js/wiki_calc_data.js
     os.makedirs(os.path.dirname(OUTPUT_FILE), exist_ok=True)
     with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
         f.write("// ============================================================================\n")
-        f.write("// League of Customs - In-Game Champion Abilities, Scalings & Item Database\n")
-        f.write("// Canonical base damages across ranks, AP/AD/HP/Resist ratios, and item passives.\n")
-        f.write("// Bundled and offline-ready for 100% resilient standalone execution.\n")
+        f.write("// League of Customs - In-Game Champion Abilities, Offline Fallback\n")
+        f.write("// Base damages across ranks and AP/AD/HP/Resist ratios as of patch 25.15.\n")
+        f.write("// Used only when the current wiki page (wiki_live.js) cannot be loaded.\n")
         f.write("// ============================================================================\n\n")
         
         # WIKI_CHAMPION_SKILLS (Rich in-game skills)
         champs_json = json.dumps(compiled_champs, separators=(',', ':'), ensure_ascii=False)
         f.write(f"const WIKI_CHAMPION_SKILLS = {champs_json};\n\n")
-        
-        # WIKI_SKILL_SCALINGS (Legacy backward compatibility)
-        legacy_json = json.dumps(legacy_scalings, separators=(',', ':'), ensure_ascii=False)
-        f.write(f"const WIKI_SKILL_SCALINGS = {legacy_json};\n\n")
-        
-        # WIKI_ITEM_EFFECTS (Cleaned in-game item passives & actives)
-        items_json = json.dumps(compiled_items, separators=(',', ':'), ensure_ascii=False)
-        f.write(f"const WIKI_ITEM_EFFECTS = {items_json};\n")
 
     size_kb = round(os.path.getsize(OUTPUT_FILE) / 1024, 1)
     print(f"=== Successfully generated {OUTPUT_FILE} ({size_kb} KB) ===")

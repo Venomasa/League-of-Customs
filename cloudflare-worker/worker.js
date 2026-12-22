@@ -238,7 +238,8 @@ export default {
       return jsonResponse({
         status: "ok",
         service: "League of Customs Riot Proxy",
-        version: "1.2.0",
+        version: "1.3.0",
+        matchIds: true,
         riotKeyConfigured: hasKey,
         authRequired: true,
         installRegistration: !!env.INSTALL_TOKEN_SECRET
@@ -285,6 +286,8 @@ export default {
         return await handleProfile(url, env, ctx);
       } else if (path === "/api/matches") {
         return await handleMatches(url, env, ctx);
+      } else if (path === "/api/match-ids") {
+        return await handleMatchIds(url, env, ctx);
       } else if (path === "/api/match-detail") {
         return await handleMatchDetail(url, env, ctx);
       } else if (path === "/api/mastery") {
@@ -594,7 +597,7 @@ function formatMatch(match, puuid) {
   if (info.queueId === 420) queueLabel = "Ranked Solo";
   else if (info.queueId === 440) queueLabel = "Ranked Flex";
   else if (info.queueId === 450) queueLabel = "ARAM";
-  else if (info.queueId === 1700) queueLabel = "Arena";
+  else if (info.queueId === 1700 || info.gameMode === "CHERRY") queueLabel = "Arena";
   else if (info.queueId === 0) queueLabel = "Custom";
   else if (info.gameMode === "ARAM" || info.mapId === 12) queueLabel = "ARAM";
 
@@ -655,19 +658,48 @@ function formatMatch(match, puuid) {
 }
 
 /**
- * Handler for /api/matches (Pagination)
+ * Handler for /api/match-ids: one Riot call returns up to 100 match ids, newest first.
+ * The app keeps finished matches on disk, so it only asks /api/matches for ids it does not have.
+ */
+async function handleMatchIds(url, env, ctx) {
+  const puuid = url.searchParams.get("puuid");
+  const regionRaw = url.searchParams.get("region") || "eune";
+  const start = clampInt(url.searchParams.get("start"), 0, 0, 2000);
+  const count = clampInt(url.searchParams.get("count"), 100, 1, 100);
+  if (!puuid) return jsonResponse({ error: "Missing 'puuid' query parameter" }, 400);
+  if (!PUUID_RE.test(puuid)) return jsonResponse({ error: "Invalid 'puuid'" }, 400);
+
+  const { regional } = resolveRoutes(regionRaw);
+  const ids = await riotFetch(`https://${regional}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}`, env.RIOT_API_KEY);
+  return jsonResponse({ start, count, ids: Array.isArray(ids) ? ids : [] }, 200, 60);
+}
+
+/**
+ * Handler for /api/matches.
+ * - ids=EUN1_1,EUN1_2 (up to 20): those exact matches.
+ * - start/count (older clients): a page of the history.
+ * Matches Riot could not return right now are listed in "failed" instead of silently disappearing,
+ * and "nextStart" tells the client where the next page begins.
  */
 async function handleMatches(url, env, ctx) {
   const puuid = url.searchParams.get("puuid");
   const regionRaw = url.searchParams.get("region") || "eune";
-  const start = clampInt(url.searchParams.get("start"), 0, 0, 1000);
-  const count = clampInt(url.searchParams.get("count"), 20, 1, 20);
+  const idsParam = url.searchParams.get("ids");
 
   if (!puuid) return jsonResponse({ error: "Missing 'puuid' query parameter" }, 400);
   if (!PUUID_RE.test(puuid)) return jsonResponse({ error: "Invalid 'puuid'" }, 400);
 
   const { regional } = resolveRoutes(regionRaw);
-  const matchIds = await riotFetch(`https://${regional}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}`, env.RIOT_API_KEY);
+  let matchIds, start = null;
+  if (idsParam) {
+    matchIds = idsParam.split(",").map(x => x.trim()).filter(x => MATCH_ID_RE.test(x)).slice(0, 20);
+    if (!matchIds.length) return jsonResponse({ error: "Invalid 'ids'" }, 400);
+  } else {
+    start = clampInt(url.searchParams.get("start"), 0, 0, 2000);
+    const count = clampInt(url.searchParams.get("count"), 20, 1, 20);
+    matchIds = await riotFetch(`https://${regional}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}`, env.RIOT_API_KEY);
+    if (!Array.isArray(matchIds)) matchIds = [];
+  }
 
   const matchResults = [];
   for (let i = 0; i < matchIds.length; i += 10) {
@@ -681,12 +713,18 @@ async function handleMatches(url, env, ctx) {
     matchResults.push(...sliceResults);
   }
 
-  const formattedMatches = matchResults.map(m => formatMatch(m, puuid)).filter(Boolean);
+  const formattedMatches = [];
+  const failed = [];
+  matchResults.forEach((m, i) => {
+    const f = formatMatch(m, puuid);
+    if (f) formattedMatches.push(f);
+    else if (!m) failed.push(matchIds[i]);
+  });
 
-  return jsonResponse({
-    moreMatchesType: "riot_proxy",
-    matches: formattedMatches
-  }, 200, 300);
+  const body = { moreMatchesType: "riot_proxy", matches: formattedMatches, ids: matchIds, failed };
+  if (start !== null) body.nextStart = start + matchIds.length;
+  // A page with failures must not be cached at the edge, or the gap would stick for 5 minutes.
+  return jsonResponse(body, 200, failed.length ? 0 : 300);
 }
 
 /**

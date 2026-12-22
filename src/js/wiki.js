@@ -11,6 +11,7 @@ const WIKI_STATE = {
   champDetailCache: {},
   items: [],
   itemsMap: {},
+  allItems: {}, // every item of the patch by id, also those the shop does not list (trinkets, upgrades, ARAM)
   runes: [],
   runesMap: {},
   champFilters: {
@@ -131,7 +132,9 @@ window.syncWikiToNewPatch = syncWikiToNewPatch;
 
 function handleWikiIpcMessage(data) {
   if (!data) return;
-  if (data.wikiType === 'champions') {
+  if (data.wikiType === 'live-page') {
+    handleLiveWikiPage(data);
+  } else if (data.wikiType === 'champions') {
     if (data.success !== false && data.data && data.data.data && Object.keys(data.data.data).length > 0) {
       processChampionsData(data.data.data);
     } else if (data.success !== false && data.data && typeof data.data === 'object' && Object.keys(data.data).length > 0) {
@@ -281,6 +284,7 @@ function loadItemsFromOfflineData() {
   }
 
   processItemsData(mockItems);
+  WIKI_STATE.allItems = {}; // placeholders, not real item data
 }
 
 function loadWikiRunesDirect() {
@@ -646,6 +650,8 @@ function renderChampionDetailOffline(basic) {
 }
 
 function getChampionSkillsData(champKey, slotKey) {
+  const live = champKey ? liveWikiData('champion', champKey) : null;
+  if (live) return slotKey ? live[slotKey] || null : live;
   if (typeof WIKI_CHAMPION_SKILLS === 'undefined' || !champKey) return null;
   let champSkills = WIKI_CHAMPION_SKILLS[champKey];
   if (!champSkills) {
@@ -662,316 +668,84 @@ function getChampionSkillsData(champKey, slotKey) {
   return champSkills[slotKey] || null;
 }
 
-function getSkillCalcData(champKey, slotKey) {
-  if (typeof WIKI_SKILL_SCALINGS === 'undefined' || !champKey || !slotKey) return null;
-  if (WIKI_SKILL_SCALINGS[champKey] && WIKI_SKILL_SCALINGS[champKey][slotKey]) {
-    return WIKI_SKILL_SCALINGS[champKey][slotKey];
-  }
-  const clean = String(champKey).toLowerCase().replace(/[^a-z0-9]/g, '');
-  for (const k in WIKI_SKILL_SCALINGS) {
-    if (k.toLowerCase().replace(/[^a-z0-9]/g, '') === clean) {
-      return WIKI_SKILL_SCALINGS[k][slotKey] || null;
-    }
-  }
-  return null;
-}
+// Ability tabs and texts. Cooldowns and costs are Riot's, or the wiki's once its page has arrived.
+function renderWikiSpellsHtml(c) {
+  const live = !!liveWikiData('champion', c.id);
+  const passive = c.passive || {};
+  const passiveImg = passive.image ? `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/passive/${passive.image.full}` : '';
+  const spells = c.spells || [];
+  const keys = ['Q', 'W', 'E', 'R'];
 
-function formatCalcLevelingVal(v) {
-  if (!v) return '';
-  let res = String(v).replace(/\+\s*([\d\.\/\s]+)%\s*([a-zA-Z\s]+)/g, (m, nums, unit) => {
-    const parts = nums.split('/').map(x => x.trim()).filter(Boolean);
-    const u = unit.trim();
-    if (parts.length > 0 && parts.every(p => p === parts[0])) {
-      return `(+${parts[0]}% ${u})`;
-    }
-    return `(+${nums.trim()}% ${u})`;
-  });
-  // Highlight rank numbers
-  res = res.replace(/(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)+)/g, '<b class="hex-num hex-effect-num">$1</b>');
-  // Highlight ratios
-  res = res.replace(/\(\+([^)]+)\)/g, (m, inside) => {
-    let css = 'hex-scale-ap';
-    const low = inside.toLowerCase();
-    if (low.includes('ad')) css = 'hex-scale-ad';
-    else if (low.includes('hp') || low.includes('health')) css = 'hex-scale-hp';
-    else if (low.includes('armor')) css = 'hex-scale-armor';
-    else if (low.includes('mr') || low.includes('resist')) css = 'hex-scale-mr';
-    else if (low.includes('mana')) css = 'hex-scale-mana';
-    return `<span class="${css}"><b>(+${inside})</b></span>`;
-  });
-  return res;
-}
-
-function formatSpellDescription(s, champKey, slotKey) {
-  if (!s) return '';
-  const desc = (s.description || '').trim();
-  let tooltip = (s.tooltip || '').trim();
-  const canonicalAbilities = getChampionSkillsData(champKey, slotKey);
-
-  // If canonical in-game ability data exists for this champion slot
-  if (canonicalAbilities && canonicalAbilities.length > 0) {
-    let abilitiesHtml = '';
-    const allScalingChips = [];
-    const allLevelingRows = [];
-
-    canonicalAbilities.forEach((ab, abIdx) => {
-      if (ab.leveling && ab.leveling.length > 0) {
-        ab.leveling.forEach(r => allLevelingRows.push(r));
-      }
-      if (ab.scalings && ab.scalings.length > 0) {
-        ab.scalings.forEach(sc => {
-          if (!sc || !sc.val) return;
-          const label = sc.type || 'Ratio';
-          let cssClass = 'hex-scale-ap';
-          let statIconImg = 'assets/icons/stats/ap.png';
-          const low = label.toLowerCase();
-          if (low.includes('ad')) {
-            cssClass = 'hex-scale-ad';
-            statIconImg = 'assets/icons/stats/ad.png';
-          } else if (low.includes('hp') || low.includes('health')) {
-            cssClass = 'hex-scale-hp';
-            statIconImg = 'assets/icons/stats/health.png';
-          } else if (low.includes('armor')) {
-            cssClass = 'hex-scale-armor';
-            statIconImg = 'assets/icons/stats/armor.png';
-          } else if (low.includes('mr') || low.includes('resist')) {
-            cssClass = 'hex-scale-mr';
-            statIconImg = 'assets/icons/stats/mr.png';
-          } else if (low.includes('mana')) {
-            cssClass = 'hex-scale-mana';
-            statIconImg = 'assets/icons/stats/mana.png';
-          }
-          const chipHtml = `<span class="spell-ratio-chip ${cssClass}"><img src="${statIconImg}" class="ratio-stat-ico" alt="${label}"> +${sc.val}% ${label}</span>`;
-          if (!allScalingChips.includes(chipHtml)) {
-            allScalingChips.push(chipHtml);
-          }
-        });
-      }
-
-      // Title/Sub-header if multiple abilities exist or distinct recast name
-      let subHeader = '';
-      if (canonicalAbilities.length > 1 || (ab.name && s.name && ab.name.toLowerCase() !== s.name.toLowerCase())) {
-        subHeader = `<div class="hex-sub-spell-hdr"><span class="hex-spell-bullet">•</span> <span class="hex-spell-subname">${escapeHtml(ab.name)}</span></div>`;
-      }
-
-      // Build effects text & inline damage lines
-      const effectsHtml = (ab.effects || []).map(eff => {
-        let effDesc = formatRiotMarkup(eff.desc || '');
-
-        // Smart inline substitution of damage numbers into the sentence:
-        if (eff.leveling && eff.leveling.length > 0) {
-          eff.leveling.forEach(lev => {
-            const lowAttr = lev.label.toLowerCase();
-            const formattedVal = formatCalcLevelingVal(lev.val);
-            if (lowAttr.includes('magic damage') && !lowAttr.includes('total') && !lowAttr.includes('minion')) {
-              effDesc = effDesc.replace(/\bdealing magic damage\b/i, `dealing ${formattedVal} <span class="hex-mag">magic damage</span>`);
-            } else if (lowAttr.includes('physical damage') && !lowAttr.includes('total') && !lowAttr.includes('minion')) {
-              effDesc = effDesc.replace(/\bdealing physical damage\b/i, `dealing ${formattedVal} <span class="hex-phys">physical damage</span>`);
-            } else if (lowAttr.includes('true damage') && !lowAttr.includes('total') && !lowAttr.includes('minion')) {
-              effDesc = effDesc.replace(/\bdealing true damage\b/i, `dealing ${formattedVal} <span class="hex-true">true damage</span>`);
-            }
-          });
-        }
-
-        let effStatRows = '';
-        if (eff.leveling && eff.leveling.length > 0) {
-          const stats = eff.leveling.map(lev => {
-            return `
-              <div class="spell-inline-stat-row">
-                <span class="spell-inline-stat-label">${escapeHtml(lev.label)}:</span>
-                <span class="spell-inline-stat-val">${formatCalcLevelingVal(lev.val)}</span>
-              </div>
-            `;
-          }).join('');
-          effStatRows = `<div class="spell-inline-stats-wrap">${stats}</div>`;
-        }
-        return `
-          <div class="wiki-spell-effect-part">
-            <div class="wiki-spell-details">${effDesc}</div>
-            ${effStatRows}
-          </div>
-        `;
-      }).join('');
-
-      abilitiesHtml += `
-        <div class="wiki-canonical-ability-block">
-          ${subHeader}
-          ${effectsHtml}
-        </div>
-      `;
-    });
-
-    // Scalings Chips Block
-    let scalingsBlockHtml = '';
-    if (allScalingChips.length > 0) {
-      scalingsBlockHtml = `
-        <div class="spell-scalings-row">
-          <span class="scalings-title">RATIOS:</span>
-          ${allScalingChips.join(' ')}
-        </div>
-      `;
-    }
-
-    // Rank Progression Table
-    let levelBreakdownHtml = '';
-    if (allLevelingRows.length > 0) {
-      const seen = new Set();
-      const uniqueRows = allLevelingRows.filter(r => {
-        const key = `${r.label}__${r.val}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-
-      const rowsHtml = uniqueRows.map(row => {
-        return `
-          <div class="spell-progression-row">
-            <span class="prog-label">${escapeHtml(row.label)}:</span>
-            <span class="prog-val">${formatCalcLevelingVal(row.val)}</span>
-          </div>
-        `;
-      }).join('');
-
-      levelBreakdownHtml = `
-        <div class="spell-level-progression-box">
-          <div class="prog-box-title">RANK PROGRESSION &amp; SCALING</div>
-          ${rowsHtml}
-        </div>
-      `;
-    }
-
-    return `
-      <div class="wiki-spell-canonical-wrap">
-        ${abilitiesHtml}
-        ${scalingsBlockHtml}
-        ${levelBreakdownHtml}
-      </div>
-    `;
-  }
-
-  // Fallback to legacy DataDragon renderer if canonical data is missing
-  const calcData = getSkillCalcData(champKey, slotKey);
-
-  // 1. Remove raw game engine modifiers
-  tooltip = tooltip.replace(/\{\{\s*spellmodifier[^\}]*\}\}/gi, '');
-
-  // 2. Substitute effectBurn arrays: {{ e1 }}, {{ e2 }} etc.
-  const effects = s.effectBurn || [];
-  tooltip = tooltip.replace(/\{\{\s*e(\d+)\s*\}\}/gi, (m, g1) => {
-    const idx = parseInt(g1, 10);
-    return (effects[idx] && effects[idx] !== '' && effects[idx] !== '0') ? `<b class="hex-num hex-effect-num">${effects[idx]}</b>` : '';
-  });
-
-  // 2b. Substitute scaling ratios from s.vars (e.g. {{ a1 }}, {{ a2 }}, {{ f1 }})
-  const vars = s.vars || [];
-  const scalingChips = [];
-  vars.forEach(v => {
-    if (!v || !v.key) return;
-    let ratioVal = Array.isArray(v.coeff) ? v.coeff[0] : v.coeff;
-    let ratioPct = Math.round(Number(ratioVal) * 100);
-    if (isNaN(ratioPct)) ratioPct = ratioVal;
-    
-    let label = 'Ratio';
-    let cssClass = 'hex-scale-ap';
-    const link = (v.link || '').toLowerCase();
-    if (link.includes('spelldamage')) {
-      label = 'AP';
-      cssClass = 'hex-scale-ap';
-    } else if (link.includes('attackdamage') || link.includes('bonusattackdamage')) {
-      label = link.includes('bonus') ? 'Bonus AD' : 'AD';
-      cssClass = 'hex-scale-ad';
-    } else if (link.includes('health') || link.includes('bonushealth')) {
-      label = link.includes('bonus') ? 'Bonus HP' : 'HP';
-      cssClass = 'hex-scale-hp';
-    } else if (link.includes('armor')) {
-      label = 'Armor';
-      cssClass = 'hex-scale-armor';
-    } else if (link.includes('spellblock')) {
-      label = 'MR';
-      cssClass = 'hex-scale-mr';
-    }
-
-    const replacement = `<span class="${cssClass}"><b>(+${ratioPct}% ${label})</b></span>`;
-    tooltip = tooltip.split(`{{ ${v.key} }}`).join(replacement);
-    tooltip = tooltip.split(`{{${v.key}}}`).join(replacement);
-    
-    let statIconImg = 'assets/icons/stats/ap.png';
-    if (label.includes('AD')) statIconImg = 'assets/icons/stats/ad.png';
-    else if (label.includes('HP')) statIconImg = 'assets/icons/stats/health.png';
-    else if (label.includes('Armor')) statIconImg = 'assets/icons/stats/armor.png';
-    else if (label.includes('MR')) statIconImg = 'assets/icons/stats/mr.png';
-
-    scalingChips.push(`<span class="spell-ratio-chip ${cssClass}"><img src="${statIconImg}" class="ratio-stat-ico" alt="${label}"> +${ratioPct}% ${label}</span>`);
-  });
-
-  // 3. Format sub-abilities tags like <spellName>Devastating Fire</spellName>
-  tooltip = tooltip.replace(/<spellName>(.*?)<\/spellName>/gi, '<br><b class="hex-spell-subname" style="color:var(--gold-1);letter-spacing:0.5px;">• $1:</b> ');
-
-  // 3b. Smart substitution of stripped damage placeholders
-  if (calcData && calcData.leveling && calcData.leveling.length > 0) {
-    const dmgRow = calcData.leveling.find(r => /damage|burst|strike/i.test(r.label)) || calcData.leveling[0];
-    if (dmgRow && dmgRow.val) {
-      const primaryDmgHtml = formatCalcLevelingVal(dmgRow.val);
-      tooltip = tooltip.replace(/\{\{\s*(totaldamage|basedamage|qdamagecalc|wdamagecalc|edamagecalc|rdamagecalc|damagecalc|spelldamage|basedamagecalc)\s*\}\}/gi, primaryDmgHtml);
-    }
-  }
-
-  // 4. Strip any remaining unresolved template placeholders
-  tooltip = tooltip.replace(/\{\{[^\}]*\}\}/g, '');
-  tooltip = tooltip.replace(/\s{2,}/g, ' ').trim();
-
-  // 5. Build Level Progression Table
-  let levelBreakdownHtml = '';
-  if (calcData && calcData.leveling && calcData.leveling.length > 0) {
-    const rows = calcData.leveling.map(row => {
-      const formattedVal = formatCalcLevelingVal(row.val);
+  const spellsTabsHtml = `
+    <button class="wiki-spell-tab active" onclick="selectWikiSpellTab(event, 'spell-P')">
+      <img src="${passiveImg}" alt="Passive" onerror="this.src='assets/app.png'">
+      <span class="spell-tab-key">P</span>
+    </button>
+    ${spells.map((s, idx) => {
+      const sImg = s.image ? `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/spell/${s.image.full}` : '';
       return `
-        <div class="spell-progression-row">
-          <span class="prog-label">${row.label}:</span>
-          <span class="prog-val">${formattedVal}</span>
-        </div>
+        <button class="wiki-spell-tab" onclick="selectWikiSpellTab(event, 'spell-${idx}')">
+          <img src="${sImg}" alt="${s.name}" onerror="this.src='assets/app.png'">
+          <span class="spell-tab-key">${keys[idx] || (idx + 1)}</span>
+        </button>
       `;
-    });
-    levelBreakdownHtml = `
-      <div class="spell-level-progression-box">
-        <div class="prog-box-title">RANK PROGRESSION &amp; SCALING</div>
-        ${rows.join('')}
-      </div>
-    `;
-  }
+    }).join('')}
+  `;
 
-  let scalingsBlockHtml = '';
-  if (scalingChips.length > 0) {
-    scalingsBlockHtml = `
-      <div class="spell-scalings-row">
-        <span class="scalings-title">RATIOS:</span>
-        ${scalingChips.join(' ')}
-      </div>
-    `;
-  }
+  const canonP = (getChampionSkillsData(c.id, 'P') || [])[0];
+  const passiveHead = {
+    img: passiveImg, key: 'P', name: passive.name || 'Innate',
+    cooldown: (live && canonP && canonP.cooldown) || ''
+  };
 
-  let contentHtml = '';
-  if (!tooltip || tooltip.length < 15) {
-    contentHtml = formatRiotMarkup(desc);
-  } else if (desc && !tooltip.toLowerCase().startsWith(desc.toLowerCase().substring(0, 30))) {
-    contentHtml = `
-      <div class="wiki-spell-summary">${formatRiotMarkup(desc)}</div>
-      <div class="wiki-spell-details">${formatRiotMarkup(tooltip)}</div>
-    `;
-  } else {
-    contentHtml = formatRiotMarkup(tooltip || desc);
-  }
+  const spellsPanesHtml = `
+    <div class="wiki-spell-pane active" id="wikiSpellPane_P">
+      ${abilityTooltipHtml(passiveHead, getChampionSkillsData(c.id, 'P'), passive.description)}
+    </div>
+    ${spells.map((s, idx) => {
+      const abilities = getChampionSkillsData(c.id, keys[idx]);
+      const first = (live && abilities && abilities[0]) || {};
+      const spaced = (v) => (v && v !== '0' ? String(v).replace(/\//g, ' / ') : '');
+      const cost = (first.cost && first.cost !== '0') ? first.cost : spaced(s.costBurn);
+      // Riot writes 25000 for both "self" and "whole map", so without the wiki such a range is left out.
+      const riotRange = /\d{5}/.test(s.rangeBurn || '') ? '' : spaced(s.rangeBurn);
+      const head = {
+        img: s.image ? `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/spell/${s.image.full}` : '',
+        key: keys[idx], name: s.name,
+        cooldown: first.cooldown || spaced(s.cooldownBurn),
+        cost: cost ? cost + ' ' + (c.partype || 'Mana') : '',
+        range: live ? first.range : riotRange
+      };
+      return `<div class="wiki-spell-pane" id="wikiSpellPane_${idx}">${abilityTooltipHtml(head, abilities, s.description)}</div>`;
+    }).join('')}
+  `;
 
   return `
-    ${contentHtml}
-    ${scalingsBlockHtml}
-    ${levelBreakdownHtml}
+    ${liveWikiNoteHtml('champion', c.id, c.name)}
+    <div class="wiki-spells-tab-bar">
+      ${spellsTabsHtml}
+    </div>
+    <div class="wiki-spells-content">
+      ${spellsPanesHtml}
+    </div>
   `;
+}
+
+// Redraws the abilities in place, keeping the open tab.
+function refreshWikiSpells(champId) {
+  const box = document.getElementById('wikiSpellsBox');
+  const c = WIKI_STATE.champDetailCache[champId];
+  if (!box || !c || WIKI_STATE.activeChampModalId !== champId) return;
+  const open = Array.from(box.querySelectorAll('.wiki-spell-tab')).findIndex(b => b.classList.contains('active'));
+  box.innerHTML = renderWikiSpellsHtml(c);
+  const tab = box.querySelectorAll('.wiki-spell-tab')[open];
+  if (tab) tab.click();
 }
 
 function renderChampionDetailModal(c) {
   const body = document.getElementById('wikiChampDetailContent');
   if (!body) return;
+  requestLiveWiki('champion', c.id, c.name);
 
   const splashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${c.id}_0.jpg`;
   const iconUrl = `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/champion/${c.id}.png`;
@@ -1020,89 +794,6 @@ function renderChampionDetailModal(c) {
   };
 
   const st = c.stats || {};
-  const passive = c.passive || {};
-  const passiveImg = passive.image ? `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/passive/${passive.image.full}` : '';
-  const spells = c.spells || [];
-  const keys = ['Q', 'W', 'E', 'R'];
-
-  const spellsTabsHtml = `
-    <button class="wiki-spell-tab active" onclick="selectWikiSpellTab(event, 'spell-P')">
-      <img src="${passiveImg}" alt="Passive" onerror="this.src='assets/app.png'">
-      <span class="spell-tab-key">P</span>
-    </button>
-    ${spells.map((s, idx) => {
-      const sImg = s.image ? `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/spell/${s.image.full}` : '';
-      return `
-        <button class="wiki-spell-tab" onclick="selectWikiSpellTab(event, 'spell-${idx}')">
-          <img src="${sImg}" alt="${s.name}" onerror="this.src='assets/app.png'">
-          <span class="spell-tab-key">${keys[idx] || (idx + 1)}</span>
-        </button>
-      `;
-    }).join('')}
-  `;
-
-  const canonP = getChampionSkillsData(c.id, 'P');
-  const canonPPrimary = (canonP && canonP.length > 0) ? canonP[0] : null;
-  const passiveCd = (canonPPrimary && canonPPrimary.cooldown) ? canonPPrimary.cooldown + 's' : '';
-  const passiveCostsHtml = passiveCd ? `
-    <div class="wiki-spell-costs">
-      <span class="wiki-spell-cost-item">${STAT_ICONS.haste} CD: <b>${passiveCd}</b></span>
-    </div>
-  ` : '';
-
-  const spellsPanesHtml = `
-    <div class="wiki-spell-pane active" id="wikiSpellPane_P">
-      <div class="wiki-spell-header">
-        <img class="wiki-spell-icon" src="${passiveImg}" alt="${passive.name || 'Passive'}">
-        <div class="wiki-spell-meta">
-          <div class="wiki-spell-title-row">
-            <span class="wiki-spell-key-badge">PASSIVE</span>
-            <span class="wiki-spell-name">${passive.name || 'Innate'}</span>
-          </div>
-          ${passiveCostsHtml}
-        </div>
-      </div>
-      <div class="wiki-spell-desc">${formatSpellDescription(passive, c.id, 'P')}</div>
-    </div>
-    ${spells.map((s, idx) => {
-      const sImg = s.image ? `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/spell/${s.image.full}` : '';
-      const canonAbils = getChampionSkillsData(c.id, keys[idx]);
-      const canonPrimary = (canonAbils && canonAbils.length > 0) ? canonAbils[0] : null;
-
-      let cd = (s.cooldownBurn && s.cooldownBurn !== '0') ? s.cooldownBurn + 's' : 'No Cooldown';
-      if (canonPrimary && canonPrimary.cooldown && canonPrimary.cooldown.includes('/')) {
-        cd = canonPrimary.cooldown + 's';
-      }
-
-      let cost = (s.costBurn && s.costBurn !== '0') ? s.costBurn + ' ' + (c.partype || 'Mana') : 'No Cost';
-      if (canonPrimary && canonPrimary.cost && canonPrimary.cost.includes('/')) {
-        cost = canonPrimary.cost + ' ' + (c.partype || 'Mana');
-      }
-
-      const range = (s.rangeBurn && s.rangeBurn !== '0') ? s.rangeBurn : 'Self / Infinite';
-
-      return `
-        <div class="wiki-spell-pane" id="wikiSpellPane_${idx}">
-          <div class="wiki-spell-header">
-            <img class="wiki-spell-icon" src="${sImg}" alt="${s.name}">
-            <div class="wiki-spell-meta">
-              <div class="wiki-spell-title-row">
-                <span class="wiki-spell-key-badge">${keys[idx]}</span>
-                <span class="wiki-spell-name">${s.name}</span>
-              </div>
-              <div class="wiki-spell-costs">
-                <span class="wiki-spell-cost-item">${STAT_ICONS.haste} CD: <b>${cd}</b></span>
-                <span class="wiki-spell-cost-item">${STAT_ICONS.mana} Cost: <b>${cost}</b></span>
-                <span class="wiki-spell-cost-item">${STAT_ICONS.range} Range: <b>${range}</b></span>
-              </div>
-            </div>
-          </div>
-          <div class="wiki-spell-desc">${formatSpellDescription(s, c.id, keys[idx])}</div>
-        </div>
-      `;
-    }).join('')}
-  `;
-
   // Exclude chromas: Riot marks chromas with parentSkin
   const skins = (c.skins || []).filter(sk => sk.parentSkin == null && !sk.parentSkinId);
   WIKI_STATE.activeChampionSkins = skins;
@@ -1166,10 +857,10 @@ function renderChampionDetailModal(c) {
     </div>
 
     <div class="wiki-champ-modal-scroll">
-      <!-- Lore Blurb -->
+      <!-- Abilities Showcase -->
       <div class="wiki-section-box">
-        <div class="wiki-section-box-title">BIOGRAPHY &amp; LORE</div>
-        <div class="wiki-champ-lore">${c.lore || c.blurb || 'No lore recorded in archive.'}</div>
+        <div class="wiki-section-box-title">ABILITIES</div>
+        <div id="wikiSpellsBox">${renderWikiSpellsHtml(c)}</div>
       </div>
 
       <!-- Tactical & Base Stats Grid -->
@@ -1255,15 +946,10 @@ function renderChampionDetailModal(c) {
         </div>
       </div>
 
-      <!-- Abilities Showcase -->
+      <!-- Lore Blurb -->
       <div class="wiki-section-box">
-        <div class="wiki-section-box-title">ABILITIES &amp; KIT</div>
-        <div class="wiki-spells-tab-bar">
-          ${spellsTabsHtml}
-        </div>
-        <div class="wiki-spells-content">
-          ${spellsPanesHtml}
-        </div>
+        <div class="wiki-section-box-title">BIOGRAPHY &amp; LORE</div>
+        <div class="wiki-champ-lore">${c.lore || c.blurb || 'No lore recorded in archive.'}</div>
       </div>
 
       <!-- Skins Gallery -->
@@ -1639,12 +1325,14 @@ function processItemsData(dataObj) {
     list.push(item);
   });
 
+  WIKI_STATE.allItems = dataObj;
   WIKI_STATE.items = list;
   WIKI_STATE.itemsMap = {};
   list.forEach(it => {
     WIKI_STATE.itemsMap[it.id] = it;
   });
   renderLolShop();
+  refreshItemHover();
 }
 
 // ==========================================================================
@@ -1685,6 +1373,13 @@ function findShopItem(idOrName) {
     const itClean = (it.name || '').toLowerCase().replace(/<[^>]+>/g, '').trim();
     return itClean === clean;
   }) || null;
+}
+
+// The shop is filled at startup, while another page is open: no wiki page is needed yet.
+function isItemShopOpen() {
+  const page = document.getElementById('pageWiki');
+  const section = document.getElementById('wikiSectionItems');
+  return !!(page && section && page.classList.contains('active') && section.classList.contains('active'));
 }
 
 function renderLolShop() {
@@ -1897,7 +1592,7 @@ function renderLolShopMainGrid() {
             const priceFormatted = total === 0 ? 'Free' : total.toLocaleString();
 
             return `
-              <div class="lolshop-item-tile ${isSelected ? 'selected' : ''}" onclick="selectShopItem('${it.id}')" title="${it.name} - ${priceFormatted}g">
+              <div class="lolshop-item-tile ${isSelected ? 'selected' : ''}" onclick="selectShopItem('${it.id}')" data-item-tip="${it.id}">
                 <div class="lolshop-item-frame">
                   <img src="${iconUrl}" alt="${it.name}" loading="lazy" onerror="this.src='assets/app.png'">
                 </div>
@@ -1924,11 +1619,6 @@ function renderShopRightPane() {
   const item = findShopItem(LOL_SHOP_STATE.selectedItemId) || WIKI_STATE.items[0];
   if (!item) return;
 
-  const gold = item.gold || {};
-  const totalCost = gold.total || 0;
-  const sellCost = gold.sell || Math.round(totalCost * 0.7);
-  const iconUrl = 'https://ddragon.leagueoflegends.com/cdn/' + WIKI_STATE.patch + '/img/item/' + item.id + '.png';
-
   // 1. BUILDS INTO Strip (deduplicated by normalized name)
   const seenUpgrades = new Set();
   const upgrades = [];
@@ -1946,9 +1636,8 @@ function renderShopRightPane() {
   if (upgrades.length > 0) {
     const slotsHtml = upgrades.map(upg => {
       const uIcon = 'https://ddragon.leagueoflegends.com/cdn/' + WIKI_STATE.patch + '/img/item/' + upg.id + '.png';
-      const uCost = (upg.gold && upg.gold.total) || 0;
       return `
-        <div class="lolshop-builds-into-slot filled" onclick="selectShopItem('${upg.id}')" title="${upg.name} - ${uCost.toLocaleString()}g">
+        <div class="lolshop-builds-into-slot filled" onclick="selectShopItem('${upg.id}')" data-item-tip="${upg.id}">
           <img src="${uIcon}" alt="${upg.name}" onerror="this.src='assets/app.png'">
         </div>
       `;
@@ -1967,81 +1656,8 @@ function renderShopRightPane() {
   // 2. Hierarchical Connected Build Tree
   const treeHtml = generateRightPaneBuildTree(item);
 
-  // 3. Stats List
-  const statsList = extractItemStats(item);
-  let statsHtml = '';
-  if (statsList.length > 0) {
-    statsHtml = `
-      <div class="lolshop-stats-list">
-        ${statsList.map(s => `
-          <div class="lolshop-stat-entry stat-${s.key || 'misc'}">
-            ${s.icon}
-            <span>${s.val} ${s.name}</span>
-          </div>
-        `).join('')}
-      </div>
-    `;
-  }
-
-  // 4. Passives & Rules
-  let cleanDesc = (item.description || '').replace(/<stats>.*?<\/stats>/is, '').trim();
-  if (!cleanDesc || cleanDesc === '<mainText></mainText>') {
-    cleanDesc = item.plaintext || 'Tactical equipment for battle.';
-  }
-
-  const itemCalc = (typeof WIKI_ITEM_EFFECTS !== 'undefined' && WIKI_ITEM_EFFECTS) ? WIKI_ITEM_EFFECTS[item.id] : null;
-  const hasCalcEffects = itemCalc && ((itemCalc.passives && itemCalc.passives.length > 0) || (itemCalc.actives && itemCalc.actives.length > 0));
-
-  let effectsHtml = '';
-  if (hasCalcEffects) {
-    const pBlocks = (itemCalc.passives || []).map(p => {
-      const cdBadge = p.cooldown ? `<span class="hex-badge-cd"><img src="assets/icons/stats/haste.png" style="width:12px;height:12px;vertical-align:-1px;" alt="CD"> ${p.cooldown}s CD</span>` : '';
-      return `
-        <div class="hex-effect-block">
-          <div class="hex-effect-hdr">
-            <span class="hex-badge-passive">PASSIVE</span>
-            ${p.name ? `<span class="hex-effect-name">${p.name}</span>` : ''}
-            ${cdBadge}
-          </div>
-          <div class="hex-effect-body">${formatRiotMarkup(p.effects || '')}</div>
-        </div>
-      `;
-    }).join('');
-
-    const aBlocks = (itemCalc.actives || []).map(a => {
-      const cdBadge = a.cooldown ? `<span class="hex-badge-cd"><img src="assets/icons/stats/haste.png" style="width:12px;height:12px;vertical-align:-1px;" alt="CD"> ${a.cooldown}s CD</span>` : '';
-      return `
-        <div class="hex-effect-block">
-          <div class="hex-effect-hdr">
-            <span class="hex-badge-active">ACTIVE</span>
-            ${a.name ? `<span class="hex-effect-name">${a.name}</span>` : ''}
-            ${cdBadge}
-          </div>
-          <div class="hex-effect-body">${formatRiotMarkup(a.effects || '')}</div>
-        </div>
-      `;
-    }).join('');
-
-    let extraRules = '';
-    const rulesMatch = cleanDesc.match(/<rules>.*?<\/rules>/gis);
-    if (rulesMatch) {
-      extraRules = rulesMatch.map(r => formatRiotMarkup(r)).join(' ');
-    }
-
-    effectsHtml = `
-      <div class="hex-item-calc-effects">
-        ${pBlocks}
-        ${aBlocks}
-        ${extraRules}
-      </div>
-    `;
-  } else {
-    effectsHtml = `
-      <div class="lolshop-item-desc">
-        ${formatRiotMarkup(cleanDesc)}
-      </div>
-    `;
-  }
+  // Exact numbers from the wiki; until they arrive (or offline) the card shows Riot's own current text.
+  if (isItemShopOpen() && /<(passive|active)>/i.test(item.description || '')) requestLiveWiki('item', String(item.id), item.name);
 
   pane.innerHTML = `
     <!-- Builds Into Strip -->
@@ -2050,26 +1666,9 @@ function renderShopRightPane() {
     <!-- Hierarchical Build Tree (1:1 with lolshop.gg) -->
     ${treeHtml}
 
-    <!-- Item Header -->
-    <div class="lolshop-item-hdr">
-      <div class="lolshop-item-hdr-icon">
-        <img src="${iconUrl}" alt="${item.name}" onerror="this.src='assets/app.png'">
-      </div>
-      <div class="lolshop-item-hdr-details">
-        <div class="lolshop-item-hdr-name" title="${item.name}">${item.name}</div>
-        <div class="lolshop-item-hdr-cost">
-          ${LOL_SHOP_GOLD_SVG}
-          <span>${totalCost.toLocaleString()}</span>
-          <span class="lolshop-item-sell-cost">(Sell: ${sellCost.toLocaleString()}g)</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Stats -->
-    ${statsHtml}
-
-    <!-- Item Description & Passives -->
-    ${effectsHtml}
+    <!-- Item tooltip, laid out like the game's shop -->
+    ${itemCardHtml(item)}
+    ${liveWikiNoteHtml('item', String(item.id), item.name)}
   `;
 }
 
@@ -2089,15 +1688,10 @@ function formatTreeNodePrice(it) {
 
 function generateRightPaneBuildTree(item) {
   const iconUrl = 'https://ddragon.leagueoflegends.com/cdn/' + WIKI_STATE.patch + '/img/item/' + item.id + '.png';
-  const gold = item.gold || {};
-  const totalCost = gold.total || 0;
-  const combineCost = gold.base || totalCost;
-
   // Root node
-  const rootTitle = `${item.name} - Total: ${totalCost.toLocaleString()}g${(item.from && item.from.length > 0 && combineCost < totalCost) ? ` (Combine: ${combineCost.toLocaleString()}g)` : ''}`;
   const rootNodeHtml = `
     <div class="tree-row">
-      <div class="tree-node is-root" onclick="selectShopItem('${item.id}')" title="${rootTitle}">
+      <div class="tree-node is-root" onclick="selectShopItem('${item.id}')" data-item-tip="${item.id}">
         <div class="tree-img-frame root-size">
           <img src="${iconUrl}" alt="${item.name}" onerror="this.src='assets/app.png'">
         </div>
@@ -2120,9 +1714,6 @@ function generateRightPaneBuildTree(item) {
   // Children branches
   const childrenHtml = components.map(comp => {
     const cIcon = 'https://ddragon.leagueoflegends.com/cdn/' + WIKI_STATE.patch + '/img/item/' + comp.id + '.png';
-    const cTotal = (comp.gold && comp.gold.total) || 0;
-    const cCombine = (comp.gold && comp.gold.base !== undefined) ? comp.gold.base : cTotal;
-    const compTitle = `${comp.name} - Total: ${cTotal.toLocaleString()}g${(comp.from && comp.from.length > 0 && cCombine < cTotal) ? ` (Combine: ${cCombine.toLocaleString()}g)` : ''}`;
     const subComponents = (comp.from || []).map(sid => findShopItem(sid)).filter(Boolean);
 
     let subTreeHtml = '';
@@ -2132,12 +1723,9 @@ function generateRightPaneBuildTree(item) {
         <div class="tree-row ${subRowClass}">
           ${subComponents.map(sub => {
             const sIcon = 'https://ddragon.leagueoflegends.com/cdn/' + WIKI_STATE.patch + '/img/item/' + sub.id + '.png';
-            const sCost = (sub.gold && sub.gold.total) || 0;
-            const sCombine = (sub.gold && sub.gold.base !== undefined) ? sub.gold.base : sCost;
-            const subTitle = `${sub.name} - Total: ${sCost.toLocaleString()}g${(sub.from && sub.from.length > 0 && sCombine < sCost) ? ` (Combine: ${sCombine.toLocaleString()}g)` : ''}`;
             return `
               <div class="tree-col">
-                <div class="tree-node" onclick="selectShopItem('${sub.id}')" title="${subTitle}">
+                <div class="tree-node" onclick="selectShopItem('${sub.id}')" data-item-tip="${sub.id}">
                   <div class="tree-img-frame sub-size">
                     <img src="${sIcon}" alt="${sub.name}" onerror="this.src='assets/app.png'">
                   </div>
@@ -2152,7 +1740,7 @@ function generateRightPaneBuildTree(item) {
 
     return `
       <div class="tree-col">
-        <div class="tree-node" onclick="selectShopItem('${comp.id}')" title="${compTitle}">
+        <div class="tree-node" onclick="selectShopItem('${comp.id}')" data-item-tip="${comp.id}">
           <div class="tree-img-frame comp-size">
             <img src="${cIcon}" alt="${comp.name}" onerror="this.src='assets/app.png'">
           </div>
@@ -2325,48 +1913,16 @@ function renderRunesPath(pathId) {
   const keystones = isDDragonFormat ? slots[0].runes : (path.keystones || []);
   const minorSlots = isDDragonFormat ? slots.slice(1) : slots;
 
-  const keystonesHtml = keystones.map(k => {
-    const iconUrl = (k.icon && k.icon.startsWith('http')) ? k.icon : (iconBase + (k.icon || ''));
-    return `
-      <div class="wiki-keystone-card">
-        <div class="wiki-keystone-icon-wrap">
-          <img class="wiki-keystone-icon" src="${iconUrl}" alt="${k.name}" onerror="this.src='${localRuneIcon}'">
-        </div>
-        <div class="wiki-keystone-body">
-          <div class="wiki-keystone-name">${k.name}</div>
-          <div class="wiki-keystone-short-desc">${formatRiotMarkup(k.shortDesc || '')}</div>
-          <div class="wiki-keystone-long-desc">${formatRiotMarkup(k.longDesc || '')}</div>
-        </div>
+  const runeCard = (r) => runeCardHtml(r, (r.icon && r.icon.startsWith('http')) ? r.icon : iconBase + (r.icon || ''), localRuneIcon);
+  const keystonesHtml = keystones.map(runeCard).join('');
+  const minorSlotsHtml = minorSlots.map((slot, sIdx) => `
+    <div class="wiki-minor-slot-row">
+      <div class="wiki-minor-slot-label">TIER ${sIdx + 1}</div>
+      <div class="gt-rune-grid">
+        ${(Array.isArray(slot) ? slot : (slot.runes || [])).map(runeCard).join('')}
       </div>
-    `;
-  }).join('');
-
-  const minorSlotsHtml = minorSlots.map((slot, sIdx) => {
-    const runes = Array.isArray(slot) ? slot : (slot.runes || []);
-    const runesCards = runes.map(r => {
-      const iconUrl = (r.icon && r.icon.startsWith('http')) ? r.icon : (iconBase + (r.icon || ''));
-      return `
-        <div class="wiki-minor-rune-card">
-          <div class="wiki-minor-icon-wrap">
-            <img class="wiki-minor-icon" src="${iconUrl}" alt="${r.name}" onerror="this.src='${localRuneIcon}'">
-          </div>
-          <div class="wiki-minor-content">
-            <div class="wiki-minor-name">${r.name}</div>
-            <div class="wiki-minor-desc">${formatRiotMarkup(r.shortDesc || r.longDesc || '')}</div>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    return `
-      <div class="wiki-minor-slot-row">
-        <div class="wiki-minor-slot-label">TIER ${sIdx + 1}</div>
-        <div class="wiki-minor-runes-grid">
-          ${runesCards}
-        </div>
-      </div>
-    `;
-  }).join('');
+    </div>
+  `).join('');
 
   const shardsData = (typeof LOL_DATA !== 'undefined' && LOL_DATA.shards) ? LOL_DATA.shards : null;
   let shardsHtml = '';
@@ -2405,7 +1961,7 @@ function renderRunesPath(pathId) {
     <!-- Keystones Section -->
     <div class="wiki-section-box">
       <div class="wiki-section-box-title">KEYSTONES</div>
-      <div class="wiki-keystones-grid">
+      <div class="gt-rune-grid${keystones.length === 4 ? ' of-four' : ''}">
         ${keystonesHtml}
       </div>
     </div>
@@ -2434,7 +1990,8 @@ function injectStatIconsIntoText(htmlStr) {
     if (part.startsWith('<') && part.endsWith('>')) return part;
     let s = part;
     s = s.replace(/\b(Attack Damage|Physical Damage)\b/gi, `<span class="hex-stat hex-stat-ad">${STAT_ICONS.ad} $1</span>`);
-    s = s.replace(/\b(Ability Power|Magic Damage)\b/gi, `<span class="hex-stat hex-stat-ap">${STAT_ICONS.ap} $1</span>`);
+    s = s.replace(/\b(Ability Power)\b/gi, `<span class="hex-stat hex-stat-ap">${STAT_ICONS.ap} $1</span>`);
+    s = s.replace(/\b(Magic Damage)\b/gi, '<span class="hex-stat hex-mag">$1</span>');
     s = s.replace(/\b(Armor Penetration|Lethality)\b/gi, `<span class="hex-stat hex-stat-lethality">${STAT_ICONS.lethality} $1</span>`);
     s = s.replace(/\b(Magic Penetration)\b/gi, `<span class="hex-stat hex-stat-mpen">${STAT_ICONS.mpen} $1</span>`);
     s = s.replace(/\b(Armor)\b/gi, `<span class="hex-stat hex-stat-armor">${STAT_ICONS.armor} $1</span>`);
@@ -2486,13 +2043,7 @@ function formatRiotMarkup(text) {
 
   // Highlight ratios like (+ 65% AD) or (+ 60% AP)
   t = t.replace(/\(\+([^\)]+)\)/g, (m, inside) => {
-    let css = 'hex-scale-ap';
-    const low = inside.toLowerCase();
-    if (low.includes('ad')) css = 'hex-scale-ad';
-    else if (low.includes('hp') || low.includes('health')) css = 'hex-scale-hp';
-    else if (low.includes('armor')) css = 'hex-scale-armor';
-    else if (low.includes('mr') || low.includes('resist')) css = 'hex-scale-mr';
-    else if (low.includes('mana')) css = 'hex-scale-mana';
+    const css = inside.includes(',') ? '' : ratioClass(inside); // several scalings: coloured one by one
     return `<span class="${css}"><b>(+${inside})</b></span>`;
   });
 

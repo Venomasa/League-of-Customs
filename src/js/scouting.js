@@ -3,7 +3,7 @@
 // For every player in champ select / loading screen / live game:
 // win rate on the champion they picked, main / OTP / first-time tags,
 // win or loss streak, recent form, mastery and premade (duo) detection.
-// Data: each player's last 20 games from the League client's own match history.
+// Data: each player's last 50 games from the League client's own match history.
 // ============================================================================
 
 const SCOUT_STATE = {
@@ -24,6 +24,7 @@ const REMAKE_SECONDS = 300;
 const PLATFORM_TO_REGION = {
   EUN1: "eune", EUW1: "euw", NA1: "na", KR: "kr", LA1: "lan", LA2: "las",
   OC1: "oce", TR1: "tr", RU: "ru", BR1: "br", JP1: "jp",
+  ME1: "me", SG2: "sg", PH2: "ph", TH2: "th", TW2: "tw", VN2: "vn",
 };
 
 function scoutRegionFromPlatform(platformId) {
@@ -135,7 +136,7 @@ function analyzeScout(games, championId, mastery, queueId) {
     }
     const top = out.topChamps[0];
     out.isOtp = !!top && top.c === Number(championId) && out.mainShare >= 0.6 && n >= 8;
-    out.isMain = !out.isOtp && out.champGames >= Math.max(3, Math.ceil(n * 0.3));
+    out.isMain = !out.isOtp && n >= 8 && out.champGames >= Math.max(3, Math.ceil(n * 0.3));
     // "First time" only when we have a real sample and no mastery says otherwise.
     out.firstTime = n >= 10 && out.champGames === 0 && (out.masteryPoints === null || out.masteryPoints < 10000);
   }
@@ -285,11 +286,11 @@ function renderScoutRowHtml(puuid) {
   if (champId) {
     parts.push(
       a.champGames
-        ? `<span class="scout-stat" title="${a.scope === "All" ? "All queues" : a.scope + " games"} in the last ${a.games} games">Champ: <b class="${a.champWinRate >= 0.5 ? "good" : "bad"}">${pctScout(a.champWinRate)}</b> (${a.champGames}G${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""})</span>`
+        ? `<span class="scout-stat" title="${a.scope === "All" ? "All queues" : a.scope + " games"} in the last ${a.games} games">Champ: <b class="${winRateTone(a.champWinRate * 100, a.champGames)}">${pctScout(a.champWinRate)}</b> (${a.champGames}G${a.champKda !== null ? `, ${a.champKda.toFixed(1)} KDA` : ""})</span>`
         : `<span class="scout-stat" title="Last ${a.games} games">Champ: <b>0 games</b></span>`,
     );
   }
-  parts.push(`<span class="scout-stat" title="Last ${a.games} ${a.scope === "All" ? "games (all queues)" : a.scope + " games"}, remakes excluded">${a.scope === "All" ? "Recent" : escapeHtml(a.scope)}: <b class="${a.winRate >= 0.5 ? "good" : "bad"}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
+  parts.push(`<span class="scout-stat" title="Last ${a.games} ${a.scope === "All" ? "games (all queues)" : a.scope + " games"}, remakes excluded">${a.scope === "All" ? "Recent" : escapeHtml(a.scope)}: <b class="${winRateTone(a.winRate * 100, a.games)}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
   if (a.masteryPoints) parts.push(`<span class="scout-stat" title="Champion mastery points">${(a.masteryPoints / 1000).toFixed(a.masteryPoints >= 100000 ? 0 : 1)}k pts</span>`);
 
   const group = SCOUT_STATE.premadeOf[puuid];

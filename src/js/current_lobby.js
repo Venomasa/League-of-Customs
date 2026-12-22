@@ -48,6 +48,7 @@ function handleLcuEvent(evt) {
 
   if (evt.lcuEvent === "connection") {
     window._lcuLive = !!evt.connected;
+    if (typeof onProfileLcuConnection === "function") onProfileLcuConnection(!!evt.connected);
     if (!evt.connected) {
       window._lcuPhase = "None";
       if (typeof resetBuildState === "function") resetBuildState();
@@ -64,6 +65,7 @@ function handleLcuEvent(evt) {
     window._lcuPhase = phase;
     if (typeof onBuildImportPhase === "function") onBuildImportPhase(phase);
     if (typeof onPostGamePhase === "function") onPostGamePhase(phase, prev);
+    if (typeof onProfileGamePhase === "function") onProfileGamePhase(phase, prev);
 
     const enteredMatch =
       (phase === "ChampSelect" && prev !== "ChampSelect") ||
@@ -97,8 +99,8 @@ window.handleLcuEvent = handleLcuEvent;
 // Map champion name / id to local or CDN square icon
 function getChampionIconUrl(champName, champId) {
   let name = champName;
-  if ((!name || name === "None" || name === "Unknown" || name === "Picking...") && champId > 0 && window.LOL_DATA && window.LOL_DATA.champions) {
-    const found = window.LOL_DATA.champions.find(c => c.key === champId || c.key === parseInt(champId, 10));
+  if ((!name || name === "None" || name === "Unknown" || name === "Picking...") && champId > 0 && typeof LOL_DATA !== "undefined" && LOL_DATA.champions) {
+    const found = LOL_DATA.champions.find(c => c.key === champId || c.key === parseInt(champId, 10));
     if (found) name = found.id;
   }
 
@@ -119,23 +121,15 @@ function getChampionIconUrl(champName, champId) {
   return `https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${name}.png`;
 }
 
-// Get champion title or lore tagline
-function getChampionTitle(champName, champId) {
-  if (!champName && !champId) return "";
-  if (window.LOL_DATA && window.LOL_DATA.champions) {
-    const found = window.LOL_DATA.champions.find(c =>
-      (champId > 0 && (c.key === champId || c.key === parseInt(champId, 10))) ||
-      (champName && c.name && c.name.toLowerCase() === champName.toLowerCase()) ||
-      (champName && c.id && c.id.toLowerCase() === champName.toLowerCase())
-    );
-    if (found && found.title) return found.title;
-  }
-  return "";
+// The client writes "", "NONE" or "NA" for a queue without a rank.
+function normalizeTier(tier) {
+  const t = String(tier || "").toUpperCase();
+  return !t || t === "NONE" || t === "NA" ? "UNRANKED" : t;
 }
 
 // Get tier rank emblem styling, color, and formatted label
 function getRankBadgeData(tier, division, lp) {
-  const t = (tier || "UNRANKED").toUpperCase();
+  const t = normalizeTier(tier);
   let color = "#8b949e";
   let tierClass = "rank-unranked";
   let tierLabel = t;
@@ -165,7 +159,7 @@ function getRankBadgeData(tier, division, lp) {
 
 // Calculate team average tier rank and aggregate win rate with accurate division weighting
 function calculateTeamAvgRank(players) {
-  if (!players || players.length === 0) return null;
+  if (!players || players.length === 0 || players.every((p) => p.hiddenByGame)) return null;
 
   const TIER_BASE = {
     "IRON": 100,
@@ -301,6 +295,10 @@ function handleCurrentLobbyResult(data) {
   }
 
   if (!data) return;
+  (data.allies || []).concat(data.enemies || []).forEach((p) => {
+    p.soloTier = normalizeTier(p.soloTier);
+    p.flexTier = normalizeTier(p.flexTier);
+  });
   _currentLobbyData = data;
   renderCurrentLobbyView(data);
 }
@@ -384,7 +382,7 @@ function renderCurrentLobbyView(data) {
     const mins = Math.floor((data.gameTime || 0) / 60);
     const secs = Math.floor((data.gameTime || 0) % 60);
     const timeStr = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-    phaseLabel = `Live Match (${timeStr})`;
+    phaseLabel = typeof data.gameTime === "number" ? `Live Match (${timeStr})` : "Game loading";
     statusClass = "status-ingame";
   } else if (data.phase === "Lobby" || data.phase === "Matchmaking" || data.phase === "ReadyCheck") {
     phaseLabel = data.phase === "Lobby" ? "Pre-Game Lobby" : data.phase;
@@ -396,13 +394,15 @@ function renderCurrentLobbyView(data) {
   }
 
   if (modeBadge) {
-    modeBadge.style.display = "inline-flex";
-    modeBadge.textContent = data.gameMode || "Custom Match";
+    const mode = data.gameMode || "Custom Match";
+    modeBadge.style.display = mode === phaseLabel ? "none" : "inline-flex";
+    modeBadge.textContent = mode;
   }
 
   const allies = data.allies || [];
   const enemies = data.enemies || [];
-  const isLiveMatch = (data.phase === "InProgress");
+  // While the game is loading there is no clock and there are no scores yet.
+  const isLiveMatch = data.phase === "InProgress" && typeof data.gameTime === "number";
 
   // Render Ally Team
   const allyList = document.getElementById("lobbyAllyList");
@@ -448,14 +448,23 @@ function renderCurrentLobbyView(data) {
 // PLAYER CARD RENDERER (HEXTECH DESIGN SYSTEM)
 // ============================================================================
 
+// The game reports some champions by their internal name ("Kaisa", "MonkeyKing").
+function lobbyChampionName(p) {
+  const raw = p.champion || p.championName || "";
+  const byId = Number(p.championId) > 0 ? lolChampionById(p.championId) : null;
+  if (byId) return byId.name;
+  const list = (typeof LOL_DATA !== "undefined" && LOL_DATA.champions) || [];
+  const found = raw && list.find((c) => String(c.id).toLowerCase() === raw.toLowerCase() || String(c.name).toLowerCase() === raw.toLowerCase());
+  return found ? found.name : raw;
+}
+
 function renderPlayerCard(p, teamType, isLiveMatch) {
   const summonerName = p.summonerName || p.gameName || "Summoner";
   const tagLine = p.tagLine || "";
-  const championName = p.champion || p.championName || (p.isBot ? "Bot" : "Picking...");
-  const champTitle = getChampionTitle(championName, p.championId);
+  const championName = lobbyChampionName(p) || (p.isBot ? "Bot" : _currentLobbyData && _currentLobbyData.phase === "ChampSelect" ? "Picking..." : "");
   const champIcon = getChampionIconUrl(championName, p.championId);
   const rank = getRankBadgeData(p.soloTier, p.soloDivision, p.soloLp);
-  const flexRank = (p.flexTier && p.flexTier !== "UNRANKED" && p.flexTier !== "BOT") ? `${p.flexTier} ${p.flexDivision || ''}` : null;
+  const flexRank = !["UNRANKED", "BOT"].includes(normalizeTier(p.flexTier)) ? `${p.flexTier} ${p.flexDivision || ''}` : null;
 
   // Role icon from lol_data.js
   const roleName = p.role || p.assignedPosition || "";
@@ -493,7 +502,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
     const kills = p.kills || 0;
     const deaths = p.deaths || 0;
     const assists = p.assists || 0;
-    const kdaRatio = deaths === 0 ? ((kills + assists) > 0 ? "Perfect" : "0.0") : ((kills + assists) / deaths).toFixed(2);
+    const kdaRatio = deaths === 0 ? ((kills + assists) > 0 ? "Perfect" : "") : ((kills + assists) / deaths).toFixed(2);
     const cs = p.cs || 0;
     const lvl = p.level || 1;
     const gameTimeMins = (_currentLobbyData && _currentLobbyData.gameTime) ? (_currentLobbyData.gameTime / 60) : 0;
@@ -503,7 +512,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
       <div class="player-ingame-kda">
         <div class="kda-row-primary">
           <span class="kda-val" title="Kills / Deaths / Assists">${kills}/${deaths}/${assists}</span>
-          <span class="kda-ratio-pill" title="KDA Ratio">${kdaRatio}${kdaRatio !== 'Perfect' ? ':1' : ''}</span>
+          ${kdaRatio ? `<span class="kda-ratio-pill" title="KDA ratio">${kdaRatio}</span>` : ''}
         </div>
         <div class="kda-row-secondary">
           <span class="cs-val" title="Creep Score">${cs} CS${csPerMin}</span>
@@ -532,22 +541,18 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
       <div class="player-intel-info">
         <div class="player-identity-row">
           <span class="player-riot-id" title="${safeSummoner}#${safeTag}">
-            <span class="name-text">${safeSummoner}</span>${safeTag ? `<span class="tag-hash">#${safeTag}</span>` : ''}
+            <span class="name-text"${p.hiddenByGame ? ` title="Riot hides players' names in ranked champion select"` : ""}>${safeSummoner}</span>${safeTag ? `<span class="tag-hash">#${safeTag}</span>` : ''}
           </span>
           ${p.isMe ? `<span class="player-self-tag">YOU</span>` : ''}
           ${p.isBot ? `<span class="player-bot-tag">${escapeHtml(p.role || 'BOT')}</span>` : ''}
-          ${(!p.isBot && roleName) ? `<span class="player-position-pill" title="Assigned Position">${escapeHtml(roleName)}</span>` : ''}
-        </div>
-
-        <div class="player-champion-title">
-          <span class="champ-label">${escapeHtml(championName)}</span>${champTitle ? `<span class="champ-sub"> • ${escapeHtml(champTitle)}</span>` : ''}
+          <span class="champ-label">${escapeHtml(championName)}</span>
         </div>
 
         <div class="player-rank-row">
-          <span class="player-rank-pill ${rank.tierClass}" style="border-color:${rank.color};color:${rank.color};">
-            <img class="rank-crest" src="${lolRankCrestUrl(p.soloTier)}" alt="" onerror="this.outerHTML='<span class=&quot;rank-gem&quot; style=&quot;background:${rank.color};&quot;></span>'">
+          ${p.hiddenByGame ? `<span class="player-flex-badge">Rank not shown in champion select</span>` : `<span class="player-rank-pill ${rank.tierClass}" style="border-color:${rank.color};color:${rank.color};">
+            <img class="rank-crest" src="${lolRankCrestUrl(rank.tier)}" alt="" onerror="this.outerHTML='<span class=&quot;rank-gem&quot; style=&quot;background:${rank.color};&quot;></span>'">
             <span>${escapeHtml(rank.label)}</span>
-          </span>
+          </span>`}
           ${wrHtml}
           ${flexRank ? `<span class="player-flex-badge" title="Ranked Flex">Flex: ${escapeHtml(flexRank)}</span>` : ''}
         </div>
@@ -556,7 +561,7 @@ function renderPlayerCard(p, teamType, isLiveMatch) {
 
       <div class="player-card-actions">
         ${liveStatsHtml}
-        ${p.hiddenByGame ? `<span class="bot-label-action" title="Riot hides teammates' names in ranked champion select">HIDDEN</span>` : !p.isBot ? `
+        ${p.hiddenByGame ? "" : !p.isBot ? `
           <button type="button" class="btn-inspect-profile" data-region-auto
             data-name="${safeSummoner}" data-tag="${safeTag}" data-region="${typeof scoutCurrentRegion === "function" ? scoutCurrentRegion() : "eune"}"
             onclick="inspectPlayerProfile(this.dataset.name, this.dataset.tag, this.dataset.region)"
@@ -633,8 +638,8 @@ function copyLobbyToDiscord() {
   allies.forEach(p => {
     const name = p.summonerName || p.gameName || 'Summoner';
     const tag = p.tagLine ? `#${p.tagLine}` : '';
-    const champ = p.champion || p.championName || 'Champ';
-    const rank = `${p.soloTier || 'Unranked'} ${p.soloDivision || ''}`.trim();
+    const champ = lobbyChampionName(p) || 'Champion';
+    const rank = getRankBadgeData(p.soloTier, p.soloDivision, 0).label;
     const wr = p.soloWinRate ? ` [${p.soloWinRate}% WR]` : '';
     text += `• **${name}${tag}** - ${champ} (${rank}${wr})\n`;
   });
@@ -644,8 +649,8 @@ function copyLobbyToDiscord() {
   enemies.forEach(p => {
     const name = p.summonerName || p.gameName || 'Summoner';
     const tag = p.tagLine ? `#${p.tagLine}` : '';
-    const champ = p.champion || p.championName || 'Champ';
-    const rank = `${p.soloTier || 'Unranked'} ${p.soloDivision || ''}`.trim();
+    const champ = lobbyChampionName(p) || 'Champion';
+    const rank = getRankBadgeData(p.soloTier, p.soloDivision, 0).label;
     const wr = p.soloWinRate ? ` [${p.soloWinRate}% WR]` : '';
     text += `• **${name}${tag}** - ${champ} (${rank}${wr})\n`;
   });

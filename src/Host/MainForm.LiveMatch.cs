@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -44,12 +45,24 @@ namespace LoLRandomizer
         private static void EnsureChampionIdMap()
         {
             if (_champIdToName != null && _champIdToName.Count > 0) return;
-            _champIdToName = new Dictionary<int, string>();
+            lock (_champIdLock)
+            {
+                if (_champIdToName != null && _champIdToName.Count > 0) return;
+                _champIdToName = ReadChampionIdMap();
+            }
+        }
+
+        private static readonly object _champIdLock = new object();
+
+        // Built completely before anyone sees it: games are read on several threads at once.
+        private static Dictionary<int, string> ReadChampionIdMap()
+        {
+            var map = new Dictionary<int, string>();
             try
             {
                 string wikiDir = GetWikiCacheDir();
                 string[] files = Directory.Exists(wikiDir) ? Directory.GetFiles(wikiDir, "champions_*.json") : new string[0];
-                string champFile = files.Length > 0 ? files[0] : null;
+                string champFile = files.OrderByDescending(f => File.GetLastWriteTimeUtc(f)).FirstOrDefault(); // one per patch: the newest knows every champion
                 if (champFile != null && File.Exists(champFile))
                 {
                     string json = File.ReadAllText(champFile, Encoding.UTF8);
@@ -66,7 +79,7 @@ namespace LoLRandomizer
                                 int cid = 0;
                                 if (int.TryParse(cInfo["key"].ToString(), out cid))
                                 {
-                                    _champIdToName[cid] = cInfo["name"].ToString();
+                                    map[cid] = cInfo["name"].ToString();
                                 }
                             }
                         }
@@ -76,7 +89,7 @@ namespace LoLRandomizer
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
             // Fallback: parse champion data from local frontend JS files
-            if (_champIdToName.Count == 0)
+            if (map.Count == 0)
             {
                 try
                 {
@@ -96,17 +109,18 @@ namespace LoLRandomizer
                             foreach (Match m in matches)
                             {
                                 int cid = int.Parse(m.Groups[3].Value);
-                                if (!_champIdToName.ContainsKey(cid))
+                                if (!map.ContainsKey(cid))
                                 {
-                                    _champIdToName[cid] = m.Groups[2].Value;
+                                    map[cid] = m.Groups[2].Value;
                                 }
                             }
-                            if (_champIdToName.Count > 0) break;
+                            if (map.Count > 0) break;
                         }
                     }
                 }
                 catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             }
+            return map;
         }
 
         private static string ResolveChampionNameFromId(int id)
@@ -603,6 +617,9 @@ namespace LoLRandomizer
                     int level = 1;
                     if (p.ContainsKey("level") && p["level"] != null) int.TryParse(p["level"].ToString(), out level);
 
+                    string livePosition = p.ContainsKey("position") && p["position"] != null ? p["position"].ToString() : "";
+                    if (livePosition == "NONE" || livePosition == "INVALID") livePosition = "";
+
                     int kills = 0, deaths = 0, assists = 0, cs = 0;
                     if (p.ContainsKey("scores") && p["scores"] is Dictionary<string, object>)
                     {
@@ -622,7 +639,7 @@ namespace LoLRandomizer
                     if (nameToSid.ContainsKey(sName)) resolvedSid = nameToSid[sName];
                     else if (nameToSid.ContainsKey(cleanName)) resolvedSid = nameToSid[cleanName];
 
-                    var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, resolvedPuuid, resolvedSid, sName, champName, 0, team, currentPuuid, "", serializer);
+                    var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, resolvedPuuid, resolvedSid, sName, champName, 0, team, currentPuuid, livePosition, serializer);
                     intel["level"] = level;
                     intel["kills"] = kills;
                     intel["deaths"] = deaths;

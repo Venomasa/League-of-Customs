@@ -57,7 +57,7 @@ namespace LoLRandomizer
                     if (dict.ContainsKey("proxyUrl") && dict["proxyUrl"] != null)
                     {
                         string pUrl = dict["proxyUrl"].ToString().Trim();
-                        if (!string.IsNullOrEmpty(pUrl)) _proxyUrl = pUrl;
+                        _proxyUrl = string.IsNullOrEmpty(pUrl) ? DEFAULT_PROXY_URL : pUrl;
                     }
                     if (dict.ContainsKey("useProxy") && dict["useProxy"] != null)
                     {

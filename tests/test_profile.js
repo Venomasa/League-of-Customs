@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "profile.js"]);
+const ctx = loadScripts(["lol_data.js", "profile_stats.js", "profile_overview.js", "profile_matches.js", "profile.js"]);
 const run = (code) => vm.runInContext(code, ctx);
 const ls = ctx.localStorage;
 const entry = (t) => JSON.stringify({ timestamp: t, data: { big: "x".repeat(100) } });

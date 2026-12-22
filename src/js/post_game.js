@@ -457,7 +457,7 @@ function renderPgTeam(res, teamId) {
   const rows = team
     .map((p) => {
       const items = p.items
-        .map((id) => (id ? `<img src="${lolItemIconUrl(id)}" alt="" title="${escapeHtml(lolItemName(id))}" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
+        .map((id) => (id ? `<img src="${lolItemIconUrl(id)}" alt="" data-item-tip="${id}" title="${escapeHtml(lolItemName(id))}" onerror="this.style.visibility='hidden'">` : `<span class="pg-item-empty"></span>`))
         .join("");
       const ks = p.keystone ? lolRuneById(p.keystone) : null;
       const sub = p.subStyle ? lolRuneById(p.subStyle) : null;

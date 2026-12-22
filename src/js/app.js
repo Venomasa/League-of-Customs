@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.0";
+const APP_VERSION = "v0.8.1";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -75,38 +75,6 @@ function switchAppTab(tab) {
   }
 }
 
-function positionSettingsTooltip(wrap) {
-  const box = wrap && wrap.querySelector(".settings-tooltip-box");
-  if (!box) return;
-  const anchor = wrap.querySelector(".settings-help-btn") || wrap;
-  const r = anchor.getBoundingClientRect();
-  box.classList.add("is-fixed");
-  const bw = box.offsetWidth;
-  const bh = box.offsetHeight;
-  const margin = 8;
-  let left = r.left + r.width / 2 - bw / 2;
-  left = Math.max(margin, Math.min(left, window.innerWidth - bw - margin));
-  let top = r.top - bh - 8;
-  const below = top < margin;
-  if (below) top = r.bottom + 8;
-  box.classList.toggle("is-below", below);
-  box.style.left = Math.round(left) + "px";
-  box.style.top = Math.round(top) + "px";
-  box.style.setProperty(
-    "--tip-arrow-x",
-    Math.round(r.left + r.width / 2 - left) + "px",
-  );
-}
-
-document.addEventListener("mouseover", function (e) {
-  const wrap = e.target.closest && e.target.closest(".settings-tooltip-wrap");
-  if (wrap) positionSettingsTooltip(wrap);
-});
-document.addEventListener("focusin", function (e) {
-  const wrap = e.target.closest && e.target.closest(".settings-tooltip-wrap");
-  if (wrap) positionSettingsTooltip(wrap);
-});
-
 function openExternalUrl(e, url) {
   if (e) e.preventDefault();
   if (!url || url === "#") return;
@@ -163,13 +131,9 @@ if (window.chrome && window.chrome.webview) {
           handleCacheClearedResult(data);
         }
       } else if (data && data.cacheType === "wiki-download-progress") {
-        if (typeof handleWikiDownloadProgress === "function") {
-          handleWikiDownloadProgress(data);
-        }
+        handleWikiDownloadProgress(data);
       } else if (data && data.cacheType === "wiki-download-complete") {
-        if (typeof handleWikiDownloadComplete === "function") {
-          handleWikiDownloadComplete(data);
-        }
+        handleWikiDownloadComplete(data);
       } else if (data && data.wikiType) {
         if (typeof handleWikiIpcMessage === "function") {
           handleWikiIpcMessage(data);
@@ -188,7 +152,13 @@ if (window.chrome && window.chrome.webview) {
           data.match ||
           (data.teams && data.teams.length > 0))
       ) {
-        renderScoreboard(data);
+        handleGameDetail(data);
+      } else if (data && data.lcuMeType) {
+        if (typeof handleLcuMe === "function") handleLcuMe(data);
+      } else if (data && data.storedMatchesType) {
+        handleStoredMatches(data);
+      } else if (data && data.matchPageType) {
+        handleMatchPage(data);
       } else if (
         data &&
         (data.moreMatchesType === "opgg" ||
@@ -809,7 +779,7 @@ function updateDisplayedLeagueVersion(ver) {
   // Modal About Card
   const modalMetaEl = document.querySelector(".about-update-meta");
   if (modalMetaEl)
-    modalMetaEl.innerHTML = `Installed Version: <span class="meta-gold">${APP_VERSION}</span> &bull; Game Patch: <span class="meta-blue">LoL ${finalVer}</span>`;
+    modalMetaEl.innerHTML = `${APP_VERSION}, League patch ${finalVer}`;
 
   // Modal Footer
   const modalFooterVer = document.getElementById("modalFooterVersion");
@@ -1414,16 +1384,10 @@ function handleLiveDataSyncResult(data) {
     }
 
     if (data.forced) {
-      showToast(
-        "Live Engine: All caches cleared & re-synchronized with Riot CDN!",
-      );
+      showToast("Game data downloaded again");
       if (typeof updateSettingsLiveStatus === "function")
         updateSettingsLiveStatus(true);
-      const btn = document.getElementById("btnForceResync");
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg> FORCE RE-SYNC & CLEAR CACHE`;
-      }
+      setSettingsButtonBusy("btnForceResync");
     }
   } else {
     // Offline or network timeout
@@ -1432,16 +1396,12 @@ function handleLiveDataSyncResult(data) {
       statusEl.textContent = `Offline Mode: Loaded LoL ${LOL_DATA.version}`;
     if (data.forced) {
       showToast(
-        "Force re-sync failed: " + (data.error || "network error"),
+        "Game data download failed: " + (data.error || "network error"),
         "error",
       );
       if (typeof updateSettingsLiveStatus === "function")
         updateSettingsLiveStatus(false);
-      const btn = document.getElementById("btnForceResync");
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg> FORCE RE-SYNC & CLEAR CACHE`;
-      }
+      setSettingsButtonBusy("btnForceResync");
     }
   }
 
@@ -1593,8 +1553,6 @@ const DEFAULT_SETTINGS = {
   defaultMode: "rift", // "rift" | "aram"
   autoCopyDiscord: false, // boolean
   rollAnimation: "normal", // "normal" | "instant"
-  soundEnabled: true, // boolean
-  autoConnectLcu: true, // boolean
   autoOpenLobbyIntel: true, // boolean: jump to Current Lobby when champ select / a game starts
   autoImportBuilds: true, // boolean: import OP.GG runes/spells/items when the pick is locked in
   overlayEnabled: true, // boolean: in-game overlay with pre-game scouting + build (Ctrl+Shift+Z)
@@ -1632,13 +1590,10 @@ function applyAppSettings() {
     } catch (e) {}
   }
 
-  // 2. Sound
-  window._locSoundEnabled = APP_SETTINGS.soundEnabled;
-
-  // 3. Roll animation
+  // 2. Roll animation
   window._locFastRoll = APP_SETTINGS.rollAnimation === "instant";
 
-  // 4. Update UI controls if modal elements exist
+  // 3. Update UI controls if modal elements exist
   const defModeRift = document.getElementById("settingDefaultModeRift");
   const defModeAram = document.getElementById("settingDefaultModeAram");
   if (defModeRift && defModeAram) {
@@ -1650,14 +1605,13 @@ function applyAppSettings() {
   if (autoDiscordToggle)
     autoDiscordToggle.checked = !!APP_SETTINGS.autoCopyDiscord;
 
-  const animSpeedSelect = document.getElementById("settingAnimSpeed");
-  if (animSpeedSelect) animSpeedSelect.value = APP_SETTINGS.rollAnimation;
+  const animNormal = document.getElementById("settingAnimNormal");
+  const animInstant = document.getElementById("settingAnimInstant");
+  if (animNormal && animInstant) {
+    animInstant.checked = APP_SETTINGS.rollAnimation === "instant";
+    animNormal.checked = !animInstant.checked;
+  }
 
-  const sfxToggle = document.getElementById("settingSfx");
-  if (sfxToggle) sfxToggle.checked = !!APP_SETTINGS.soundEnabled;
-
-  const lcuAutoToggle = document.getElementById("settingLcuAuto");
-  if (lcuAutoToggle) lcuAutoToggle.checked = !!APP_SETTINGS.autoConnectLcu;
   const overlayToggle = document.getElementById("settingOverlayEnabled");
   if (overlayToggle) overlayToggle.checked = APP_SETTINGS.overlayEnabled !== false;
   if (typeof syncOverlayEnabled === "function") syncOverlayEnabled();
@@ -1666,7 +1620,7 @@ function applyAppSettings() {
   const autoOpenToggle = document.getElementById("settingAutoOpenLobby");
   if (autoOpenToggle) autoOpenToggle.checked = APP_SETTINGS.autoOpenLobbyIntel !== false;
 
-  // 5. Cloudflare Proxy
+  // 4. Riot data server
   const proxyToggle = document.getElementById("settingUseProxy");
   if (proxyToggle) {
     const storedUse = localStorage.getItem("loc_use_proxy");
@@ -1681,65 +1635,62 @@ function applyAppSettings() {
 
 function onToggleUseProxy(checked) {
   localStorage.setItem("loc_use_proxy", checked ? "true" : "false");
-  syncProxySettingsToBridge();
+  syncUserDataToDisk();
   updateProxyStatusText();
-  showToast(
-    checked
-      ? "Cloudflare Riot Proxy Enabled"
-      : "Cloudflare Proxy Disabled (Using OP.GG)",
-    "info",
-  );
+  showToast(checked ? "Using Riot's official data" : "Using OP.GG data");
 }
 
 function onProxyUrlChanged(val) {
-  const clean = (val || "").trim();
-  localStorage.setItem("loc_proxy_url", clean);
-  syncProxySettingsToBridge();
+  localStorage.setItem("loc_proxy_url", (val || "").trim());
+  syncUserDataToDisk();
   updateProxyStatusText();
-}
-
-function syncProxySettingsToBridge() {
-  const url = (localStorage.getItem("loc_proxy_url") || "").trim();
-  const use = localStorage.getItem("loc_use_proxy") !== "false";
-  if (window.chrome && window.chrome.webview) {
-    const payload = JSON.stringify({
-      proxyUrl: url,
-      useProxy: use,
-    });
-    try {
-      window.chrome.webview.postMessage("save-user-data:" + payload);
-    } catch (e) {}
-  }
 }
 
 const DEFAULT_PROXY_ENDPOINT =
   "https://league-of-customs-proxy.sniperasa8.workers.dev/";
 
+// state: "ok" | "busy" | "error" | "off" | "idle" (colours the dot next to the text)
+function setSettingsStatus(id, state, text) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.dataset.state = state;
+  el.textContent = text;
+}
+
+// Disables a settings button and shows busyText; call without busyText to restore it.
+function setSettingsButtonBusy(id, busyText) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  if (busyText) {
+    if (!btn.disabled) btn.dataset.label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = busyText;
+  } else if (btn.disabled) {
+    btn.disabled = false;
+    btn.textContent = btn.dataset.label;
+  }
+}
+
 function updateProxyStatusText() {
-  const statusEl = document.getElementById("settingsProxyStatus");
-  if (!statusEl) return;
-  const use = localStorage.getItem("loc_use_proxy") !== "false";
-  if (!use) {
-    statusEl.innerHTML = `<span style="color:var(--grey-2);">Status: Cloud Proxy Disabled (Using OP.GG fallback)</span>`;
+  if (localStorage.getItem("loc_use_proxy") === "false") {
+    setSettingsStatus("settingsProxyStatus", "off", "Off, using OP.GG");
   } else {
-    statusEl.innerHTML = `<span style="color:#00d48f; display:inline-flex; align-items:center; gap:6px;"><span class="dot-pulse" style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#00d48f;"></span> Official Riot API Proxy Active (Built-in High Speed)</span>`;
+    const custom = (localStorage.getItem("loc_proxy_url") || "").trim();
+    setSettingsStatus(
+      "settingsProxyStatus",
+      "idle",
+      custom ? "Your own server, not tested yet" : "Built-in server, not tested yet",
+    );
   }
 }
 
 function testProxyFromSettings() {
   const input = document.getElementById("settingProxyUrl");
-  const btn = document.getElementById("btnTestProxy");
-  const statusEl = document.getElementById("settingsProxyStatus");
   const url =
     input && input.value.trim() ? input.value.trim() : DEFAULT_PROXY_ENDPOINT;
 
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner-inline"></span> Testing...`;
-  }
-  if (statusEl) {
-    statusEl.innerHTML = `<span style="color:var(--gold-2); display:inline-flex; align-items:center; gap:6px;"><span class="spinner-inline"></span> Testing connection to Cloudflare Riot Proxy...</span>`;
-  }
+  setSettingsButtonBusy("btnTestProxy", "Testing...");
+  setSettingsStatus("settingsProxyStatus", "busy", "Testing the server...");
 
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.postMessage("test-proxy-connection:" + url);
@@ -1755,41 +1706,20 @@ function testProxyFromSettings() {
 }
 
 function handleTestProxyResult(data) {
-  const btn = document.getElementById("btnTestProxy");
-  const statusEl = document.getElementById("settingsProxyStatus");
-  if (btn) {
-    btn.disabled = false;
-    btn.innerHTML = "Test Connection";
-  }
-
+  setSettingsButtonBusy("btnTestProxy");
   if (data && data.testProxyResult && data.status === "ok") {
     if (data.riotKeyConfigured) {
-      if (statusEl) {
-        statusEl.textContent = `Status: Active & Connected! (Riot Key: ${data.keyPrefix || "OK"})`;
-        statusEl.style.color = "#00d48f";
-      }
-      showToast(
-        "Cloudflare Worker & Riot API Connected Successfully!",
-        "success",
-      );
+      setSettingsStatus("settingsProxyStatus", "ok", "Working");
     } else {
-      if (statusEl) {
-        statusEl.textContent =
-          "Status: Worker reachable, but RIOT_API_KEY secret is missing in Cloudflare!";
-        statusEl.style.color = "#ff5858";
-      }
-      showToast(
-        "Worker active, but missing RIOT_API_KEY secret in Cloudflare",
+      setSettingsStatus(
+        "settingsProxyStatus",
         "error",
+        "The server answers, but it has no Riot API key (RIOT_API_KEY).",
       );
     }
   } else {
-    const err = data && data.error ? data.error : "Connection failed";
-    if (statusEl) {
-      statusEl.textContent = "Status: Connection Failed — " + err;
-      statusEl.style.color = "#ff5858";
-    }
-    showToast("Proxy test failed: " + err, "error");
+    const err = data && data.error ? data.error : "no answer";
+    setSettingsStatus("settingsProxyStatus", "error", "Can't reach the server: " + err);
   }
 }
 
@@ -1809,6 +1739,8 @@ function switchSettingsTab(tabName) {
   panes.forEach((pane) => {
     pane.classList.toggle("active", pane.id === `setTab_${tabName}`);
   });
+  const body = document.getElementById("settingsBody");
+  if (body) body.scrollTop = 0;
   if (tabName === "cache" && typeof initCacheSettingsTab === "function") {
     initCacheSettingsTab();
   }
@@ -1819,6 +1751,7 @@ function openSettingsModal() {
   if (!modal) return;
   applyAppSettings();
   updateSettingsLiveStatus();
+  updateSettingsLcuStatus();
   const activeTab = document.querySelector(".settings-tab-btn.active");
   if (activeTab) {
     switchSettingsTab(activeTab.getAttribute("data-tab") || "gameplay");
@@ -1833,49 +1766,44 @@ function closeSettingsModal() {
   if (modal) modal.classList.remove("open");
 }
 
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") closeSettingsModal();
+});
+
+let _liveDataOnline = null; // result of the last forced download: null = none yet
+
 function updateSettingsLiveStatus(isOnline) {
+  if (typeof isOnline === "boolean") _liveDataOnline = isOnline;
   const patchEl = document.getElementById("settingsLivePatch");
   if (patchEl) {
     const v =
-      window._currentLeaguePatch ||
-      (typeof LOL_DATA !== "undefined" ? LOL_DATA.version : "16.20.1");
-    patchEl.textContent = `LoL ${v}`;
+      window._currentLeaguePatch || toOfficialLeaguePatch(LOL_DATA.version);
+    patchEl.textContent = `Patch ${v}`;
   }
-  const statusBadge = document.getElementById("settingsSyncBadge");
-  if (statusBadge) {
-    statusBadge.className =
-      "settings-status-badge " +
-      (isOnline !== false ? "status-online" : "status-offline");
-    statusBadge.innerHTML =
-      isOnline !== false
-        ? `<span class="dot-pulse"></span> Riot Data Dragon: Active`
-        : `<span class="dot-pulse red"></span> Offline Fallback`;
+  if (_liveDataOnline === false) {
+    setSettingsStatus("settingsSyncBadge", "error", "Download failed, using the saved data");
+  } else {
+    setSettingsStatus(
+      "settingsSyncBadge",
+      "ok",
+      _liveDataOnline ? "Downloaded just now" : "Checked with Riot when the app starts",
+    );
   }
-  const champsCountEl = document.getElementById("settingsChampsCount");
-  if (champsCountEl && typeof LOL_DATA !== "undefined" && LOL_DATA.champions) {
-    champsCountEl.textContent = LOL_DATA.champions.length + " Champions";
-  }
-  const itemsCountEl = document.getElementById("settingsItemsCount");
-  if (itemsCountEl && typeof LOL_DATA !== "undefined" && LOL_DATA.items) {
-    itemsCountEl.textContent = LOL_DATA.items.length + " Items";
-  }
-  const runesCountEl = document.getElementById("settingsRunesCount");
-  if (runesCountEl && typeof LOL_DATA !== "undefined" && LOL_DATA.runes) {
-    runesCountEl.textContent = LOL_DATA.runes.length + " Trees";
-  }
-  const spellsCountEl = document.getElementById("settingsSpellsCount");
-  if (spellsCountEl && typeof LOL_DATA !== "undefined" && LOL_DATA.spells) {
-    spellsCountEl.textContent = LOL_DATA.spells.length + " Spells";
-  }
+  const counts = {
+    settingsChampsCount: LOL_DATA.champions,
+    settingsItemsCount: LOL_DATA.items,
+    settingsRunesCount: LOL_DATA.runes,
+    settingsSpellsCount: LOL_DATA.spells,
+  };
+  Object.keys(counts).forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && counts[id]) el.textContent = counts[id].length;
+  });
 }
 
 function triggerForceResync() {
-  const btn = document.getElementById("btnForceResync");
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner-inline"></span> Re-syncing with Riot...`;
-  }
-  showToast("Purging local caches & downloading fresh live data from Riot...");
+  setSettingsButtonBusy("btnForceResync", "Downloading...");
+  setSettingsStatus("settingsSyncBadge", "busy", "Downloading from Riot...");
 
   try {
     localStorage.removeItem("loc_dynamic_lol_data");
@@ -1889,69 +1817,39 @@ function triggerForceResync() {
     // Browser fallback
     fetch("https://ddragon.leagueoflegends.com/api/versions.json")
       .then((r) => r.json())
-      .then((v) => {
-        handleLiveDataSyncResult({
-          success: true,
-          latestPatch: v[0],
-          forced: true,
-        });
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg> FORCE RE-SYNC & CLEAR CACHE`;
-        }
-      })
-      .catch((err) => {
-        handleLiveDataSyncResult({
-          success: false,
-          error: err.message,
-          forced: true,
-        });
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg> FORCE RE-SYNC & CLEAR CACHE`;
-        }
-      });
-    return;
+      .then((v) =>
+        handleLiveDataSyncResult({ success: true, latestPatch: v[0], forced: true }),
+      )
+      .catch((err) =>
+        handleLiveDataSyncResult({ success: false, error: err.message, forced: true }),
+      );
   }
+}
 
-  setTimeout(() => {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg> FORCE RE-SYNC & CLEAR CACHE`;
-    }
-  }, 5000);
+// Connection card in Settings > League client. Kept current by handleLcuMe (profile.js).
+function updateSettingsLcuStatus() {
+  setSettingsButtonBusy("btnTestLcuSettings");
+  const hint = document.getElementById("settingsLcuStatus");
+  const me = typeof _lcuMe !== "undefined" ? _lcuMe : null;
+  if (me) {
+    setSettingsStatus("settingsLcuState", "ok", `Connected as ${me.gameName}#${me.tagLine}`);
+    if (hint) hint.textContent = "Your profile and matches are read from the client.";
+  } else if (window._lcuLive) {
+    setSettingsStatus("settingsLcuState", "busy", "Client found, waiting for sign-in");
+    if (hint) hint.textContent = "Sign in to League of Legends to load your profile.";
+  } else {
+    setSettingsStatus("settingsLcuState", "off", "Not connected");
+    if (hint) hint.textContent = "Open League of Legends and sign in. The app connects by itself.";
+  }
 }
 
 function testLcuFromSettings() {
-  const btn = document.getElementById("btnTestLcuSettings");
-  const status = document.getElementById("settingsLcuStatus");
-  if (btn) {
-    btn.disabled = true;
-    btn.innerText = "Checking...";
+  if (!(window.chrome && window.chrome.webview)) {
+    showToast("Only available in the desktop app");
+    return;
   }
-  if (status) {
-    status.className = "lcu-status";
-    status.innerHTML = "Querying League Client lockfile...";
-  }
-
-  if (window.chrome && window.chrome.webview) {
-    window.chrome.webview.postMessage("get-lobby");
-    setTimeout(() => {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = "Check Connection";
-      }
-    }, 2500);
-  } else {
-    if (status) {
-      status.className = "lcu-status err";
-      status.innerHTML = "Web mode: Native LCU requires desktop app";
-    }
-    if (btn) {
-      btn.disabled = false;
-      btn.innerText = "Check Connection";
-    }
-  }
+  setSettingsButtonBusy("btnTestLcuSettings", "Checking...");
+  requestLcuMe(); // handleLcuMe updates the card
 }
 
 function initApp() {

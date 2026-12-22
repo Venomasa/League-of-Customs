@@ -294,6 +294,13 @@ function safeLocalStorageSet(key, value){
   try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
 }
 
+// How a win rate (percent) may be coloured. Under 5 games it says nothing, and around 50% it is
+// neither good nor bad. The in-game overlay uses the same limits (GameOverlayForm.WinRateColor).
+function winRateTone(percent, games) {
+  if (games < 5) return "few";
+  return percent >= 55 ? "good" : percent <= 45 ? "bad" : "even";
+}
+
 function escapeHtml(s){
 
   if (s === null || s === undefined) return "";

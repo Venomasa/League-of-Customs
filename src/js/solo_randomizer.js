@@ -725,7 +725,7 @@ function animateAndRollSolo() {
   if (window._locFastRoll) {
     rollSoloChallenge(true);
     showToast("Ultimate Challenge Ready!");
-    if (window.APP_SETTINGS && window.APP_SETTINGS.autoCopyDiscord) {
+    if (typeof APP_SETTINGS !== "undefined" && APP_SETTINGS.autoCopyDiscord) {
       try {
         copySoloDiscord();
       } catch (e) {}
@@ -745,7 +745,7 @@ function animateAndRollSolo() {
       rollSoloChallenge(true);
       if (btn) btn.style.opacity = "1";
       showToast("Ultimate Challenge Ready!");
-      if (window.APP_SETTINGS && window.APP_SETTINGS.autoCopyDiscord) {
+      if (typeof APP_SETTINGS !== "undefined" && APP_SETTINGS.autoCopyDiscord) {
         try {
           copySoloDiscord();
         } catch (e) {}
@@ -959,23 +959,23 @@ function renderSoloChallenge() {
 
     let itemsHtml = `
 
-      <div class="solo-item-card starter">
+      <div class="solo-item-card starter" data-item-tip="${it.starter.id}" title="${escapeHtml(it.starter.name)}">
 
         <span class="solo-item-type-tag">Starter</span>
 
         <img class="solo-item-img" src="https://ddragon.leagueoflegends.com/cdn/${dVer}/img/item/${it.starter.id}.png" alt="${escapeHtml(it.starter.name)}"/>
 
-        <span class="solo-item-name" title="${escapeHtml(it.starter.name)}">${escapeHtml(it.starter.name)}</span>
+        <span class="solo-item-name">${escapeHtml(it.starter.name)}</span>
 
       </div>
 
-      <div class="solo-item-card boots">
+      <div class="solo-item-card boots" data-item-tip="${it.boots.id}" title="${escapeHtml(it.boots.name)}">
 
         <span class="solo-item-type-tag">Boots</span>
 
         <img class="solo-item-img" src="https://ddragon.leagueoflegends.com/cdn/${dVer}/img/item/${it.boots.id}.png" alt="${escapeHtml(it.boots.name)}"/>
 
-        <span class="solo-item-name" title="${escapeHtml(it.boots.name)}">${escapeHtml(it.boots.name)}</span>
+        <span class="solo-item-name">${escapeHtml(it.boots.name)}</span>
 
       </div>
 
@@ -984,13 +984,13 @@ function renderSoloChallenge() {
     it.coreItems.forEach((item, idx) => {
       itemsHtml += `
 
-        <div class="solo-item-card">
+        <div class="solo-item-card" data-item-tip="${item.id}" title="${escapeHtml(item.name)}">
 
-          <span class="solo-item-type-tag">Core Item ${idx + 1}</span>
+          <span class="solo-item-type-tag">Core ${idx + 1}</span>
 
           <img class="solo-item-img" src="https://ddragon.leagueoflegends.com/cdn/${dVer}/img/item/${item.id}.png" alt="${escapeHtml(item.name)}"/>
 
-          <span class="solo-item-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
+          <span class="solo-item-name">${escapeHtml(item.name)}</span>
 
         </div>
 

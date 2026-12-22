@@ -1,0 +1,86 @@
+// Profile statistics: remakes, weighted rates, small samples (profile_stats.js + profile.js + lol_data.js).
+const assert = require("assert");
+const vm = require("vm");
+const { loadScripts } = require("./helpers/browser_sandbox");
+
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "profile_stats.js", "profile_overview.js", "profile_matches.js", "profile.js"]);
+const plain = (v) => JSON.parse(JSON.stringify(v));
+let n = 0;
+const game = (o) => ({
+  gameId: `EUW1_${++n}`, createdAt: new Date(1.7e12 - n * 36e5).toISOString(), queue: "Ranked Solo", map: "Summoner's Rift",
+  durationSec: 1800, win: true, championId: 103, championName: "Ahri", position: "MID", kills: 5, deaths: 5, assists: 5,
+  cs: 180, gold: 10000, damageDealt: 18000, wardsPlaced: 8, controlWards: 1, multiKill: "", ...o,
+});
+const many = (count, o) => Array.from({ length: count }, () => game(o));
+
+// Remakes: under 300 seconds; an unknown length is not a remake.
+assert.ok(ctx.isRemakeMatch({ durationSec: 299 }));
+assert.ok(!ctx.isRemakeMatch({ durationSec: 300 }));
+assert.ok(!ctx.isRemakeMatch({}));
+let s = ctx.summarizeMatches([game({ durationSec: 95, win: false, kills: 0 }), game(), game({ win: false }), game()]);
+assert.strictEqual(s.remakes, 1);
+assert.strictEqual(s.total.games, 3);
+assert.strictEqual(ctx.tallyWinRate(s.total), 67);
+assert.deepStrictEqual(plain(s.streak), { win: true, count: 1 }, "a remake neither starts nor breaks a streak");
+assert.strictEqual(s.champions[0].games, 3);
+
+// CS per minute = all CS / all minutes, not the average of each game's rate (that would be 7.5).
+s = ctx.summarizeMatches([game({ durationSec: 600, cs: 100 }), game({ durationSec: 2400, cs: 200 })]);
+assert.strictEqual(ctx.tallyCsPerMin(s.total), 6);
+
+// ARAM and Arena count for wins and KDA, but not for CS, wards or roles.
+s = ctx.summarizeMatches([game({ cs: 210 }), game({ queue: "ARAM", map: "Howling Abyss", cs: 20, position: "NONE", wardsPlaced: 0 }), game({ queue: "Arena", cs: 0, position: "INVALID" })]);
+assert.strictEqual(s.total.games, 3);
+assert.strictEqual(s.total.riftGames, 1);
+assert.strictEqual(ctx.tallyCsPerMin(s.total), 7);
+assert.strictEqual(s.roleGames, 1, "role share is out of games with a role");
+assert.strictEqual(ctx.normalizeStatsRole("UTILITY"), "SUPPORT");
+assert.strictEqual(ctx.normalizeStatsRole("INVALID"), null);
+
+// Kill participation from the scoreboard; unknown stays unknown.
+const parts = [
+  { puuid: "me", teamId: 100, championName: "Ahri", kills: 5, deaths: 5 },
+  { puuid: "a", teamId: 100, championName: "Jinx", kills: 15, deaths: 1 },
+  { puuid: "b", teamId: 200, championName: "Zed", kills: 40, deaths: 1 },
+];
+assert.strictEqual(ctx.matchKillParticipation(game({ participants: parts }), "me"), 50);
+assert.strictEqual(ctx.summarizeMatches([game()]).killParticipation, null);
+assert.strictEqual(ctx.summarizeMatches([game()]).mvps, null, "no ranking data is not 0 MVPs");
+
+// Empty and only-remake lists do not divide by zero.
+assert.strictEqual(ctx.tallyWinRate(ctx.summarizeMatches([]).total), null);
+assert.strictEqual(ctx.tallyKda(ctx.summarizeMatches([game({ durationSec: 60 })]).total), "-");
+
+// Playstyle labels need 10 Summoner's Rift games.
+const strong = { deaths: 2, cs: 240, damageDealt: 30000 };
+assert.strictEqual(ctx.playstyleBadges(ctx.summarizeMatches(many(9, strong))).length, 0);
+assert.strictEqual(ctx.playstyleBadges(ctx.summarizeMatches([...many(9, strong), ...many(5, { queue: "ARAM" })])).length, 0);
+const titles = ctx.playstyleBadges(ctx.summarizeMatches(many(10, strong))).map((b) => b.title);
+assert.deepStrictEqual(plain(titles), ["Hard to kill", "High damage", "Strong farmer", "Mid main"]);
+assert.deepStrictEqual(
+  plain(ctx.playstyleBadges(ctx.summarizeMatches(many(10, { deaths: 8, position: "" })))), [], "an average player gets no label",
+);
+
+// Colours: grey under 5 games, gold around 50%.
+assert.strictEqual(ctx.winRateTone(100, 4), "few");
+assert.strictEqual(ctx.winRateTone(55, 5), "good");
+assert.strictEqual(ctx.winRateTone(50, 5), "even");
+assert.strictEqual(ctx.winRateTone(45, 5), "bad");
+
+// Merging: two remakes that look alike are two games; one game from two sources is one.
+const remake = { durationSec: 95, kills: 0, deaths: 0, assists: 0 };
+assert.strictEqual(ctx.mergeLoadedMatches([game(remake), game(remake)]), 2);
+const same = game({ kills: 9 });
+assert.strictEqual(ctx.mergeLoadedMatches([same]), 1);
+assert.strictEqual(ctx.mergeLoadedMatches([{ ...same }, { ...same, gameId: "opgg-hash=" }]), 0);
+
+// The same champion under two spellings is one champion.
+ctx.mergeLoadedMatches([game({ championId: 64, championName: "LeeSin", kills: 3 }), game({ championId: 64, championName: "Lee Sin", kills: 4 })]);
+assert.strictEqual(vm.runInContext('summarizeMatches(allLoadedMatches).champions.filter((c) => c.name === "Lee Sin")[0].games', ctx), 2);
+
+// Arena saved under another queue name; remake label.
+ctx.mergeLoadedMatches([game({ gameId: "EUW1_9999", queue: "Normal", gameType: "CHERRY", kills: 1 })]);
+assert.strictEqual(vm.runInContext('allLoadedMatches.find((m) => m.gameId === "EUW1_9999").queue', ctx), "Arena");
+assert.strictEqual(ctx.matchResult(game(remake)).label, "REMAKE");
+assert.strictEqual(ctx.matchResult(game({ win: false })).label, "DEFEAT");
+console.log("profile stats: ok");

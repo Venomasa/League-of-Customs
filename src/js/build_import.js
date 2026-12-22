@@ -459,7 +459,7 @@ function renderBuildPanel() {
       return `<img class="bi-rune ${cls || ""}" src="${lolRuneIconUrl(info)}" alt="${escapeHtml(name)}" title="${escapeHtml(name)}">`;
     };
     const itemImg = (id) =>
-      `<img class="bi-item" src="${lolItemIconUrl(id)}" alt="${escapeHtml(lolItemName(id, b.itemNames))}" title="${escapeHtml(lolItemName(id, b.itemNames))}">`;
+      `<img class="bi-item" data-item-tip="${id}" src="${lolItemIconUrl(id)}" alt="${escapeHtml(lolItemName(id, b.itemNames))}" title="${escapeHtml(lolItemName(id, b.itemNames))}">`;
     const spellImg = (key) => {
       const sp = lolSpellById(key);
       return sp

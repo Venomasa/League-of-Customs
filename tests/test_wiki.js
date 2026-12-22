@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "wiki_calc_data.js", "wiki.js"]);
+const ctx = loadScripts(["lol_data.js", "wiki_calc_data.js", "wiki_live.js", "wiki_tooltip.js", "wiki.js"]);
 // Values made inside the vm have their own Array prototype; compare plain copies.
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
@@ -22,12 +22,6 @@ assert.strictEqual(ctx.formatRiotMarkup(null), "");
 const inj = ctx.injectStatIconsIntoText('<span title="Armor">Gain Armor</span>');
 assert.ok(inj.startsWith('<span title="Armor">'), "attribute untouched");
 assert.ok(inj.includes("hex-stat-armor"));
-
-// Ability rank values
-const lv = ctx.formatCalcLevelingVal("60/95/130/165/200 + 70/70/70/70/70% AP");
-assert.ok(lv.includes('<b class="hex-num hex-effect-num">60/95/130/165/200</b>'));
-assert.ok(lv.includes("hex-scale-ap") && lv.includes("(+70% AP)"), "equal ratios collapse to one value: " + lv);
-assert.strictEqual(ctx.formatCalcLevelingVal(""), "");
 
 // Stat names -> keys
 const keys = { "Attack Damage": "ad", "Ability Power": "ap", Lethality: "lethality", "Armor Penetration": "lethality",
@@ -61,8 +55,6 @@ assert.ok(!ctx.formatTreeNodePrice({ gold: { total: 300 } }).includes("tree-comb
 
 // The bundled ability calculator data is loaded and well-formed.
 const skills = vm.runInContext("WIKI_CHAMPION_SKILLS", ctx);
-const effects = vm.runInContext("WIKI_ITEM_EFFECTS", ctx);
 assert.ok(Object.keys(skills).length > 100, "skills cover the roster");
-assert.ok(Object.keys(effects).length > 50, "item effects present");
 for (const [c, v] of Object.entries(skills)) assert.ok(v && typeof v === "object", "entry for " + c);
 console.log("wiki: ok");

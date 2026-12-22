@@ -6,6 +6,8 @@
 let _patchesList = [];
 let _currentPatchUrl = null;
 let _cachedPatchDetails = {};
+let _patchListAskedAt = 0; // startup and the background check both ask for the list
+const PATCH_LIST_WAIT_MS = 15000;
 
 function initPatchNotes() {
   loadPatchNotesList();
@@ -23,6 +25,8 @@ const OFFLINE_FALLBACK_PATCHES = ["26.20", "26.19", "26.18"].map((patch) => ({
 }));
 
 function loadPatchNotesList(force = false) {
+  if (!force && _patchListAskedAt && Date.now() - _patchListAskedAt < PATCH_LIST_WAIT_MS) return;
+  _patchListAskedAt = Date.now();
   const loadingState = document.getElementById("patchLoadingState");
   const errorState = document.getElementById("patchErrorState");
   const articleView = document.getElementById("patchArticleView");
@@ -30,7 +34,8 @@ function loadPatchNotesList(force = false) {
 
   if (btnRefresh) btnRefresh.classList.add("spinning");
 
-  if (!force) {
+  // A background check must not take away the article being read.
+  if (!force && !_currentPatchUrl) {
     if (loadingState) loadingState.style.display = "flex";
     if (errorState) errorState.style.display = "none";
     if (articleView) articleView.style.display = "none";
@@ -154,7 +159,9 @@ function handlePatchNotesMessage(data) {
       Array.isArray(data.patches) &&
       data.patches.length > 0
     ) {
-      _patchesList = data.patches;
+      const oldLatest = _patchesList[0] && _patchesList[0].url;
+      // Riot lists the Teamfight Tactics notes in the same place.
+      _patchesList = data.patches.filter((p) => !/teamfight tactics|\btft\b/i.test(p.title || ""));
       renderPatchArchiveSidebar(_patchesList);
 
       // Sync actual League version (e.g. 26.18) to UI
@@ -170,9 +177,12 @@ function handlePatchNotesMessage(data) {
         }
       }
 
-      // Automatically select and load the latest patch
-      if (_patchesList[0] && _patchesList[0].url) {
-        selectPatch(_patchesList[0].url);
+      // Open the latest patch, but leave an older one the player picked open.
+      const latestUrl = _patchesList[0] && _patchesList[0].url;
+      if (latestUrl && (!_currentPatchUrl || isSamePatchUrl(_currentPatchUrl, oldLatest))) {
+        if (!isSamePatchUrl(_currentPatchUrl, latestUrl) || !patchArticleIsOpen()) selectPatch(latestUrl);
+      } else {
+        markActivePatchCard();
       }
     } else {
       showPatchError(data.error || "No League of Legends patch notes found.");
@@ -254,7 +264,7 @@ function renderPatchArchiveSidebar(list) {
             <span class="patch-card-badge">PATCH ${p.patch || ""}</span>
             ${isLatest ? '<span class="patch-card-latest-pill">LATEST</span>' : ""}
           </div>
-          <div class="patch-card-title" title="${p.title}">${cleanTitle}</div>
+          ${/^patch\s+[\d.]+\s+notes$/i.test(cleanTitle.trim()) ? "" : `<div class="patch-card-title" title="${escapeHtml(p.title)}">${escapeHtml(cleanTitle)}</div>`}
           <div class="patch-card-date">${dateFormatted}</div>
         </div>
       </div>
@@ -294,15 +304,22 @@ function filterPatchArchive(query) {
   }
 }
 
+function patchArticleIsOpen() {
+  const view = document.getElementById("patchArticleView");
+  return !!view && view.style.display !== "none" && !!(_cachedPatchDetails[_currentPatchUrl] || _cachedPatchDetails[normalizePatchUrl(_currentPatchUrl)]);
+}
+
+function markActivePatchCard() {
+  document.querySelectorAll(".patch-archive-card").forEach((c) => {
+    c.classList.toggle("active", isSamePatchUrl(c.getAttribute("data-url"), _currentPatchUrl));
+  });
+}
+
 function selectPatch(url) {
   if (!url) return;
   _currentPatchUrl = url;
 
-  // Update active state in sidebar
-  document.querySelectorAll(".patch-archive-card").forEach((c) => {
-    const cardUrl = c.getAttribute("data-url");
-    c.classList.toggle("active", isSamePatchUrl(cardUrl, url));
-  });
+  markActivePatchCard();
 
   // Check if detail is already cached in memory
   const norm = normalizePatchUrl(url);
@@ -1031,7 +1048,7 @@ function buildTableOfContents(bodyEl) {
 
     // Shorten label for chip navigation
     let label = text;
-    if (label.length > 20) label = label.substring(0, 18) + "...";
+    if (label.length > 36) label = label.substring(0, 34) + "...";
     chips.push({ id, label });
   });
 

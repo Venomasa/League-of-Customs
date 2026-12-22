@@ -1196,7 +1196,7 @@ function renderEmptyTeamSquad() {
   if (countHeader) countHeader.innerText = "0 Players";
 
   if (container)
-    container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--grey-2);font-style:italic;font-size:.84rem;">Enter squad members on the left and click "Randomize Team".</div>`;
+    container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--grey-1);font-style:italic;font-size:.84rem;">Enter squad members on the left and click "Randomize Team".</div>`;
 }
 
 function renderTeamSquad() {
@@ -1240,7 +1240,7 @@ function renderTeamSquad() {
 
       champHtml = `<div class="slot-champ-pill" title="${escapeHtml(s.champ.title || "")}"><img class="slot-champ-img" src="${cIcon}" alt="${escapeHtml(s.champ.name)}" onerror="this.src='${cFallback}'"/><span>${escapeHtml(s.champ.name)}</span></div>`;
     } else {
-      champHtml = `<span style="color:var(--grey-2);font-size:.75rem;font-style:italic;">No Champion</span>`;
+      champHtml = `<span style="color:var(--grey-1);font-size:.75rem;font-style:italic;">No Champion</span>`;
     }
 
     container.innerHTML += `

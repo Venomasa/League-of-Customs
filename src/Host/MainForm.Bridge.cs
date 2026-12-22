@@ -699,14 +699,20 @@ namespace LoLRandomizer
                     string paramStr = msg.Substring("get-profile:".Length);
                     Task.Run(() =>
                     {
+                        // The League client first (no proxy request when it can answer), then the proxy.
                         string json = null;
-                        if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
+                        try { json = TryLcuProfileJson(paramStr); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                        if (json == null && _useProxy && !string.IsNullOrEmpty(_proxyUrl))
                         {
                             try { json = FetchProxyProfileJson(paramStr); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                         }
                         if (string.IsNullOrEmpty(json) || json.Contains("\"error\""))
                         {
                             json = FetchOpggProfileJson(paramStr);
+                        }
+                        else
+                        {
+                            StoreMatchesFromProfileJson(json);
                         }
                         PostToWeb(json);
                     });
@@ -734,7 +740,8 @@ namespace LoLRandomizer
                     Task.Run(() =>
                     {
                         string json = null;
-                        if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
+                        try { json = TryLcuGameDetailJson(paramStr); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                        if (json == null && _useProxy && !string.IsNullOrEmpty(_proxyUrl))
                         {
                             try { json = FetchProxyGameDetailJson(paramStr); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                         }
@@ -752,6 +759,9 @@ namespace LoLRandomizer
                     {
                         try
                         {
+                            // The client answers details instantly when asked; nothing to warm up.
+                            var lcu = GetLcuSession();
+                            if (lcu != null && paramStr.StartsWith(lcu.PlatformId + "_", StringComparison.OrdinalIgnoreCase)) return;
                             if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
                             {
                                 FetchProxyGameDetailJson(paramStr);
@@ -763,6 +773,18 @@ namespace LoLRandomizer
                         }
                         catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                     });
+                }
+                else if (msg == "get-lcu-me")
+                {
+                    HandleLcuMeRequest();
+                }
+                else if (msg.StartsWith("get-stored-matches:"))
+                {
+                    HandleStoredMatchesRequest(msg.Substring("get-stored-matches:".Length));
+                }
+                else if (msg.StartsWith("get-match-page:"))
+                {
+                    HandleMatchPageRequest(msg.Substring("get-match-page:".Length));
                 }
                 else if (msg.StartsWith("get-more-matches:"))
                 {
@@ -1125,6 +1147,11 @@ namespace LoLRandomizer
                         string response = "{\"wikiType\":\"champions\",\"success\":" + (ok ? "true" : "false") + ",\"patch\":\"" + patch + "\",\"data\":" + (ok ? json : "{}") + "}";
                         PostToWeb(response);
                     });
+                }
+                else if (msg.StartsWith("get-wiki-page:"))
+                {
+                    string pageParams = msg.Substring("get-wiki-page:".Length);
+                    Task.Run(() => PostToWeb(LiveWikiPageJson(pageParams)));
                 }
                 else if (msg.StartsWith("get-wiki-champion-detail:"))
                 {

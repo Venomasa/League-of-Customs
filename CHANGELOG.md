@@ -2,7 +2,69 @@
 
 All notable changes to **League of Customs** are documented here.
 
-## [Unreleased]
+## [v0.8.1] — 2026-12-22
+
+### Profile: Your League Client First, Every Game Kept
+- **Data from the League client:** while the client is open, profiles in your region, match history, "load more" and match details are read from the client itself (read-only requests). The Riot API proxy is only used for what the client cannot answer: other regions, players it cannot find, and games older than the client keeps.
+- **Your profile opens by itself:** the app reads who you are from the client and opens your profile once, unless you already opened another one. A new **ME** button brings it back. After each game your new games are saved and your profile refreshes.
+- **Matches saved on disk:** every downloaded game is kept in `profiles\matches` (newest 1500 per player, 200 MB in total), so reopening a profile shows all of them at once and "load more" only downloads games you do not have yet.
+- **No more 100-game limit:** "load more" follows Riot's own match list, so failed downloads are retried instead of shifting pages, games are never counted twice, and the list stays in date order. Needs the updated Worker (`npx wrangler deploy`); older Workers still work 20 games at a time.
+- Added the ME, SEA, TW and VN regions.
+- **Fixed:** two requests at the same moment could make the app use its fallback cache folder, so saved games ended up in two places.
+- **Fixed:** games read from the client could be saved without a champion name. A player the client lists no games for is now looked up on the data server.
+
+### Match History
+- **One row per game, one click for everything:** champion, level, spells, runes, KDA, kill participation, CS, damage and items are in the row, and a click opens both teams right under it. The separate "Detail" and "Scoreboard" pages are gone.
+- **Filter by queue and champion.** The win rate above the list follows the filter. Clicking a champion in the overview shows the games on it. Ten games show first instead of five.
+- Click a player's name to open their profile.
+- **Fixed:** the scoreboard had no champion pictures or names; it showed 0 CS, level 1 and 0 towers until the details arrived, and lost everything if they failed; a late answer pulled you back to a scoreboard you had left; "YOU" could mark the wrong player.
+
+### Current Lobby
+- Compact cards: all ten players fit in the default window, both teams stay side by side in a small one, and there is one scrollbar instead of two.
+- Champions show their real names ("Kai'Sa", not "Kaisa"), and the role icon also shows during the game.
+- **Fixed:** players without a Flex rank showed "Flex: NONE IV"; players hidden by Riot were called unranked; a loading game showed 0/0/0 scores.
+
+### Profile Overview
+- **New layout:** ranks, the last 20 games next to your overall average, the latest games, most played champions and mastery, all on one screen. Click a game to open its details.
+- The header shows the splash art of the most played champion and the main roles.
+- **Fixed:** mastery that arrived through the data server showed "No mastery data found".
+
+### Profile Statistics
+- **Remakes no longer count** as wins, losses or streaks. They are marked REMAKE in match history, and the page says how many were left out.
+- **Small samples say so:** win rates under 5 games are grey, and only 55% and up is green or 45% and down is red. Playstyle labels need 10 Summoner's Rift games and a clearly above-average number.
+- **Correct averages:** CS per minute is total CS over total minutes. CS, wards and roles leave out ARAM and Arena. Arena games have their own filter instead of counting as Normal.
+- **One row per champion:** "LeeSin" and "Lee Sin" were counted as two champions when games came from different sources.
+- Most played champions uses every loaded game, not just the first page. Players without ranked games show "No ranked games" instead of a 0% win rate.
+- Removed the damage and healing bars, which were measured against made-up maximums. The load buttons say what they will do.
+
+### Wiki: Current Numbers
+- **Ability and item numbers come from the official League of Legends Wiki** (wiki.leagueoflegends.com) and follow each patch. They were bundled with the app and had stopped at patch 25.15, so many cooldowns were out of date and the newest champions had no detailed numbers.
+- Only the champion or item you open is downloaded, then kept on disk and checked again after 3 days or on a new patch. Each page shows its source (text is CC BY-SA).
+- Without a connection the last saved copy is used and says which patch it is from. Champions never opened before show the old bundled numbers with a warning; items show Riot's own text.
+- Champions with several forms (Jayce, Hwei, Aphelios) show the cooldown and cost of each form.
+- **Ability and item texts look like the game's tooltips:** cost, cooldown and range at the top right, the game's colours for damage types and scalings, damage numbers inside the sentence, and one table with a column per rank. Numbers used to be repeated up to three times.
+- **Runes use the same cards:** cooldown beside the name, damage and healing in a table, and the full text for minor runes too, not only the short one.
+- Hovering an item shows its full card everywhere: the shop, its build tree, match history and match details, post-game, the randomizer and the build import.
+- A champion's window starts with the abilities, before the ratings and the biography. The item shop fills the window with no second scrollbar.
+- **Fixed:** ratios appeared in double brackets, and "Range: 25000" is no longer shown.
+
+### Patch Notes and Readability
+- **Fixed:** the background update check closed an older patch you were reading and jumped to the latest one. Startup asked for the list and the article twice.
+- All sections of a patch are visible instead of scrolling sideways, and Teamfight Tactics notes no longer appear in the archive.
+- Hints, labels and tags that were too small or too dark to read are larger and brighter, mostly in the Randomizer. Buttons no longer overflow in a small window.
+
+### In-Game Overlay
+- New layout: one row per player with champion icon, rank crest, win rate on that champion with a small bar, games and KDA, and up to two tags. Win rates only turn green or red from 5 games on. Your build shows as icons: keystone, skill order, core items and boots.
+- **Movable:** Ctrl+Shift+X unlocks it so you can drag it anywhere, press again to lock. The position is remembered.
+- **Hides reliably:** if another program already uses Ctrl+Shift+Z or X, the overlay uses Ctrl+Alt instead and shows the keys in its top bar.
+- Scales with the game window, and icons download during champion select so they are ready in game.
+
+### Settings
+- **New layout:** five sections in a window that keeps its size, with no sideways scrolling and no cut-off buttons at any window size. Every option explains itself in plain words, so the "?" tooltips are gone. Esc closes the window.
+- **Storage** is one page instead of five inner tabs: space used per type with a Clear button each, the folder, what to keep, the offline wiki and saved players. Clearing match history now warns that your own older games may not come back.
+- **League client** shows whether you are connected and as whom. "Check again" used to stay on "Querying" forever.
+- **Removed switches that did nothing:** sound effects, auto-detect client, wiki and patch notes caching, and permanent retention.
+- **Fixed:** "Copy each roll for Discord" never copied; the offline wiki download never showed its progress or finished; changing the data server erased the favorites backup file; clearing a custom server only took effect after a restart.
 
 ## [v0.8.0] — 2026-12-22
 

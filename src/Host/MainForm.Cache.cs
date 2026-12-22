@@ -42,7 +42,19 @@ namespace LoLRandomizer
         public static void EnsureCacheSettingsLoaded()
         {
             if (_cacheSettingsLoaded) return;
-            _cacheSettingsLoaded = true;
+            lock (_cacheRootLock)
+            {
+                if (_cacheSettingsLoaded) return;
+                LoadCacheSettings();
+                _cacheSettingsLoaded = true; // only now: another thread must not read the defaults
+            }
+        }
+
+        private static readonly object _cacheRootLock = new object();
+        private static string _defaultCacheRoot;
+
+        private static void LoadCacheSettings()
+        {
             try
             {
                 string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -94,6 +106,18 @@ namespace LoLRandomizer
                 catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             }
 
+            // Tested once. Two threads testing at the same time blocked each other's file, and one of
+            // them then used the fallback folder: saved games were split over two places.
+            lock (_cacheRootLock)
+            {
+                if (_defaultCacheRoot == null) _defaultCacheRoot = FindDefaultCacheRoot();
+                if (!Directory.Exists(_defaultCacheRoot)) Directory.CreateDirectory(_defaultCacheRoot);
+                return _defaultCacheRoot;
+            }
+        }
+
+        private static string FindDefaultCacheRoot()
+        {
             string appDir = AppDomain.CurrentDomain.BaseDirectory;
             string defaultPath = Path.Combine(appDir, "cache");
             try

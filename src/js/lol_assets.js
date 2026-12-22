@@ -47,6 +47,7 @@ function lolItemIconUrl(id) {
 
 function lolItemName(id, fallbackNames) {
   if (fallbackNames && fallbackNames[id]) return fallbackNames[id];
+  if (typeof WIKI_STATE !== "undefined" && WIKI_STATE.allItems[id]) return WIKI_STATE.allItems[id].name;
   if (typeof LOL_DATA !== "undefined") {
     for (const pool of [LOL_DATA.items, LOL_DATA.boots, LOL_DATA.starters]) {
       const it = (pool || []).find((i) => Number(i.id) === Number(id));
