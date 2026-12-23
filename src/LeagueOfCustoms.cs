@@ -24,8 +24,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("0.8.8.0")]
-[assembly: AssemblyFileVersion("0.8.8.0")]
+[assembly: AssemblyVersion("0.8.9.0")]
+[assembly: AssemblyFileVersion("0.8.9.0")]
 
 namespace LoLRandomizer
 {
@@ -73,7 +73,7 @@ namespace LoLRandomizer
             if (_overlay == null || _overlay.IsDisposed)
             {
                 _overlay = new GameOverlayForm();
-                _overlay.ImportPressed = delegate { PostToWeb("{\"overlayAction\":\"import\"}"); };
+                _overlay.Pressed = (action, value) => PostToWeb(new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "overlayAction", action }, { "value", value } }));
             }
             return _overlay;
         }

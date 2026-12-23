@@ -49,7 +49,8 @@ assert.strictEqual(run(`insightsHtml(summarizeMatches([], ""), "")`), "");
 // ---- Partners by OP.GG ----
 const syn = `class A: data\nclass B: synergies\nclass C: synergy_champion_id,play,win\n\nA(B([C(64,502,287),C(254,380,197),C(59,149,66),C(20,60,50)]))`;
 ctx.__t = syn;
-assert.deepStrictEqual(get(`parseSynergies(__t)`).map((c) => c.id), [64, 254], "not below half, not from a handful of games");
+assert.deepStrictEqual(get(`topPartners(parseSynergies(__t))`).map((c) => c.id), [64, 254], "not below half, not from a handful of games");
+assert.deepStrictEqual(get(`parseSynergies(__t)`).map((c) => c.id), [64, 254, 59], "the overlay also shows pairs that lose more");
 run(`championExtrasHtml("Ahri", "")`);
 assert.deepStrictEqual(get("sent.filter((m) => /synerg|pro-games/.test(m)).map((m) => m.split(':')[0])"), ["get-synergies", "get-pro-games"]);
 run(`championExtrasHtml("Ahri", "")`);

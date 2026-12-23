@@ -5094,6 +5094,8 @@
 
     /* Overlay page: the picture is drawn by the overlay itself (OverlayPainter.Preview). */
     .ovs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .ovs-views { width: fit-content; margin: 0 auto 8px; }
+    .ovs-views:empty { display: none; }
     .ovs-preview {
       display: flex;
       align-items: flex-start;

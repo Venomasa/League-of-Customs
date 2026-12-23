@@ -16,11 +16,12 @@ namespace LoLRandomizer
     //   champion select  next to the client: the build for your pick, damage of both teams
     //   in game          on top of the game: both teams and your build
     // Riot policy: only static data that was available before the game. No timers, no cooldowns, no live
-    // enemy information, nobody the game hides, and it never plays for the player. The one button, in
-    // champion select, imports the build the overlay shows (ImportPressed).
+    // enemy information, nobody the game hides, and it never plays for the player. Its buttons, in
+    // champion select, import the build the overlay shows and open its tabs (Pressed).
     // It is a normal window of its own: nothing is injected and the game's memory is not read.
     // It never takes the keyboard focus. Drag it by its title bar, fold it with the arrow, close it with the X.
-    // In game only the title bar takes clicks (OverlayOptions.Mouse); they go through the rest.
+    // Once the game has loaded it is only a strip with the build, until its button brings back the rest.
+    // In game only the title bar and the tabs take clicks (OverlayOptions.Mouse); they go through the rest.
     // Two keys do the same in game (OverlayOptions.HideKey / MoveKey). League does not always let a
     // registered hotkey through, so the state of those two keys is looked at as well.
     // ======================================================================
@@ -69,7 +70,8 @@ namespace LoLRandomizer
         private string _phase = "None", _view = "";
         private Size _size = new Size(1, 1), _full; // drawn, and at scale 1
         private OverlayButtons _buttons = new OverlayButtons();
-        private bool _dirty = true, _drawnCollapsed;
+        private bool _dirty = true;
+        private OverlayLook _look; // drawn
         private float _scale = 1f;
 
         // In game
@@ -79,6 +81,7 @@ namespace LoLRandomizer
         private bool _keysBlocked;   // League runs as administrator and this app does not: no key press arrives
         private readonly KeyWatch _hideKey = new KeyWatch(HotkeyHideId), _moveKey = new KeyWatch(HotkeyMoveId);
         private bool _moveMode;
+        private bool? _gameSmall;    // null: small once the game has loaded
         private const double StartX = 0.012, StartY = 0.10;
         private double _posX = StartX, _posY = StartY; // top-left corner as a share of the game window
 
@@ -88,7 +91,7 @@ namespace LoLRandomizer
         private Point? _clientPos;   // where the user dragged it, from the client's top left corner
         private Rectangle _target;   // the game or client window it belongs to
 
-        public Action ImportPressed;
+        public Action<string, string> Pressed; // what (OverlaySpot.Action) and which one
         private bool _pressed, _dragging;
         private Point _dragStartCursor, _dragStartLocation;
 
@@ -251,7 +254,10 @@ namespace LoLRandomizer
             if (want != ex) SetWindowLong(Handle, -20, want);
         }
 
-        // In game clicks reach the title bar, and all of it while it is being moved.
+        // What takes clicks in game: the title bar and the tabs under it.
+        private bool OnBar(Point p) { return _buttons.Header.Contains(p) || _buttons.Tabs.Contains(p); }
+
+        // In game clicks reach the title bar and the tabs, and all of it while it is being moved.
         // A button that is already held belongs to the game: dragging the camera over the bar changes nothing.
         private void UpdateClickThrough()
         {
@@ -260,7 +266,7 @@ namespace LoLRandomizer
             if (_view == "game" && !_moveMode)
             {
                 bool now = (GetWindowLong(Handle, -20) & 0x20) != 0;
-                bool over = _options.Mouse && IsWindowVisible(Handle) && _buttons.Header.Contains(Cursor.Position.X - Left, Cursor.Position.Y - Top);
+                bool over = _options.Mouse && IsWindowVisible(Handle) && OnBar(new Point(Cursor.Position.X - Left, Cursor.Position.Y - Top));
                 through = !over || (now && (IsDown(1) || IsDown(2) || IsDown(4)));
             }
             SetClickThrough(through);
@@ -284,7 +290,7 @@ namespace LoLRandomizer
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button != MouseButtons.Left || (_view == "game" && !_moveMode && !_buttons.Header.Contains(e.Location))) return;
+            if (e.Button != MouseButtons.Left || (_view == "game" && !_moveMode && !OnBar(e.Location))) return;
             _pressed = true;
             _dragStartCursor = Cursor.Position;
             _dragStartLocation = Location;
@@ -295,7 +301,7 @@ namespace LoLRandomizer
         {
             base.OnMouseMove(e);
             var c = Cursor.Position;
-            bool onButton = _buttons.Fold.Contains(e.Location) || _buttons.Close.Contains(e.Location) || (_view != "game" && _buttons.Import.Contains(e.Location));
+            bool onButton = _buttons.Fold.Contains(e.Location) || _buttons.Close.Contains(e.Location) || _buttons.Resize.Contains(e.Location) || _buttons.SpotAt(e.Location) != null;
             Cursor = !_dragging && onButton ? Cursors.Hand : _dragging || _moveMode || _buttons.Header.Contains(e.Location) ? Cursors.SizeAll : Cursors.Default;
             if (!_pressed) return;
             if (!_dragging && Math.Abs(c.X - _dragStartCursor.X) + Math.Abs(c.Y - _dragStartCursor.Y) < 5) return;
@@ -340,12 +346,15 @@ namespace LoLRandomizer
             bool dragged = _dragging;
             _pressed = _dragging = false;
             Capture = false;
+            var spot = _buttons.SpotAt(e.Location);
             if (dragged) KeepDraggedPosition();
             else if (_buttons.Close.Contains(e.Location)) { SetShown(false); return; }
-            else if (_view == "select" && _buttons.Import.Contains(e.Location)) { if (ImportPressed != null) ImportPressed(); return; }
-            else if (_buttons.Fold.Contains(e.Location) || (_drawnCollapsed && _buttons.Header.Contains(e.Location)))
+            else if (spot != null) { if (Pressed != null) Pressed(spot.Value.Action, spot.Value.Value); return; }
+            else if (_buttons.Resize.Contains(e.Location)) { _gameSmall = _look != OverlayLook.Small; _dirty = true; }
+            else if (_buttons.Fold.Contains(e.Location) || (_look == OverlayLook.Folded && _buttons.Header.Contains(e.Location)))
             {
-                if (_view == "game") _gameFolded = !_drawnCollapsed; else _collapsed = !_drawnCollapsed;
+                bool fold = _look != OverlayLook.Folded;
+                if (_view == "game") _gameFolded = fold; else _collapsed = fold;
                 _dirty = true;
                 SavePosition();
             }
@@ -449,6 +458,7 @@ namespace LoLRandomizer
                 _gameStartUtc = DateTime.UtcNow;
                 _userVisible = true;
                 _userToggled = false;
+                _gameSmall = null;
             }
             ApplyPhase();
         }
@@ -566,13 +576,15 @@ namespace LoLRandomizer
                 bool room;
                 DockPosition(target, _size, out room);
                 bool collapsed = _view == "game" ? _gameFolded && !_moveMode : _collapsed ?? (!room && _clientPos == null);
-                if (collapsed != _drawnCollapsed) _dirty = true;
+                var look = collapsed ? OverlayLook.Folded
+                    : _view == "game" && (_gameSmall ?? (_options.Small && _model.Playing)) && OverlayPainter.HasSmall(_model) ? OverlayLook.Small : OverlayLook.Full;
+                if (look != _look) _dirty = true;
                 // Never larger than the game, or the screen next to the client.
-                if (_dirty) _full = _painter.Measure(_model, collapsed);
+                if (_dirty) _full = _painter.Measure(_model, look);
                 var space = _view == "game" ? target.Size : Screen.FromRectangle(target).WorkingArea.Size;
                 scale = Math.Max(0.5f, Math.Min(scale, Math.Min(space.Width / (float)_full.Width, space.Height / (float)_full.Height)));
                 if (Math.Abs(scale - _scale) > 0.004f) { _scale = scale; _dirty = true; }
-                if (_dirty) Draw(collapsed);
+                if (_dirty) Draw(look);
 
                 Point loc;
                 int s = OverlayPainter.ShadowSize(_scale);
@@ -606,12 +618,12 @@ namespace LoLRandomizer
         }
 
         // Hands the picture, with its own transparency, to Windows. Nothing is painted between two changes.
-        private void Draw(bool collapsed)
+        private void Draw(OverlayLook look)
         {
             _dirty = false;
-            using (var bmp = _painter.Render(_model, _scale, collapsed, _moveMode, Hint(), out _buttons))
+            using (var bmp = _painter.Render(_model, _scale, look, _moveMode, Hint(), out _buttons))
             {
-                _drawnCollapsed = collapsed;
+                _look = look;
                 _size = bmp.Size;
                 IntPtr screen = GetDC(IntPtr.Zero), dc = CreateCompatibleDC(screen), hbmp = IntPtr.Zero, old = IntPtr.Zero;
                 try

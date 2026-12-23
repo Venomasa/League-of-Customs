@@ -51,19 +51,33 @@ function laneMatchup(championId, enemies) {
 // ---------------------------------------------------------------------------
 // Your opponent
 // ---------------------------------------------------------------------------
-// The enemy on this lane: { id, sure }. In champion select the game does not tell the enemy's lanes, so
-// they are worked out from where the picked champions are usually played.
-function laneOpponent(enemies, lane) {
-  const team = (enemies || []).map((p) => ({ championId: Number(p.championId) || 0, fixed: pgRole(p.assignedPosition || p.role), spells: p.spells || [] }));
-  const known = team.find((p) => p.fixed === lane && p.championId);
-  if (known) return { id: known.championId, sure: true };
+// The lane of everybody in a team: [{ id, lane, sure }], lane null when it is not clear. In champion select the
+// game does not tell the enemy's lanes, so they are worked out from where the picked champions are usually played.
+function teamLanes(players) {
+  const team = (players || []).map((p) => ({ championId: Number(p.championId) || 0, fixed: pgRole(p.assignedPosition || p.role), spells: p.spells || [] }));
   const picked = team.filter((p) => p.championId);
-  if (!lane || !picked.length || picked.length > 5 || picked.every((p) => p.fixed)) return null;
-  while (picked.length < 5) picked.push({ championId: 0 });
-  const foe = picked[lolAssignRoles(picked).indexOf(lane)];
-  const champ = foe && lolChampionById(foe.championId);
-  return champ && (champ.lanes || []).some((l) => String(l).toLowerCase() === lane) ? { id: foe.championId, sure: false } : null;
+  const five = picked.concat(team.filter((p) => !p.championId)).slice(0, 5);
+  while (five.length < 5) five.push({ championId: 0 });
+  const guess = team.length <= 5 && picked.some((p) => !p.fixed) ? lolAssignRoles(five) : null;
+  return team.map((p) => {
+    const role = guess && p.championId ? guess[five.indexOf(p)] : null;
+    const usual = role && ((lolChampionById(p.championId) || {}).lanes || []).some((l) => String(l).toLowerCase() === role);
+    return { id: p.championId, lane: p.fixed || (usual ? role : null), sure: !!p.fixed };
+  });
 }
+
+// The enemy on this lane: { id, sure } or null.
+function laneOpponent(enemies, lane) {
+  const there = lane ? teamLanes(enemies).filter((p) => p.id && p.lane === lane) : [];
+  const foe = there.find((p) => p.sure) || there[0];
+  return foe ? { id: foe.id, sure: foe.sure } : null;
+}
+
+// Your own lane in champion select, also before you pick.
+const myPickLane = (me) => PICKS.position || pgRole(me && me.assignedPosition) || (BUILD_STATE.champId ? myBuildLane() : null);
+
+// What you cannot pick any more: picked by others or banned.
+const goneChampions = (data) => new Set(((data && data.allies) || []).filter((p) => !p.isMe).concat((data && data.enemies) || []).map((p) => Number(p.championId)).concat(PICKS.bans.map(Number)).filter((id) => id > 0));
 
 const pgRole = (name) => ({ middle: "mid", bottom: "adc", bot: "adc", utility: "support" })[String(name || "").toLowerCase()] || (["top", "jungle", "mid", "adc", "support"].includes(String(name || "").toLowerCase()) ? String(name).toLowerCase() : null);
 
@@ -91,7 +105,7 @@ function counterPicks(data) {
   if (typeof lobbyMode === "function" && (lobbyMode(data) || {}).build !== "ranked") return null;
   const allies = data.allies || [], enemies = data.enemies || [];
   const me = allies.find((p) => p.isMe);
-  const lane = PICKS.position || pgRole(me && me.assignedPosition) || (BUILD_STATE.champId ? myBuildLane() : null);
+  const lane = myPickLane(me);
   const foe = lane && laneOpponent(enemies, lane);
   if (!foe) return null;
   const foeKey = championKeyOf(foe.id);
@@ -100,7 +114,7 @@ function counterPicks(data) {
   const any = opggChampionKey(LOL_DATA.champions.find((c) => lanes(c) === lane && Number(c.key) !== foe.id));
   const page = matchupPage(foeKey, lane, any, false);
   if (!page) return null;
-  const gone = new Set(allies.filter((p) => !p.isMe).concat(enemies).map((p) => Number(p.championId)).concat(PICKS.bans.map(Number)));
+  const gone = goneChampions(data);
   const yours = championsYouPlay(me);
   const good = page.list
     .filter((c) => c[1] >= MIN_MATCHUP_GAMES && !gone.has(c[0]) && c[2] * 2 < c[1])

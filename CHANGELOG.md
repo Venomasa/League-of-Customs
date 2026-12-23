@@ -2,6 +2,19 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.8.9] — 2026-12-23
+
+### New
+- **The overlay has tabs everywhere**, at the same width as before and with less on screen at once.
+  - **Lobby:** your party, your champions and the tier list. A custom game has a tab for each team and opens on yours.
+  - **Champion select:** build, matchups, team and tier list.
+  - **In game:** both teams, build and matchups. The tabs take clicks, the rest of the overlay lets them through to the game.
+- **Combos with your team** in champion select: how your pick does together with each teammate's, and until you lock in, which picks go well with theirs. Win rates by OP.GG, only from 100 games together.
+- **Tier list for your lane** in the lobby and in champion select, where picked and banned champions are left out. Champions you play have a frame, and the icons on top open the other lanes.
+- **Your champions** in the lobby: win rate, KDA and games on each champion of your recent games, with its tier.
+- **The overlay gets small once the game has loaded:** items and the skill for every level. The square in its title bar brings back the rest, and Settings, Overlay, Look turns this off.
+- The example in the overlay settings shows every tab.
+
 ## [v0.8.8] — 2026-12-23
 
 ### New

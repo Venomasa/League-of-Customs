@@ -10,7 +10,10 @@ const OVERLAY_PLACES = [
   ["lobby", "Lobby", "Shown next to the League client: your party before the game."],
 ];
 
-const OVS = { place: "game", listening: null, previewId: 0, timer: null };
+// What the example can show in each place.
+const OVERLAY_VIEWS_OF = Object.assign({}, OVERLAY_TABS, { game: OVERLAY_TABS.game.concat([["small", "While playing"]]) });
+
+const OVS = { place: "game", tab: "teams", listening: null, previewId: 0, timer: null };
 
 function setOverlaySetting(key, value) {
   APP_SETTINGS[key] = value;
@@ -27,6 +30,12 @@ function setOverlayPart(place, part, on) {
 
 function setOverlayPlace(place) {
   OVS.place = place;
+  OVS.tab = (OVERLAY_VIEWS_OF[place][0] || [""])[0];
+  renderOverlaySettings();
+}
+
+function setOverlayExample(tab) {
+  OVS.tab = tab;
   renderOverlaySettings();
 }
 
@@ -63,6 +72,8 @@ function renderOverlaySettings() {
   const on = APP_SETTINGS[setting] !== false;
   set("ovsPlaces", OVERLAY_PLACES.map(([id, label]) =>
     `<label><input type="radio" name="ovsPlace" onchange="setOverlayPlace('${id}')" ${id === OVS.place ? "checked" : ""} /><span>${label}</span></label>`).join(""));
+  set("ovsViews", (on ? OVERLAY_VIEWS_OF[OVS.place] : []).map(([id, label]) =>
+    `<label><input type="radio" name="ovsView" onchange="setOverlayExample('${id}')" ${id === OVS.tab ? "checked" : ""} /><span>${label}</span></label>`).join(""));
   const parts =
     ovsToggle(`Overlay: ${place[1].toLowerCase()}`, place[2], on, `setOverlaySetting('${setting}', this.checked); renderOverlaySettings()`) +
     `<div class="ovs-parts${on ? "" : " is-off"}">${OVERLAY_PARTS[OVS.place].map(([part, label, desc]) =>
@@ -71,13 +82,15 @@ function renderOverlaySettings() {
   const look =
     ovsRange("Size", "It also grows with the game's resolution.", "overlaySize", 70, 140) +
     ovsRange("Opacity", "Lower lets more of the game show through.", "overlayOpacity", 40, 100) +
+    ovsToggle("Small while you play", "Once the game has loaded only the build stays: items and the skill for every level. The square in the title bar brings back the rest.",
+      APP_SETTINGS.overlaySmall !== false, "setOverlaySetting('overlaySmall', this.checked)") +
     `<div class="stg-row">
       <div class="stg-text"><span class="stg-label">Hide in game after</span><span class="stg-desc">Bring it back with its key at any time.</span></div>
       <div class="stg-segment" role="radiogroup" aria-label="Hide in game after">${[[0, "Never"], [1, "1 min"], [3, "3 min"], [10, "10 min"]].map(([min, label]) =>
         `<label><input type="radio" name="ovsAutoHide" onchange="setOverlaySetting('overlayAutoHide', ${min})" ${hide === min ? "checked" : ""} /><span>${label}</span></label>`).join("")}</div>
     </div>`;
   const controls =
-    ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow and hide it with the X. Clicks go through the rest of it to the game.",
+    ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow, hide it with the X and open its tabs. Clicks go through the rest of it to the game.",
       APP_SETTINGS.overlayMouse !== false, "setOverlaySetting('overlayMouse', this.checked)") +
     ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey") +
     ovsToggle("Run the app as administrator", "Only needed when League runs as administrator: Windows then keeps the keys from other apps. Windows asks you each time the app opens.",
@@ -163,7 +176,8 @@ function onOverlayKeyDown(e) {
 // ---------------------------------------------------------------------------
 // Preview
 // ---------------------------------------------------------------------------
-function overlayExampleModel(view) {
+// tab: which one of OVERLAY_VIEWS_OF.
+function overlayExampleModel(view, tab) {
   const show = (part) => overlayShows(view, part);
   const tag = (t, c) => ({ t, c: OVERLAY_TAG_COLORS[c] });
   const row = (id, name, tier, division, role, champWr, champGames, champKda, form, mains, tags, isMe) => ({
@@ -200,7 +214,7 @@ function overlayExampleModel(view) {
     if (!show("enemies")) Object.assign(model, { allyTitle: "Your party", enemies: [] });
     model.allies = allies.slice(1, 4);
     model.enemies = model.enemies.slice(0, 2);
-    return model;
+    return overlayLobbyTab(model, tab, { ranked: true, champions: overlayExampleChampions, tiers: () => overlayExampleTiers(true) });
   }
   // The real function draws the build, from an example one.
   const saved = Object.assign({}, BUILD_STATE);
@@ -229,15 +243,39 @@ function overlayExampleModel(view) {
   if (view === "select") {
     if (model.build && show("record")) Object.assign(model.build, { mine: "your 14 games, 3.2 KDA", mineRate: 64, mineGames: 14 });
     model.allies = show("players") ? allies.slice(3) : [];
-    return model;
+    return overlaySelectTab(model, tab, { ranked: true, combos: overlayExampleCombos, tiers: overlayExampleTiers });
   }
   if (!show("labels")) allies.concat(enemies).forEach((r) => (r.tags = []));
   if (!show("loadout")) allies.concat(enemies).forEach((r) => (r.spells = r.runes = []));
   model.details = show("details");
+  model.small = tab === "small";
   if (show("average")) Object.assign(model, { allyRank: "Average Gold II", enemyRank: "Average Platinum IV" });
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
-  return model;
+  return overlayGameTab(model, tab, true);
+}
+
+// Example numbers, like the players.
+function overlayExampleCombos() {
+  const line = (id, rate, games) => ({ icon: lolChampionIconUrl(id), name: lolChampionName(id), rate: pairIsClear({ rate, games }) ? rate : -1, cells: [`${rate}%`, String(games)] });
+  return {
+    lists: [{ title: "Akshan with your team", head: ["Win", "Games"], rows: [line(222, 55, 221), line(64, 59, 153), line(412, 55, 128), line(122, 48, 104)] }],
+    groups: [{ title: "Mid picks that go with Lee Sin", list: [[166, 59], [103, 54], [517, 53], [134, 52]].map(([id, rate]) => ({ icon: lolChampionIconUrl(id), rate })) }],
+  };
+}
+
+function overlayExampleChampions() {
+  const rows = [[166, 14, 9, 3.2, 1], [103, 11, 6, 2.9, 0], [7, 8, 3, 2.1, 3], [61, 6, 4, 3.8, 2], [238, 4, 2, 2.4, 2]];
+  return { lists: [{ title: "Last 43 games", head: ["Win", "KDA", "Games"], rows: rows.map(([id, games, wins, kda, tier]) => overlayChampionRow({ id, games, wins, kda }, tier)) }], note: "Tiers by OP.GG, on the usual lane" };
+}
+
+function overlayExampleTiers(lobby) {
+  const rows = [[103, 0, 52.4, 11], [90, 0, 53.1, 6], [134, 1, 51.8, 9], [157, 1, 50.1, 24], [166, 1, 51.6, 4], [61, 2, 51.2, 3], [127, 2, 50.9, 5], [238, 2, 50.2, 31]];
+  return {
+    lanes: TIER_LANES.map(([id]) => ({ id, icon: overlayRoleUrl(id), on: id === "mid" })),
+    lists: [{ title: lobby === true ? "Mid" : "Mid, still open", head: ["Win", "Ban"], rows: rows.map(([id, tier, rate, ban], i) => overlayTierRow({ id, tier, rate, ban, rank: i + 1, name: lolChampionName(id) }, [103, 166].includes(id), lobby !== true && id === 166)) }],
+    note: "Emerald and up, OP.GG. Framed: you play it",
+  };
 }
 
 function requestOverlayPreview() {
@@ -252,7 +290,7 @@ function requestOverlayPreview() {
   OVS.timer = setTimeout(() => {
     if (!(window.chrome && window.chrome.webview)) return;
     const hint = `${APP_SETTINGS.overlayHideKey} hide     ${APP_SETTINGS.overlayMoveKey} move`;
-    window.chrome.webview.postMessage("overlay-preview:" + JSON.stringify({ id: ++OVS.previewId, hint, model: overlayExampleModel(OVS.place) }));
+    window.chrome.webview.postMessage("overlay-preview:" + JSON.stringify({ id: ++OVS.previewId, hint, model: overlayExampleModel(OVS.place, OVS.tab) }));
   }, 80);
 }
 
@@ -284,5 +322,5 @@ function resetOverlayPosition() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", onOverlayKeyDown, true);
-  Object.assign(window, { askOverlayKeys, handleOverlayKeys, setRunAsAdmin, renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
+  Object.assign(window, { askOverlayKeys, handleOverlayKeys, setRunAsAdmin, renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, setOverlayExample, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
 }

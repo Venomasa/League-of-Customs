@@ -55,6 +55,7 @@ namespace LoLRandomizer
     {
         public bool Lobby = true, Select = true, Game = true;
         public bool Mouse = true;          // in game: the title bar takes clicks
+        public bool Small = true;          // in game: only the build once it has loaded
         public float Scale = 1f, Opacity = 1f;
         public int AutoHideMinutes = 0;    // 0: stays until it is hidden
         public OverlayKey HideKey = OverlayKey.Parse("Ctrl+Shift+Z"), MoveKey = OverlayKey.Parse("Ctrl+Shift+X");
@@ -68,6 +69,7 @@ namespace LoLRandomizer
             o.Select = Flag(d, "select", true);
             o.Game = Flag(d, "game", true);
             o.Mouse = Flag(d, "mouse", true);
+            o.Small = Flag(d, "small", true);
             o.Scale = Percent(d, "size", 70, 140);
             o.Opacity = Percent(d, "opacity", 40, 100);
             o.AutoHideMinutes = (int)Number(d, "autoHide", 0, 0, 60);

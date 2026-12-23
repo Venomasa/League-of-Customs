@@ -26,9 +26,6 @@ namespace LoLRandomizer
         public int Total { get { return Physical + Magic + Mixed; } }
     }
 
-    // The player against the enemy in the same lane.
-    internal class OverlayLane { public string Me = "", Foe = "", Name = "", Games = ""; public int Rate; }
-
     // A champion or an item with a win rate, or with a few words (Note) in its place.
     // Here: marked with a frame, such as a champion that is on the enemy team.
     internal class OverlayMatchup { public string Icon = "", Note = ""; public int Rate; public bool Here; }
@@ -42,12 +39,26 @@ namespace LoLRandomizer
         public List<string> Skills = new List<string>(), Order = new List<string>();
         public string Mine = "";    // the player's own record on the pick
         public int MineRate = -1, MineGames;
-        public List<OverlayMatchup> Good = new List<OverlayMatchup>(), Bad = new List<OverlayMatchup>(), Picks = new List<OverlayMatchup>();
-        public List<OverlayMatchup> Versus = new List<OverlayMatchup>(), Fits = new List<OverlayMatchup>(); // items against the lane opponent, and for the enemy team
-        public string VersusTitle = "";
-        public OverlayLane Lane;
         public bool HasItems { get { return Start.Count + Core.Count + Options.Count + Skills.Count > 0; } }
     }
+
+    // A tab, or with an Icon a lane to choose. On: the open one.
+    internal class OverlayTab { public string Id = "", Label = "", Icon = ""; public bool On; }
+
+    // Champions or items in a row, with a title. Tone: "good", "bad" or by each win rate.
+    internal class OverlayGroup { public string Title = "", Tone = ""; public List<OverlayMatchup> List = new List<OverlayMatchup>(); }
+
+    // A table of champions: number, icon, name, tier, up to three columns. Here: framed. Me: the player's pick.
+    internal class OverlayLine
+    {
+        public string Icon = "", Name = "", Badge = "";
+        public Color BadgeColor;
+        public int Number, Rate = -1;
+        public bool Here, Me;
+        public List<string> Cells = new List<string>();
+    }
+
+    internal class OverlayList { public string Title = ""; public List<string> Head = new List<string>(); public List<OverlayLine> Rows = new List<OverlayLine>(); }
 
     // What the page (overlay.js) wants on screen. View: "lobby", "select" or "game".
     internal class OverlayModel
@@ -61,8 +72,15 @@ namespace LoLRandomizer
         public List<OverlayRow> Allies = new List<OverlayRow>(), Enemies = new List<OverlayRow>();
         public OverlayDamage AllyDamage, EnemyDamage;
         public OverlayBuild Build;
+        public OverlayBuild Strip; // in game: what stays of the build once the game has loaded
+        public int Teams;    // in game: how many stand side by side, so every tab is as wide
+        public bool Playing; // the game has loaded
+        public bool Small;   // only in the settings: the example as it looks from then on
+        public List<OverlayTab> Tabs = new List<OverlayTab>(), Lanes = new List<OverlayTab>();
+        public List<OverlayGroup> Groups = new List<OverlayGroup>();
+        public List<OverlayList> Lists = new List<OverlayList>();
 
-        public bool IsEmpty { get { return Allies.Count + Enemies.Count == 0 && Build == null && AllyDamage == null && EnemyDamage == null && Note.Length == 0 && Suggest.Count == 0; } }
+        public bool IsEmpty { get { return Allies.Count + Enemies.Count == 0 && Build == null && AllyDamage == null && EnemyDamage == null && Note.Length == 0 && Suggest.Count + Groups.Count + Lists.Count == 0; } }
 
         public static OverlayModel Parse(string json)
         {
@@ -83,22 +101,24 @@ namespace LoLRandomizer
             m.Enemies = Rows(root, "enemies");
             m.AllyDamage = Damage(root, "allyDamage");
             m.EnemyDamage = Damage(root, "enemyDamage");
-            var b = root.ContainsKey("build") ? root["build"] as Dictionary<string, object> : null;
-            if (b != null)
+            m.Teams = Num(root, "teams", 0);
+            m.Playing = Flag(root, "playing");
+            m.Small = Flag(root, "small");
+            m.Tabs = TabList(root, "tabs");
+            m.Lanes = TabList(root, "lanes");
+            foreach (var d in Objects(root, "groups", 6)) m.Groups.Add(new OverlayGroup { Title = Str(d, "title", 46), Tone = Str(d, "tone", 4), List = Matchups(d, "list", 7) });
+            foreach (var d in Objects(root, "lists", 3))
             {
-                m.Build = new OverlayBuild {
-                    Champ = Str(b, "champ", 18), Icon = Str(b, "icon", 300), Role = Str(b, "role", 12), Source = Str(b, "source", 50),
-                    Status = Str(b, "status", 60), Done = Flag(b, "done"), Press = Flag(b, "press"), Tree = Str(b, "tree", 300), Boots = Str(b, "boots", 300),
-                    Runes = Strings(b, "runes", 4, 300), Second = Strings(b, "second", 2, 300), Shards = Strings(b, "shards", 3, 300),
-                    Spells = Strings(b, "spells", 2, 300), Start = Strings(b, "start", 3, 300), Core = Strings(b, "core", 4, 300),
-                    Options = Strings(b, "options", 5, 300), Skills = Strings(b, "skills", 3, 1), Order = Strings(b, "order", 18, 1),
-                    Mine = Str(b, "mine", 50), MineRate = Num(b, "mineRate", -1), MineGames = Math.Max(0, Num(b, "mineGames", 0)),
-                    Good = Matchups(b, "good", 3), Bad = Matchups(b, "bad", 3), Picks = Matchups(b, "picks", 5),
-                    VersusTitle = Str(b, "versusTitle", 40), Versus = Matchups(b, "versus", 7), Fits = Matchups(b, "fits", 4)
-                };
-                var lane = b.ContainsKey("lane") ? b["lane"] as Dictionary<string, object> : null;
-                if (lane != null) m.Build.Lane = new OverlayLane { Me = Str(lane, "me", 300), Foe = Str(lane, "foe", 300), Name = Str(lane, "name", 18), Games = Str(lane, "games", 24), Rate = Num(lane, "rate", 50) };
+                var list = new OverlayList { Title = Str(d, "title", 40), Head = Strings(d, "head", 3, 8) };
+                foreach (var r in Objects(d, "rows", 16))
+                    list.Rows.Add(new OverlayLine {
+                        Icon = Str(r, "icon", 300), Name = Str(r, "name", 18), Badge = Str(r, "badge", 3), BadgeColor = ColorOf(r, "color"), Number = Num(r, "n", 0),
+                        Rate = Num(r, "rate", -1), Here = Flag(r, "here"), Me = Flag(r, "me"), Cells = Cells(r)
+                    });
+                m.Lists.Add(list);
             }
+            m.Build = BuildOf(root, "build");
+            m.Strip = BuildOf(root, "strip");
             return m;
         }
 
@@ -112,13 +132,65 @@ namespace LoLRandomizer
                         foreach (var u in icons) yield return u;
                 }
             foreach (var x in Suggest) yield return x.Icon;
-            if (Build == null) yield break;
-            yield return Build.Icon; yield return Build.Tree; yield return Build.Boots;
-            foreach (var list in new[] { Build.Runes, Build.Second, Build.Shards, Build.Spells, Build.Start, Build.Core, Build.Options })
-                foreach (var u in list) yield return u;
-            foreach (var list in new[] { Build.Good, Build.Bad, Build.Picks, Build.Versus, Build.Fits })
-                foreach (var x in list) yield return x.Icon;
-            if (Build.Lane != null) { yield return Build.Lane.Me; yield return Build.Lane.Foe; }
+            foreach (var x in Lanes) yield return x.Icon;
+            foreach (var g in Groups) foreach (var x in g.List) yield return x.Icon;
+            foreach (var l in Lists) foreach (var x in l.Rows) yield return x.Icon;
+            foreach (var b in new[] { Build, Strip })
+            {
+                if (b == null) continue;
+                yield return b.Icon; yield return b.Tree; yield return b.Boots;
+                foreach (var list in new[] { b.Runes, b.Second, b.Shards, b.Spells, b.Start, b.Core, b.Options })
+                    foreach (var u in list) yield return u;
+            }
+        }
+
+        private static OverlayBuild BuildOf(Dictionary<string, object> root, string key)
+        {
+            var b = root.ContainsKey(key) ? root[key] as Dictionary<string, object> : null;
+            if (b == null) return null;
+            return new OverlayBuild {
+                Champ = Str(b, "champ", 18), Icon = Str(b, "icon", 300), Role = Str(b, "role", 12), Source = Str(b, "source", 50),
+                Status = Str(b, "status", 60), Done = Flag(b, "done"), Press = Flag(b, "press"), Tree = Str(b, "tree", 300), Boots = Str(b, "boots", 300),
+                Runes = Strings(b, "runes", 4, 300), Second = Strings(b, "second", 2, 300), Shards = Strings(b, "shards", 3, 300),
+                Spells = Strings(b, "spells", 2, 300), Start = Strings(b, "start", 3, 300), Core = Strings(b, "core", 4, 300),
+                Options = Strings(b, "options", 5, 300), Skills = Strings(b, "skills", 3, 1), Order = Strings(b, "order", 18, 1),
+                Mine = Str(b, "mine", 50), MineRate = Num(b, "mineRate", -1), MineGames = Math.Max(0, Num(b, "mineGames", 0))
+            };
+        }
+
+        private static IEnumerable<Dictionary<string, object>> Objects(Dictionary<string, object> root, string key, int max)
+        {
+            var list = root.ContainsKey(key) ? root[key] as ArrayList : null;
+            if (list == null) yield break;
+            foreach (var o in list)
+            {
+                var d = o as Dictionary<string, object>;
+                if (d == null) continue;
+                if (max-- <= 0) yield break;
+                yield return d;
+            }
+        }
+
+        private static List<OverlayTab> TabList(Dictionary<string, object> root, string key)
+        {
+            var result = new List<OverlayTab>();
+            foreach (var d in Objects(root, key, 5)) result.Add(new OverlayTab { Id = Str(d, "id", 12), Label = Str(d, "label", 12), Icon = Str(d, "icon", 300), On = Flag(d, "on") });
+            return result;
+        }
+
+        // Unlike Strings an empty one keeps its column.
+        private static List<string> Cells(Dictionary<string, object> d)
+        {
+            var result = new List<string>();
+            var list = d.ContainsKey("cells") ? d["cells"] as ArrayList : null;
+            if (list != null) foreach (var s in list) if (result.Count < 3) result.Add(Clip(Convert.ToString(s), 8));
+            return result;
+        }
+
+        private static Color ColorOf(Dictionary<string, object> d, string key)
+        {
+            try { if (Str(d, key, 9).Length > 0) return ColorTranslator.FromHtml(Str(d, key, 9)); } catch (Exception ex) { AppLog.Swallowed(ex); }
+            return OverlayPainter.Text;
         }
 
         private static List<OverlayMatchup> Matchups(Dictionary<string, object> b, string key, int max)
@@ -159,9 +231,7 @@ namespace LoLRandomizer
                     {
                         var td = to as Dictionary<string, object>;
                         if (td == null || r.Tags.Count >= 3) continue;
-                        Color c = OverlayPainter.Text;
-                        try { if (Str(td, "c", 9).Length > 0) c = ColorTranslator.FromHtml(Str(td, "c", 9)); } catch (Exception ex) { AppLog.Swallowed(ex); }
-                        r.Tags.Add(new OverlayTag { Text = Str(td, "t", 12), Color = c });
+                        r.Tags.Add(new OverlayTag { Text = Str(td, "t", 12), Color = ColorOf(td, "c") });
                     }
                 }
                 rows.Add(r);

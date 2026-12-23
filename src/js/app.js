@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.8";
+const APP_VERSION = "v0.8.9";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -1408,6 +1408,7 @@ const DEFAULT_SETTINGS = {
   overlayOpacity: 100, // percent, 40 to 100
   overlayAutoHide: 0, // minutes in game before it hides itself, 0: never
   overlayStays: true, // saved from v0.8.7 on; before that the 3 minutes were the default, not a choice
+  overlaySmall: true, // boolean: only the build once the game has loaded
   overlayMouse: true, // boolean: the title bar takes clicks in game
   overlayHideKey: "Ctrl+Shift+Z",
   overlayMoveKey: "Ctrl+Shift+X",

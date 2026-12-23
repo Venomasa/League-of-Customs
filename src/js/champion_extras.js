@@ -20,32 +20,38 @@ function requestExtra(key, message) {
 function handleChampionExtra(data) {
   const pro = data.buildType === "pro-games";
   const key = pro ? `pro ${data.key}` : `synergy ${data.champion} ${data.lane} ${data.partner}`;
-  let list = null;
+  let list = null, all = [];
   try {
-    if (data.ok) list = pro ? parseProGames(data.text) : parseSynergies(data.text);
+    if (data.ok) list = pro ? parseProGames(data.text) : topPartners((all = parseSynergies(data.text)));
   } catch (e) {
     console.warn("Champion extras:", e);
   }
-  EXTRAS[key] = { status: list ? "ready" : "failed", list: list || [], at: Number(data.at) || 0, stale: !!data.stale, askedAt: Date.now() };
+  EXTRAS[key] = { status: list ? "ready" : "failed", list: list || [], all, at: Number(data.at) || 0, stale: !!data.stale, askedAt: Date.now() };
   document.querySelectorAll("[data-champion-extras]").forEach((el) => (el.innerHTML = championExtrasHtml(el.dataset.championExtras, el.dataset.lane)));
+  if (!pro && typeof pushOverlayModel === "function") pushOverlayModel();
 }
 
 // ---------------------------------------------------------------------------
 // Partners
 // ---------------------------------------------------------------------------
+// OP.GG gives the ten most common champions of the partner lane.
 function parseSynergies(text) {
   const rows = ((parseOpggToolText(text) || {}).data || {}).synergies || [];
   return rows
-    .filter((r) => r.synergy_champion_id > 0 && r.play >= SYNERGY_MIN_GAMES && r.win * 2 > r.play && lolChampionById(r.synergy_champion_id))
-    .map((r) => ({ id: r.synergy_champion_id, games: r.play, rate: (r.win / r.play) * 100, low: safeRate(r.win, r.play) }))
-    .sort((a, b) => b.low - a.low)
-    .slice(0, 6);
+    .filter((r) => r.synergy_champion_id > 0 && r.play >= SYNERGY_MIN_GAMES && lolChampionById(r.synergy_champion_id))
+    .map((r) => ({ id: r.synergy_champion_id, games: r.play, rate: (r.win / r.play) * 100, low: safeRate(r.win, r.play) }));
+}
+
+const topPartners = (rows) => rows.filter((r) => r.rate > 50).sort((a, b) => b.low - a.low).slice(0, 6);
+
+function requestPartners(champ, lane, partner) {
+  const key = opggChampionKey(champ);
+  return requestExtra(`synergy ${key} ${lane} ${partner}`, "get-synergies:" + JSON.stringify({ champion: key, lane, partner, patch: LOL_DATA.version || "" }));
 }
 
 function synergiesHtml(champ, lane) {
-  const key = opggChampionKey(champ);
   return (SYNERGY_LANES[lane] || []).map((partner) => {
-    const e = requestExtra(`synergy ${key} ${lane} ${partner}`, "get-synergies:" + JSON.stringify({ champion: key, lane, partner, patch: LOL_DATA.version || "" }));
+    const e = requestPartners(champ, lane, partner);
     if (!e || (e.status === "ready" && !e.list.length)) return "";
     const body = e.status === "loading" ? `<span class="cx-note">Loading...</span>`
       : e.status === "failed" ? `<span class="cx-note">OP.GG does not answer right now.</span>`

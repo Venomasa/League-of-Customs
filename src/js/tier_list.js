@@ -71,6 +71,7 @@ function handleTierList(data) {
   const chips = document.getElementById("wikiTierChips");
   if (chips) chips.innerHTML = tierChipsHtml(chips.dataset.champ);
   refreshInsights();
+  if (typeof pushOverlayModel === "function") pushOverlayModel();
 }
 
 function drawTierList() {

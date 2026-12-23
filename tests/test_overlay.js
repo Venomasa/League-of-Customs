@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js", "overlay.js", "overlay_settings.js"]);
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js", "overlay.js", "overlay_tabs.js", "overlay_settings.js"]);
 const run = (code) => vm.runInContext(code, ctx);
 const get = (code) => JSON.parse(run(`JSON.stringify(${code})`));
 
@@ -33,6 +33,7 @@ assert.strictEqual(get(`overlayRowFor(player({ championId: 0, championName: "Non
 // Each view only takes data of its own phase; champion select fills the loading screen.
 const model = (phase, data) => get(`(window._lcuPhase = "${phase}", overlayModel(overlayView(), ${data}))`);
 const select = `{ status: "active", phase: "ChampSelect", allies: [player(), player({ championId: 64 }), player({ championId: 0 })], enemies: [] }`;
+run(`OVERLAY_TAB.id = "team"`);
 const m = model("ChampSelect", select);
 assert.deepStrictEqual([m.view, m.allies.length, m.allyDamage, m.enemyDamage], ["select", 3, { p: 1, m: 1, x: 0 }, null]);
 assert.strictEqual(model("Lobby", select).allies.length, 0);
@@ -88,8 +89,26 @@ assert.strictEqual(run("sent.length"), 0);
 assert.strictEqual(run("overlayNeedsLobby()"), false);
 run("syncOverlaySettings()");
 assert.deepStrictEqual(JSON.parse(run("sent[0]").slice("overlay-settings:".length)), {
-  mouse: true, size: 100, opacity: 100, autoHide: 0, hideKey: "Ctrl+Shift+Z", moveKey: "Ctrl+Shift+X", lobby: true, select: false, game: true,
+  mouse: true, size: 100, opacity: 100, autoHide: 0, small: true, hideKey: "Ctrl+Shift+Z", moveKey: "Ctrl+Shift+X", lobby: true, select: false, game: true,
 });
+
+// The overlay gets small with the game's own answer, not before.
+assert.deepStrictEqual([model("InProgress", `{ status: "active", phase: "InProgress", allies: [player()] }`).playing, model("InProgress", `{ status: "active", phase: "InProgress", gameTime: 1, allies: [player()] }`).playing], [false, true]);
+
+// Lobby: a custom game has a tab for each team, yours first, then your champions and the tier list.
+{
+  run(`APP_SETTINGS.overlayHidden = []; SCOUT_STATE.data.me = { games: games(103, 6, 5).concat(games(90, 3, 3)) };
+    var room = { status: "active", phase: "Lobby", queueId: 0, modeId: "CLASSIC", mapId: 11, gameMode: "Custom", allies: [player({ puuid: "x" })], enemies: [player({ puuid: "me", isMe: true, championId: 0 })] }; window._lcuPhase = "None"; pushOverlayModel()`);
+  const at = (id, data) => (run(`OVERLAY_TAB.id = "${id}"`), model("Lobby", data));
+  const first = at("", "room");
+  assert.deepStrictEqual([first.tabs.map((t) => t.label), first.allies.length, first.enemies.length], [["Blue team", "Red team", "Champions", "Tier list"], 0, 1]);
+  assert.strictEqual(at("party", "room").allies.length, 1);
+  const own = at("champions", "room").lists[0];
+  assert.deepStrictEqual([own.title, own.rows.map((r) => [r.name, r.cells, r.rate])], ["Last 9 games", [["Ahri", ["83%", "5.0", "6"], 83], ["Malzahar", ["100%", "5.0", "3"], 50]]], "three games are too few for a color");
+  assert.deepStrictEqual(at("", `Object.assign({}, room, { allies: room.enemies, enemies: [] })`).tabs.map((t) => t.label), ["Party", "Champions", "Tier list"]);
+  assert.deepStrictEqual(at("", `Object.assign({}, room, { allies: room.enemies, enemies: [], queueId: 450, modeId: "ARAM", mapId: 12 })`).tabs.map((t) => t.label), ["Party", "Champions"], "no lanes, no tier list");
+  run(`Object.assign(TIER_LIST, { loading: false, askedAt: 0 }); OVERLAY_TAB.id = ""`);
+}
 
 // Nothing in the messages may look like live game information.
 run(`APP_SETTINGS.overlaySelect = true; window._lcuPhase = "InProgress"; _currentLobbyData = { status: "active", phase: "InProgress", gameTime: 700, allies: [player({ kills: 3, cs: 90, level: 9 })], enemies: [player({ kills: 7, cs: 91, level: 11 })] }; sent.length = 0; pushOverlayModel();`);
@@ -116,27 +135,33 @@ run(`
   var inGame = { status: "active", phase: "InProgress", allies: [player({ isMe: true })], enemies: [player({ championId: 64 })] };
   var inSelect = { status: "active", phase: "ChampSelect", allies: [player({ isMe: true }), player({ championId: 64 })], enemies: [] };
 `);
-const g = model("InProgress", "inGame");
-assert.deepStrictEqual([g.build.bad[0].rate, g.build.bad[0].here, g.build.good[0].here, g.build.runes.length, g.build.start.length], [43, true, false, 0, 1]);
+const gameTab = (id, data) => (run(`OVERLAY_TAB.id = "${id}"`), model("InProgress", data));
+const g = gameTab("teams", "inGame"), gm = gameTab("matchups", "inGame"), gb = gameTab("build", "inGame");
+const good = gm.groups.find((x) => x.tone === "good").list[0], bad = gm.groups.find((x) => x.tone === "bad").list[0];
+assert.deepStrictEqual([bad.rate, bad.here, good.here, gb.build.runes.length, gb.build.start.length], [43, true, false, 0, 1]);
+// Every tab keeps the width of both teams, and what stays while playing is in all of them.
+assert.deepStrictEqual([g, gm, gb].map((x) => [x.teams, x.allies.length, !!x.build, x.strip.core.length, x.tabs.find((k) => k.on).id]), [[2, 1, false, 3, "teams"], [2, 0, false, 3, "matchups"], [2, 0, true, 3, "build"]]);
 assert.deepStrictEqual([g.allyDamage, g.enemyDamage], [{ p: 0, m: 1, x: 0 }, { p: 1, m: 0, x: 0 }]);
-const s = model("ChampSelect", "inSelect");
-assert.deepStrictEqual([s.build.mineRate, s.build.mine, s.allies.length], [70, "your 10 games, 5.0 KDA", 1], "your record is on top, so your row is not repeated");
+const tab = (id, data) => (run(`OVERLAY_TAB.id = "${id}"`), model("ChampSelect", data));
+const s = tab("build", "inSelect");
+assert.deepStrictEqual([s.build.mineRate, s.build.mine, s.allies.length, s.build.good.length], [70, "your 10 games, 5.0 KDA", 0, 0]);
+assert.strictEqual(tab("team", "inSelect").allies.length, 1, "your record is on the build, so your row is not repeated");
 run(`APP_SETTINGS.overlayHidden = ["game.enemies", "game.items", "game.matchups", "game.labels", "select.record", "select.runes", "select.players"]`);
-const g2 = model("InProgress", "inGame");
+const g2 = gameTab("teams", "inGame"), g2b = gameTab("build", "inGame");
 assert.deepStrictEqual([g2.enemies.length, g2.enemyDamage, g2.allies.length, g2.allies[0].tags.length], [0, null, 1, 0]);
-assert.deepStrictEqual([g2.build.core.length, g2.build.start.length, g2.build.bad.length, g2.build.skills.length], [0, 0, 0, 3]);
-const s2 = model("ChampSelect", "inSelect");
-assert.deepStrictEqual([s2.build.mine, s2.build.runes.length, s2.build.core.length, s2.allies.length, s2.allyDamage.p], [undefined, 0, 3, 0, 1]);
+assert.deepStrictEqual([g2b.build.core.length, g2b.build.start.length, g2b.build.bad.length, g2b.build.skills.length], [0, 0, 0, 3]);
+const s2 = tab("build", "inSelect"), s3 = tab("team", "inSelect");
+assert.deepStrictEqual([s2.build.mine, s2.build.runes.length, s2.build.core.length, s3.allies.length, s3.allyDamage.p], [undefined, 0, 3, 0, 1]);
 run(`APP_SETTINGS.overlayHidden = ["game.items", "game.matchups", "game.skills", "game.levels"]`);
-assert.strictEqual(model("InProgress", "inGame").build, null, "a champion's name alone is not a build");
+assert.strictEqual(gameTab("build", "inGame").build, null, "a champion's name alone is not a build");
 
 // Settings page: one switch changes one part, and the examples follow the switches.
 run(`APP_SETTINGS.overlayHidden = ["game.items"]; setOverlayPart("game", "damage", false); setOverlayPart("game", "items", true)`);
 assert.deepStrictEqual(get("APP_SETTINGS.overlayHidden"), ["game.damage"]);
-const example = get(`overlayExampleModel("game")`);
-assert.deepStrictEqual([example.allies.length, example.enemies.length, example.allyDamage, example.build.core.length, example.build.bad[0].here], [5, 5, undefined, 3, true]);
+const example = get(`overlayExampleModel("game", "teams")`);
+assert.deepStrictEqual([example.allies.length, example.enemies.length, example.allyDamage, example.strip.core.length, get(`overlayExampleModel("game", "matchups")`).groups.find((x) => x.tone === "bad").list[0].here], [5, 5, undefined, 3, true]);
 assert.strictEqual(run("BUILD_STATE.champKey"), "AHRI", "the example leaves the real build alone");
-run(`["lobby", "select", "game"].forEach((v) => OVERLAY_PARTS[v].forEach(([part]) => { APP_SETTINGS.overlayHidden = [v + "." + part]; const a = JSON.stringify(overlayExampleModel(v)); APP_SETTINGS.overlayHidden = []; if (a === JSON.stringify(overlayExampleModel(v))) throw new Error("no effect: " + v + "." + part); }))`);
+run(`["lobby", "select", "game"].forEach((v) => OVERLAY_PARTS[v].forEach(([part]) => { APP_SETTINGS.overlayHidden = [v + "." + part]; const all = () => JSON.stringify(OVERLAY_TABS[v].map(([t]) => overlayExampleModel(v, t))); const a = all(); APP_SETTINGS.overlayHidden = []; if (a === all()) throw new Error("no effect: " + v + "." + part); }))`);
 
 // Keys: the physical key counts, so an Arabic layout gives the same result.
 const key = (o) => run(`overlayKeyText(${JSON.stringify(o)})`);
@@ -184,16 +209,17 @@ assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHA
   const quiet = get(`overlayRowFor(deep({ hiddenByGame: true }))`);
   assert.deepStrictEqual([quiet.season, quiet.average, quiet.mastery, quiet.roles.length, quiet.spells.length], ["", "", "", 0, 2], "hidden: only what the loading screen shows");
   // OP.GG is asked once, then the lane opponent and the enemy picks have a win rate.
-  assert.strictEqual(get("overlayModel('game', live)").build.lane, null);
+  assert.ok(!get("(OVERLAY_TAB.id = 'matchups', overlayModel('game', live))").groups.some((x) => /^Your lane/.test(x.title)));
   get("overlayModel('game', live)");
   const asked = get(`sent.filter((x) => x.startsWith("get-lane-matchups:"))`);
   assert.deepStrictEqual(asked, ['get-lane-matchups:{"champion":"AHRI","position":"mid","opponent":"ZED","versus":true}'], "one page has it all");
   run(`handleBuildImportMessage({ buildType: "lane-matchups", champion: "AHRI", position: "mid", opponent: "ZED", versus: true, ok: true, list: [[238, 4119, 2104], [64, 60, 50]],
     items: [[3157, 386, 216], [3118, 476, 257], [3041, 400, 330], [3089, 40, 30]], boots: [[3020, 2394, 1216], [3047, 467, 247]] })`);
-  const g = get("overlayModel('game', live)");
-  assert.deepStrictEqual([g.build.lane.rate, g.build.lane.name, g.build.lane.games, g.details, g.allyRank, g.enemyRank], [51, "Zed", "4,119 games", true, "Average Gold II", ""]);
-  const s = get(`(live.phase = "ChampSelect", overlayModel("select", live))`);
-  assert.deepStrictEqual([s.build.picks.map((p) => p.rate), s.build.good.length, s.allies[0].spells.length], [[51], 0, 0], "60 games are too few to count");
+  const lane = get("(OVERLAY_TAB.id = 'matchups', overlayModel('game', live))").groups[0], g = get("(OVERLAY_TAB.id = 'teams', overlayModel('game', live))");
+  assert.deepStrictEqual([lane.title, lane.list[0].rate, g.details, g.allyRank, g.enemyRank], ["Your lane against Zed, 4,119 games", 51, true, "Average Gold II", ""]);
+  const s = get(`(live.phase = "ChampSelect", OVERLAY_TAB.id = "matchups", overlayModel("select", live))`), team = get(`(OVERLAY_TAB.id = "team", overlayModel("select", live))`);
+  assert.deepStrictEqual([s.groups[0].title, s.groups[0].list.map((p) => p.rate), s.groups.some((x) => x.title === "Good against"), team.allies[0].spells.length], ["Your win rate against their picks", [51], false, 0], "60 games are too few to count");
+  run(`OVERLAY_TAB.id = ""`);
   assert.strictEqual(run(`laneMatchup(238, [])`).rate, 51);
   assert.strictEqual(run(`BUILD_STATE.mode = "aram", laneMatchup(238, [])`), null);
 }
@@ -201,9 +227,10 @@ assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHA
 // What to pick and to build against this enemy team.
 {
   run(`BUILD_STATE.mode = "ranked"; window._lcuPhase = "InProgress"; live.phase = "InProgress"; SCOUT_STATE.premadeOf = {};`);
-  const g = get("overlayModel('game', live)").build;
-  assert.strictEqual(g.versusTitle, "Built against Zed, win rate");
-  assert.deepStrictEqual(g.versus.map((x) => x.note), ["51%", "53%", "54%", "56%"], "boots first, then by games; no Mejai's, nothing with 40 games");
+  const g = get("(OVERLAY_TAB.id = 'matchups', overlayModel('game', live))").groups.find((x) => /^Built/.test(x.title));
+  run(`OVERLAY_TAB.id = ""`);
+  assert.strictEqual(g.title, "Built against Zed, win rate");
+  assert.deepStrictEqual(g.list.map((x) => x.note), ["51%", "53%", "54%", "56%"], "boots first, then by games; no Mejai's, nothing with 40 games");
   // The enemy's lane is not told in champion select: Zed is a mid laner, Lee Sin and Jinx are not.
   assert.deepStrictEqual(get(`laneOpponent([{ championId: 64 }, { championId: 238 }, { championId: 222 }], "mid")`), { id: 238, sure: false });
   assert.strictEqual(run(`laneOpponent([{ championId: 64 }, { championId: 222 }], "mid")`), null, "nobody of them plays mid");
@@ -224,6 +251,38 @@ assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHA
   const shown = get("overlayModel('select', draft)");
   assert.deepStrictEqual([shown.suggestTitle, shown.suggest.length, shown.suggest[0].here], ["Picks against Zed, probably your lane", 2, true]);
   assert.ok(run("counterPicksHtml(draft)").includes("probably your Mid opponent"));
+  assert.deepStrictEqual(shown.tabs.map((t) => [t.id, t.on]), [["build", true], ["matchups", false], ["team", false], ["tiers", false]]);
+
+  // Combos: before the pick what goes with the jungler, afterwards the pair. OP.GG is asked once each.
+  run(`_currentLobbyData = draft; sent.length = 0; handleOverlayAction({ overlayAction: "tab", value: "team" }); overlayModel("select", draft)`);
+  const wanted = () => get(`sent.filter((x) => x.startsWith("get-synergies:")).map((x) => JSON.parse(x.slice(14))).map((x) => [x.champion, x.lane, x.partner])`);
+  assert.deepStrictEqual(wanted(), [["LEE_SIN", "jungle", "mid"]]);
+  assert.strictEqual(get("overlayModel('select', draft)").note, "Loading combos from OP.GG...");
+  const partners = (champion, lane, partner, rows) => run(`handleBuildImportMessage(${JSON.stringify({ buildType: "synergies", champion, lane, partner, ok: true, text: `class A: data\nclass B: synergies\nclass C: synergy_champion_id,play,win\n\nA(B([${rows.map((r) => `C(${r})`)}]))` })})`);
+  partners("LEE_SIN", "jungle", "mid", ["103,300,165", "127,300,170", "90,300,140", "4,40,30"]);
+  const combo = get("overlayModel('select', draft)");
+  assert.deepStrictEqual([combo.groups.map((g) => [g.title, g.list.map((x) => x.rate)]), combo.note, combo.build], [[["Mid picks that go with Lee Sin", [55]]], "", null], "not the banned one, not one that loses, not one with 40 games");
+  run(`Object.assign(BUILD_STATE, { champId: 90, champKey: "MALZAHAR", position: "mid", mode: "ranked", locked: true }); overlayModel("select", draft)`);
+  assert.deepStrictEqual(wanted()[1], ["MALZAHAR", "mid", "jungle"]);
+  partners("MALZAHAR", "mid", "jungle", ["59,200,110"]);
+  const pair = get("overlayModel('select', draft)");
+  assert.deepStrictEqual([pair.lists[0].title, pair.lists[0].rows.map((r) => [r.name, r.cells]), (pair.groups || []).length], ["Malzahar with your team", [["Lee Sin", ["47%", "300"]]], 0], "found on the other champion's side");
+
+  // Tier list: your lane without picks and bans, your own pick from anywhere, another lane by its button.
+  run(`handleOverlayAction({ overlayAction: "tab", value: "tiers" })`);
+  assert.ok(run(`sent.some((x) => x.startsWith("get-tier-list:"))`));
+  assert.strictEqual(get("overlayModel('select', draft)").note, "Loading the tier list...");
+  run(`var row = (id, rank) => ({ id, name: lolChampionName(id), rank, tier: 1, rate: 51.4, ban: 3.2 });
+    Object.assign(TIER_LIST, { loading: false, patch: LOL_DATA.version || "", at: Date.now(), lanes: { top: [row(122, 1)], jungle: [], adc: [], support: [], mid: [238, 103, 127, 1, 4, 7, 8, 13, 34, 38, 45, 50, 55, 61, 90].map((id, i) => row(id, i + 1)) } })`);
+  const tiers = get("overlayModel('select', draft)"), rows = tiers.lists[0].rows;
+  assert.deepStrictEqual([tiers.lists[0].title, rows.length, rows[0].name, rows[0].n, rows[0].cells, rows[12].name, rows[12].me], ["Mid, still open", 13, "Ahri", 2, ["51.4%", "3%"], "Malzahar", true]);
+  run(`handleOverlayAction({ overlayAction: "lane", value: "top" }); handleOverlayAction({ overlayAction: "lane", value: "x" }); handleOverlayAction({ overlayAction: "tab", value: "x" })`);
+  assert.deepStrictEqual([get("overlayModel('select', draft)").lists[0].rows.map((r) => r.name), get("overlayModel('select', draft)").lanes.filter((l) => l.on).map((l) => l.id)], [["Darius"], ["top"]]);
+  // No lanes, no tier list and no combos.
+  assert.deepStrictEqual(get(`overlayModel("select", Object.assign({}, draft, { queueId: 450, modeId: "ARAM", mapId: 12 }))`).tabs.map((t) => t.id), ["build", "team"]);
+  assert.deepStrictEqual(get(`teamLanes([{ championId: 0, assignedPosition: "middle" }, { championId: 64 }, { championId: 222 }, { championId: 412 }])`).map((x) => x.lane), ["mid", "jungle", "adc", "support"]);
+  run(`_currentLobbyData = null; window._lcuPhase = "Lobby"; pushOverlayModel(); window._lcuPhase = "ChampSelect"`);
+  assert.deepStrictEqual(get("OVERLAY_TAB"), { view: "lobby", id: "", lane: null }, "the next champion select starts with the build");
   run("BUILD_STATE.locked = true");
   assert.strictEqual(run("counterPicks(draft)"), null, "no advice after the pick");
   run("BUILD_STATE.locked = false; window._lcuPhase = 'InProgress'");

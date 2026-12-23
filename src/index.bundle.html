@@ -5110,6 +5110,8 @@
 
     /* Overlay page: the picture is drawn by the overlay itself (OverlayPainter.Preview). */
     .ovs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .ovs-views { width: fit-content; margin: 0 auto 8px; }
+    .ovs-views:empty { display: none; }
     .ovs-preview {
       display: flex;
       align-items: flex-start;
@@ -10073,7 +10075,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             <span>About</span>
           </button>
-          <div class="settings-nav-version" id="modalFooterVersion">v0.8.8 <span class="v-patch">(LoL 26.24)</span></div>
+          <div class="settings-nav-version" id="modalFooterVersion">v0.8.9 <span class="v-patch">(LoL 26.24)</span></div>
         </nav>
 
         <div class="settings-body" id="settingsBody">
@@ -10184,6 +10186,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
               <button type="button" class="stg-btn is-quiet" onclick="resetOverlayPosition()">Reset position</button>
             </div>
           </div>
+          <div class="stg-segment ovs-views" role="radiogroup" aria-label="Example" id="ovsViews"></div>
           <div class="ovs-preview" id="ovsPreview"></div>
           <div id="ovsTabs"></div>
         </section>
@@ -10318,7 +10321,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <img src="data:image/png;base64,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" width="48" height="48" alt="">
             <div class="stg-text">
               <span class="about-name">League of Customs</span>
-              <span class="stg-desc about-update-meta">v0.8.8</span>
+              <span class="stg-desc about-update-meta">v0.8.9</span>
               <span class="stg-desc" id="aboutUpdateStatus" role="status"></span>
             </div>
             <button type="button" class="stg-btn" id="btnCheckUpdate" onclick="onUpdateButton()">Check for updates</button>
@@ -13584,7 +13587,7 @@ function handleAutoUpdateMessage(data) {
 </script>
   <script>
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.8";
+const APP_VERSION = "v0.8.9";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -14993,6 +14996,7 @@ const DEFAULT_SETTINGS = {
   overlayOpacity: 100, // percent, 40 to 100
   overlayAutoHide: 0, // minutes in game before it hides itself, 0: never
   overlayStays: true, // saved from v0.8.7 on; before that the 3 minutes were the default, not a choice
+  overlaySmall: true, // boolean: only the build once the game has loaded
   overlayMouse: true, // boolean: the title bar takes clicks in game
   overlayHideKey: "Ctrl+Shift+Z",
   overlayMoveKey: "Ctrl+Shift+X",
@@ -17243,19 +17247,33 @@ function laneMatchup(championId, enemies) {
 // ---------------------------------------------------------------------------
 // Your opponent
 // ---------------------------------------------------------------------------
-// The enemy on this lane: { id, sure }. In champion select the game does not tell the enemy's lanes, so
-// they are worked out from where the picked champions are usually played.
-function laneOpponent(enemies, lane) {
-  const team = (enemies || []).map((p) => ({ championId: Number(p.championId) || 0, fixed: pgRole(p.assignedPosition || p.role), spells: p.spells || [] }));
-  const known = team.find((p) => p.fixed === lane && p.championId);
-  if (known) return { id: known.championId, sure: true };
+// The lane of everybody in a team: [{ id, lane, sure }], lane null when it is not clear. In champion select the
+// game does not tell the enemy's lanes, so they are worked out from where the picked champions are usually played.
+function teamLanes(players) {
+  const team = (players || []).map((p) => ({ championId: Number(p.championId) || 0, fixed: pgRole(p.assignedPosition || p.role), spells: p.spells || [] }));
   const picked = team.filter((p) => p.championId);
-  if (!lane || !picked.length || picked.length > 5 || picked.every((p) => p.fixed)) return null;
-  while (picked.length < 5) picked.push({ championId: 0 });
-  const foe = picked[lolAssignRoles(picked).indexOf(lane)];
-  const champ = foe && lolChampionById(foe.championId);
-  return champ && (champ.lanes || []).some((l) => String(l).toLowerCase() === lane) ? { id: foe.championId, sure: false } : null;
+  const five = picked.concat(team.filter((p) => !p.championId)).slice(0, 5);
+  while (five.length < 5) five.push({ championId: 0 });
+  const guess = team.length <= 5 && picked.some((p) => !p.fixed) ? lolAssignRoles(five) : null;
+  return team.map((p) => {
+    const role = guess && p.championId ? guess[five.indexOf(p)] : null;
+    const usual = role && ((lolChampionById(p.championId) || {}).lanes || []).some((l) => String(l).toLowerCase() === role);
+    return { id: p.championId, lane: p.fixed || (usual ? role : null), sure: !!p.fixed };
+  });
 }
+
+// The enemy on this lane: { id, sure } or null.
+function laneOpponent(enemies, lane) {
+  const there = lane ? teamLanes(enemies).filter((p) => p.id && p.lane === lane) : [];
+  const foe = there.find((p) => p.sure) || there[0];
+  return foe ? { id: foe.id, sure: foe.sure } : null;
+}
+
+// Your own lane in champion select, also before you pick.
+const myPickLane = (me) => PICKS.position || pgRole(me && me.assignedPosition) || (BUILD_STATE.champId ? myBuildLane() : null);
+
+// What you cannot pick any more: picked by others or banned.
+const goneChampions = (data) => new Set(((data && data.allies) || []).filter((p) => !p.isMe).concat((data && data.enemies) || []).map((p) => Number(p.championId)).concat(PICKS.bans.map(Number)).filter((id) => id > 0));
 
 const pgRole = (name) => ({ middle: "mid", bottom: "adc", bot: "adc", utility: "support" })[String(name || "").toLowerCase()] || (["top", "jungle", "mid", "adc", "support"].includes(String(name || "").toLowerCase()) ? String(name).toLowerCase() : null);
 
@@ -17283,7 +17301,7 @@ function counterPicks(data) {
   if (typeof lobbyMode === "function" && (lobbyMode(data) || {}).build !== "ranked") return null;
   const allies = data.allies || [], enemies = data.enemies || [];
   const me = allies.find((p) => p.isMe);
-  const lane = PICKS.position || pgRole(me && me.assignedPosition) || (BUILD_STATE.champId ? myBuildLane() : null);
+  const lane = myPickLane(me);
   const foe = lane && laneOpponent(enemies, lane);
   if (!foe) return null;
   const foeKey = championKeyOf(foe.id);
@@ -17292,7 +17310,7 @@ function counterPicks(data) {
   const any = opggChampionKey(LOL_DATA.champions.find((c) => lanes(c) === lane && Number(c.key) !== foe.id));
   const page = matchupPage(foeKey, lane, any, false);
   if (!page) return null;
-  const gone = new Set(allies.filter((p) => !p.isMe).concat(enemies).map((p) => Number(p.championId)).concat(PICKS.bans.map(Number)));
+  const gone = goneChampions(data);
   const yours = championsYouPlay(me);
   const good = page.list
     .filter((c) => c[1] >= MIN_MATCHUP_GAMES && !gone.has(c[0]) && c[2] * 2 < c[1])
@@ -18521,6 +18539,8 @@ const OVERLAY_PARTS = {
     ["roles", "Main roles", "The roles each player has most."],
     ["mains", "Most played champions", "The three champions each player plays most."],
     ["enemies", "Other team", "Both teams of a custom game, instead of only yours."],
+    ["champions", "Your champions", "Your record on the champions of your last games, and their tier."],
+    ["tiers", "Tier list", "The best champions of your lane."],
   ],
   select: [
     ["record", "Your record", "Your win rate and KDA on the champion you picked."],
@@ -18530,6 +18550,8 @@ const OVERLAY_PARTS = {
     ["skills", "Skill order", "Which skill to max first."],
     ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
     ["suggest", "Picks against your opponent", "Until you lock in. A frame marks champions you play."],
+    ["tiers", "Tier list", "The best champions of your lane that are still open."],
+    ["combos", "Combos with your team", "How your pick does together with your teammates' picks, and what goes well with them."],
     ["versus", "Items for this game", "What is built against your lane opponent, and what fits against their team."],
     ["matchups", "Matchups", "Who your champion does well and badly against, and your win rate against the enemy picks."],
     ["damage", "Damage types", "How much physical and magic damage both teams have."],
@@ -18760,7 +18782,11 @@ function overlayImport() {
 
 // The overlay's button was pressed.
 function handleOverlayAction(data) {
-  if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
+  const value = String(data.value || "");
+  if (data.overlayAction === "tab" && (OVERLAY_TABS[overlayView()] || []).some(([id]) => id === value)) OVERLAY_TAB.id = value;
+  else if (data.overlayAction === "lane" && TIER_LANES.some(([id]) => id === value)) OVERLAY_TAB.lane = value;
+  else if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
+  pushOverlayModel();
 }
 
 // Neutral labels: every finished item has a high win rate, so the numbers only compare with each other.
@@ -18850,7 +18876,8 @@ function overlayModel(view, data) {
     if (!show("season")) rows.forEach((r) => (r.season = ""));
     if (!show("roles")) rows.forEach((r) => (r.roles = []));
     if (!show("enemies")) model.enemies = [];
-    return model;
+    const ranked = !mode || mode.build === "ranked", me = allies.concat(enemies).find((p) => p.isMe);
+    return overlayLobbyTab(model, OVERLAY_TAB.id, { ranked, champions: () => overlayChampions(me, ranked), tiers: () => overlayTiers(data, true) });
   }
   if (show("damage")) {
     model.allyDamage = overlayDamage(allies);
@@ -18859,23 +18886,22 @@ function overlayModel(view, data) {
   if (view === "select") {
     model.note = overlaySelectNote();
     if (show("suggest") && fits) Object.assign(model, overlaySuggest(data));
-    // First the champion, then its items: both would not fit a small screen.
-    if (model.suggest && model.build) Object.assign(model.build, { versus: [], fits: [] });
     rows.forEach((r) => (r.spells = r.runes = [])); // the client shows them right next to it
     if (!show("players")) model.allies = model.enemies = [];
-    else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // already on top
-    return model;
+    else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // on the build already
+    return overlaySelectTab(model, OVERLAY_TAB.id, { ranked: fits && !!mode && mode.build === "ranked", combos: () => overlayCombos(data), tiers: () => overlayTiers(data) });
   }
   if (!show("labels")) rows.forEach((r) => (r.tags = []));
   if (!show("loadout")) rows.forEach((r) => (r.spells = r.runes = []));
   model.details = show("details");
+  model.playing = fits && typeof data.gameTime === "number"; // loading is over: the overlay gets small
   if (show("average") && !(mode && mode.group === "arena")) {
     model.allyRank = overlayTeamRank(allies);
     model.enemyRank = overlayTeamRank(enemies);
   }
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
-  return model;
+  return overlayGameTab(model, OVERLAY_TAB.id, !!mode && mode.build === "ranked");
 }
 
 // Of the ranks everybody can look up, and only when most of the team has one.
@@ -18890,6 +18916,7 @@ function pushOverlayModel() {
   const view = overlayView();
   let data = typeof _currentLobbyData !== "undefined" ? _currentLobbyData : null;
   const source = data && data.status === "active" ? OVERLAY_VIEWS[data.phase] : "";
+  overlayTabsFor(view);
   if (view !== "game") {
     _overlayGameShown = false;
     if (source === "game") _overlayOldGame = data;
@@ -18913,7 +18940,7 @@ function pushOverlayModel() {
 function syncOverlaySettings() {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   const s = APP_SETTINGS;
-  const options = { mouse: s.overlayMouse !== false, size: s.overlaySize, opacity: s.overlayOpacity, autoHide: s.overlayAutoHide, hideKey: s.overlayHideKey, moveKey: s.overlayMoveKey };
+  const options = { mouse: s.overlayMouse !== false, size: s.overlaySize, opacity: s.overlayOpacity, autoHide: s.overlayAutoHide, small: s.overlaySmall !== false, hideKey: s.overlayHideKey, moveKey: s.overlayMoveKey };
   Object.keys(OVERLAY_SETTINGS).forEach((view) => (options[view] = overlayOn(view)));
   const json = JSON.stringify(options);
   try {
@@ -18929,6 +18956,241 @@ if (typeof window !== "undefined") Object.assign(window, { pushOverlayModel, syn
 </script>
   <script>
 // ============================================================================
+// League of Customs - The tabs of the overlay
+//   Lobby            the party (or both teams of a custom game), your champions, tier list
+//   Champion select  build, matchups, how your pick does with your team, tier list
+//   In game          both teams, build, matchups
+// The win rates of champions are OP.GG's. Two of them together need 100 games.
+// ============================================================================
+
+const OVERLAY_TABS = {
+  lobby: [["party", "Party"], ["other", "Red team"], ["champions", "Champions"], ["tiers", "Tier list"]],
+  select: [["build", "Build"], ["matchups", "Matchups"], ["team", "Team"], ["tiers", "Tier list"]],
+  game: [["teams", "Teams"], ["build", "Build"], ["matchups", "Matchups"]],
+};
+const OVERLAY_TAB = { view: "", id: "", lane: null }; // open now ("": the first one); the lane chosen in the tier list
+const OVERLAY_TIER_ROWS = 12;
+const OVERLAY_CHAMPION_ROWS = 8;
+const OVERLAY_TIER_COLORS = ["#ff8a65", "#f0c75e", "#7fd6a3", "#7cc4ea", "#a9b3bf", "#8a929c"]; // as in the Wiki
+
+// Every place starts with its first tab.
+function overlayTabsFor(view) {
+  if (OVERLAY_TAB.view !== view) Object.assign(OVERLAY_TAB, { view, id: "", lane: null });
+}
+
+// offered: { tab: whether there is something in it }. One tab alone needs no bar.
+function overlayTabBar(view, open, offered, labels = {}) {
+  const there = OVERLAY_TABS[view].filter(([t]) => offered[t]);
+  const id = offered[open] ? open : (there[0] || [""])[0];
+  return { id, tabs: there.length > 1 ? there.map(([t, label]) => ({ id: t, label: labels[t] || label, on: t === id })) : [] };
+}
+
+function overlayMatchupGroups(b) {
+  const lane = b.lane;
+  return [
+    { title: lane ? `Your lane against ${lane.name}, ${lane.games}` : "", list: lane ? [{ icon: lane.foe, rate: lane.rate }] : [] },
+    { title: "Your win rate against their picks", list: b.picks },
+    { title: b.versusTitle, list: b.versus },
+    { title: "Fits against their team", list: b.fits },
+    { title: "Good against", list: b.good, tone: "good" },
+    { title: "Hard against", list: b.bad, tone: "bad" },
+  ].filter((g) => (g.list || []).length);
+}
+
+const withoutMatchups = (build) => Object.assign({}, build, { good: [], bad: [], picks: [], versus: [], fits: [], lane: null });
+
+// The three functions below split the whole model of a place and keep the open tab.
+// parts: { ranked: played on lanes with OP.GG's numbers, combos, tiers, champions: () => ({ groups, lists, lanes, note }) }
+function overlaySelectTab(model, open, parts) {
+  const show = (part) => overlayShows("select", part);
+  const groups = overlayMatchupGroups(model.build || {});
+  const { id, tabs } = overlayTabBar("select", open, {
+    build: true,
+    matchups: (show("matchups") || show("versus")) && (parts.ranked || groups.length > 0),
+    team: (parts.ranked && show("combos")) || show("players") || show("damage"),
+    tiers: parts.ranked && show("tiers"),
+  });
+  const out = { view: "select", title: model.title, allies: [], enemies: [], build: null, note: "", tabs };
+  if (id === "build") {
+    return Object.assign(out, { build: model.build && withoutMatchups(model.build), note: model.note, suggestTitle: model.suggestTitle, suggest: model.suggest });
+  }
+  if (id === "matchups") {
+    return Object.assign(out, { groups, note: groups.length ? "" : model.build ? "No matchup numbers for this pick yet" : model.note || "Pick a champion to see its matchups" });
+  }
+  if (id === "tiers") return Object.assign(out, parts.tiers());
+  if (parts.ranked && show("combos")) Object.assign(out, parts.combos());
+  ["allyTitle", "enemyTitle", "allies", "enemies", "allyDamage", "enemyDamage"].forEach((k) => (out[k] = model[k]));
+  if (!out.note && !(out.groups || []).length && !(out.lists || []).length && !out.allyDamage && !out.enemyDamage && !out.allies.length) out.note = "Nobody on your team has picked yet";
+  return out;
+}
+
+function overlayGameTab(model, open, ranked) {
+  const show = (part) => overlayShows("game", part);
+  const b = model.build, groups = overlayMatchupGroups(b || {});
+  const teams = [model.allies, model.enemies].filter((t) => t.length).length;
+  const filled = (...keys) => !!b && keys.some((k) => (b[k] || []).length);
+  const { id, tabs } = overlayTabBar("game", open, {
+    teams: teams > 0 || !!model.allyDamage || !!model.enemyDamage,
+    build: filled("start", "core", "options", "skills", "order"),
+    matchups: groups.length > 0 || (!!b && ranked && ["lane", "versus", "matchups"].some(show)),
+  });
+  // teams: how many stand side by side, so every tab is as wide. strip: what stays once the game has loaded.
+  const out = { view: "game", title: model.title, playing: model.playing, small: model.small, teams, tabs, allies: [], enemies: [], build: null };
+  if (filled("core", "options", "skills", "order")) out.strip = { core: b.core, boots: b.boots, options: b.options, skills: b.skills, order: b.order };
+  if (id === "build") return Object.assign(out, { build: withoutMatchups(b) });
+  if (id === "matchups") return Object.assign(out, { groups, note: groups.length ? "" : "No matchup numbers for this game yet" });
+  return Object.assign({}, model, out, { allies: model.allies, enemies: model.enemies });
+}
+
+function overlayLobbyTab(model, open, parts) {
+  const show = (part) => overlayShows("lobby", part);
+  const mine = (list) => list.some((r) => r.isMe);
+  const custom = model.enemies.length > 0;
+  const { id, tabs } = overlayTabBar("lobby", open || (mine(model.enemies) ? "other" : "party"), {
+    party: model.allies.length > 0,
+    other: custom,
+    champions: show("champions") && (mine(model.allies) || mine(model.enemies)),
+    tiers: parts.ranked && show("tiers") && (custom || model.allies.length > 0),
+  }, custom ? { party: "Blue team" } : {});
+  const out = { view: "lobby", title: model.title, allyTitle: model.allyTitle, enemyTitle: model.enemyTitle, allies: [], enemies: [], build: null, tabs };
+  if (id === "tiers") return Object.assign(out, parts.tiers());
+  if (id === "champions") return Object.assign(out, parts.champions());
+  return Object.assign(out, id === "other" ? { enemies: model.enemies } : { allies: model.allies });
+}
+
+// ---------------------------------------------------------------------------
+// Your champions
+// ---------------------------------------------------------------------------
+function overlayChampionRow(c, tier) {
+  // A win rate only gets a color from five games on, like everywhere on the overlay.
+  const rate = Math.round((c.wins / c.games) * 100);
+  return { icon: lolChampionIconUrl(c.id), name: lolChampionName(c.id), badge: tier >= 0 ? TIER_NAMES[tier] : "", color: OVERLAY_TIER_COLORS[tier], rate: c.games >= 5 && (rate >= 55 || rate <= 45) ? rate : 50, cells: [`${rate}%`, c.kda.toFixed(1), String(c.games)] };
+}
+
+// OP.GG's tier on the lane a champion is played on most, -1 when there is none.
+function overlayUsualTier(id) {
+  const all = Object.values(TIER_LIST.lanes || {}).map((lane) => lane.find((c) => c.id === id)).filter(Boolean);
+  return all.length ? all.sort((a, b) => b.games - a.games)[0].tier : -1;
+}
+
+function overlayChampions(me, ranked) {
+  const scout = me && SCOUT_STATE.data[me.puuid];
+  if (!scout) return { note: me && isScoutLoading(me.puuid) ? "Loading recent games..." : "No recent games found" };
+  const a = analyzeScout(scout.games, 0, scout.mastery, SCOUT_STATE.queueId);
+  if (!a.games) return { note: "No recent games found" };
+  if (ranked) requestTierList();
+  const by = {};
+  a.recent.forEach((g) => {
+    const c = (by[g.c] = by[g.c] || { id: Number(g.c), games: 0, wins: 0, k: 0, d: 0 });
+    c.games++;
+    if (g.w) c.wins++;
+    c.k += Number(g.k || 0) + Number(g.a || 0);
+    c.d += Number(g.de || 0);
+  });
+  const list = Object.values(by).sort((x, y) => y.games - x.games || y.wins - x.wins).slice(0, OVERLAY_CHAMPION_ROWS);
+  const rows = list.map((c) => overlayChampionRow(Object.assign(c, { kda: c.k / Math.max(1, c.d) }), ranked ? overlayUsualTier(c.id) : -1));
+  return { lists: [{ title: `Last ${a.games} ${a.games === 1 ? "game" : "games"}`, head: ["Win", "KDA", "Games"], rows }], note: rows.some((r) => r.badge) ? "Tiers by OP.GG, on the usual lane" : "" };
+}
+
+// ---------------------------------------------------------------------------
+// Combos
+// ---------------------------------------------------------------------------
+// A few hundred games together say little about 52%: only a clear win rate gets a color.
+function pairIsClear(pair) {
+  const wins = Math.round((pair.rate / 100) * pair.games);
+  return safeRate(wins, pair.games) > 0.5 || safeRate(pair.games - wins, pair.games) > 0.5;
+}
+
+function overlayCombos(data) {
+  const allies = (data && data.allies) || [], me = allies.find((p) => p.isMe), lane = myPickLane(me);
+  const out = { groups: [], lists: [], note: "" };
+  if (!lane) return out;
+  let waiting = false, failed = false;
+  const partners = (champ, on, partner) => {
+    const e = champ && requestPartners(champ, on, partner);
+    if (e && e.status === "loading") waiting = true;
+    if (e && e.status === "failed") failed = true;
+    return e && e.status === "ready" ? e.all : null;
+  };
+  const mates = teamLanes(allies).filter((p, i) => !allies[i].isMe && p.id && p.lane && p.lane !== lane);
+  const close = SYNERGY_LANES[lane] || [];
+  const taken = goneChampions(data);
+  const mine = lolChampionById(BUILD_STATE.champId);
+
+  if (mine && mates.length) {
+    const rows = mates.map((m) => {
+      // OP.GG lists the ten most common partners of a champion, so the pair can be missing on one side.
+      const from = partners(mine, lane, m.lane);
+      let pair = from && from.find((r) => r.id === m.id);
+      if (from && !pair) {
+        const back = partners(lolChampionById(m.id), m.lane, lane);
+        pair = back && back.find((r) => r.id === Number(mine.key));
+        if (!back) return null;
+      }
+      if (!from) return null;
+      return { id: m.id, pair };
+    }).filter(Boolean).sort((a, b) => (b.pair ? b.pair.games : 0) - (a.pair ? a.pair.games : 0));
+    if (rows.length) out.lists.push({
+      title: `${mine.name} with your team`,
+      head: ["Win", "Games"],
+      rows: rows.map(({ id, pair }) => ({ icon: lolChampionIconUrl(id), name: lolChampionName(id), rate: pair && pairIsClear(pair) ? Math.round(pair.rate) : -1, cells: pair ? [`${pair.rate.toFixed(0)}%`, pair.games.toLocaleString("en-US")] : ["", "too few"] })),
+    });
+  }
+  const tiles = (rows) => topPartners((rows || []).filter((r) => !taken.has(r.id))).map((r) => ({ icon: lolChampionIconUrl(r.id), rate: Math.round(r.rate) }));
+  const group = (title, rows) => {
+    const list = tiles(rows);
+    if (list.length) out.groups.push({ title, list });
+  };
+  if (!BUILD_STATE.locked) {
+    // The lanes you play with most come first.
+    mates.slice().sort((a, b) => close.includes(b.lane) - close.includes(a.lane)).slice(0, 2)
+      .forEach((m) => group(`${POSITION_LABELS[lane]} picks that go with ${lolChampionName(m.id)}`, partners(lolChampionById(m.id), m.lane, lane)));
+  }
+  if (mine) {
+    close.filter((l) => !mates.some((m) => m.lane === l)).forEach((l) => group(`${POSITION_LABELS[l]} partners for ${mine.name}`, partners(mine, lane, l)));
+  }
+  if (waiting) out.note = "Loading combos from OP.GG...";
+  else if (failed) out.note = "OP.GG does not answer, trying again...";
+  else if (mates.length && !out.lists.length && !out.groups.length) out.note = "Too few games with these picks yet";
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Tier list
+// ---------------------------------------------------------------------------
+function overlayTierRow(c, yours, picked) {
+  return {
+    n: c.rank, icon: lolChampionIconUrl(c.id), name: c.name, badge: TIER_NAMES[c.tier], color: OVERLAY_TIER_COLORS[c.tier],
+    rate: Math.round(c.rate), cells: [`${c.rate.toFixed(1)}%`, `${c.ban.toFixed(0)}%`], here: yours, me: picked,
+  };
+}
+
+// The lane you asked for, else the one you play most.
+function overlayLobbyLane(me) {
+  const scout = me && SCOUT_STATE.data[me.puuid];
+  const top = scout && analyzeScout(scout.games, 0, null, SCOUT_STATE.queueId).roles[0];
+  return pgRole(me && me.assignedPosition) || (top && pgRole(top.role));
+}
+
+// lobby: nothing is picked or banned yet.
+function overlayTiers(data, lobby) {
+  const me = ((data && data.allies) || []).concat((data && data.enemies) || []).find((p) => p.isMe);
+  const lane = OVERLAY_TAB.lane || (lobby ? overlayLobbyLane(me) : myPickLane(me)) || "mid";
+  const out = { lanes: TIER_LANES.map(([id]) => ({ id, icon: overlayRoleUrl(id), on: id === lane })), lists: [], note: "" };
+  requestTierList();
+  if (!TIER_LIST.lanes) return Object.assign(out, { note: TIER_LIST.error ? "OP.GG does not answer, trying again..." : "Loading the tier list..." });
+  const gone = lobby ? new Set() : goneChampions(data), yours = championsYouPlay(me), picked = lobby ? 0 : Number(BUILD_STATE.champId);
+  const open = TIER_LIST.lanes[lane].filter((c) => !gone.has(c.id));
+  // Your pick is always in it, also from further down.
+  const rows = open.filter((c, i) => i < OVERLAY_TIER_ROWS || c.id === picked).map((c) => overlayTierRow(c, yours.has(c.id), c.id === picked));
+  if (rows.length) out.lists.push({ title: POSITION_LABELS[lane] + (lobby ? "" : ", still open"), head: ["Win", "Ban"], rows });
+  out.note = rows.length ? `Emerald and up, OP.GG${rows.some((r) => r.here) ? ". Framed: you play it" : ""}` : "No list for this lane";
+  return out;
+}
+
+</script>
+  <script>
+// ============================================================================
 // League of Customs - Settings > Overlay
 // Which parts the overlay shows in each place, how it looks and its keys. The
 // picture is drawn by the overlay itself, with example players.
@@ -18940,7 +19202,10 @@ const OVERLAY_PLACES = [
   ["lobby", "Lobby", "Shown next to the League client: your party before the game."],
 ];
 
-const OVS = { place: "game", listening: null, previewId: 0, timer: null };
+// What the example can show in each place.
+const OVERLAY_VIEWS_OF = Object.assign({}, OVERLAY_TABS, { game: OVERLAY_TABS.game.concat([["small", "While playing"]]) });
+
+const OVS = { place: "game", tab: "teams", listening: null, previewId: 0, timer: null };
 
 function setOverlaySetting(key, value) {
   APP_SETTINGS[key] = value;
@@ -18957,6 +19222,12 @@ function setOverlayPart(place, part, on) {
 
 function setOverlayPlace(place) {
   OVS.place = place;
+  OVS.tab = (OVERLAY_VIEWS_OF[place][0] || [""])[0];
+  renderOverlaySettings();
+}
+
+function setOverlayExample(tab) {
+  OVS.tab = tab;
   renderOverlaySettings();
 }
 
@@ -18993,6 +19264,8 @@ function renderOverlaySettings() {
   const on = APP_SETTINGS[setting] !== false;
   set("ovsPlaces", OVERLAY_PLACES.map(([id, label]) =>
     `<label><input type="radio" name="ovsPlace" onchange="setOverlayPlace('${id}')" ${id === OVS.place ? "checked" : ""} /><span>${label}</span></label>`).join(""));
+  set("ovsViews", (on ? OVERLAY_VIEWS_OF[OVS.place] : []).map(([id, label]) =>
+    `<label><input type="radio" name="ovsView" onchange="setOverlayExample('${id}')" ${id === OVS.tab ? "checked" : ""} /><span>${label}</span></label>`).join(""));
   const parts =
     ovsToggle(`Overlay: ${place[1].toLowerCase()}`, place[2], on, `setOverlaySetting('${setting}', this.checked); renderOverlaySettings()`) +
     `<div class="ovs-parts${on ? "" : " is-off"}">${OVERLAY_PARTS[OVS.place].map(([part, label, desc]) =>
@@ -19001,13 +19274,15 @@ function renderOverlaySettings() {
   const look =
     ovsRange("Size", "It also grows with the game's resolution.", "overlaySize", 70, 140) +
     ovsRange("Opacity", "Lower lets more of the game show through.", "overlayOpacity", 40, 100) +
+    ovsToggle("Small while you play", "Once the game has loaded only the build stays: items and the skill for every level. The square in the title bar brings back the rest.",
+      APP_SETTINGS.overlaySmall !== false, "setOverlaySetting('overlaySmall', this.checked)") +
     `<div class="stg-row">
       <div class="stg-text"><span class="stg-label">Hide in game after</span><span class="stg-desc">Bring it back with its key at any time.</span></div>
       <div class="stg-segment" role="radiogroup" aria-label="Hide in game after">${[[0, "Never"], [1, "1 min"], [3, "3 min"], [10, "10 min"]].map(([min, label]) =>
         `<label><input type="radio" name="ovsAutoHide" onchange="setOverlaySetting('overlayAutoHide', ${min})" ${hide === min ? "checked" : ""} /><span>${label}</span></label>`).join("")}</div>
     </div>`;
   const controls =
-    ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow and hide it with the X. Clicks go through the rest of it to the game.",
+    ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow, hide it with the X and open its tabs. Clicks go through the rest of it to the game.",
       APP_SETTINGS.overlayMouse !== false, "setOverlaySetting('overlayMouse', this.checked)") +
     ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey") +
     ovsToggle("Run the app as administrator", "Only needed when League runs as administrator: Windows then keeps the keys from other apps. Windows asks you each time the app opens.",
@@ -19093,7 +19368,8 @@ function onOverlayKeyDown(e) {
 // ---------------------------------------------------------------------------
 // Preview
 // ---------------------------------------------------------------------------
-function overlayExampleModel(view) {
+// tab: which one of OVERLAY_VIEWS_OF.
+function overlayExampleModel(view, tab) {
   const show = (part) => overlayShows(view, part);
   const tag = (t, c) => ({ t, c: OVERLAY_TAG_COLORS[c] });
   const row = (id, name, tier, division, role, champWr, champGames, champKda, form, mains, tags, isMe) => ({
@@ -19130,7 +19406,7 @@ function overlayExampleModel(view) {
     if (!show("enemies")) Object.assign(model, { allyTitle: "Your party", enemies: [] });
     model.allies = allies.slice(1, 4);
     model.enemies = model.enemies.slice(0, 2);
-    return model;
+    return overlayLobbyTab(model, tab, { ranked: true, champions: overlayExampleChampions, tiers: () => overlayExampleTiers(true) });
   }
   // The real function draws the build, from an example one.
   const saved = Object.assign({}, BUILD_STATE);
@@ -19159,15 +19435,39 @@ function overlayExampleModel(view) {
   if (view === "select") {
     if (model.build && show("record")) Object.assign(model.build, { mine: "your 14 games, 3.2 KDA", mineRate: 64, mineGames: 14 });
     model.allies = show("players") ? allies.slice(3) : [];
-    return model;
+    return overlaySelectTab(model, tab, { ranked: true, combos: overlayExampleCombos, tiers: overlayExampleTiers });
   }
   if (!show("labels")) allies.concat(enemies).forEach((r) => (r.tags = []));
   if (!show("loadout")) allies.concat(enemies).forEach((r) => (r.spells = r.runes = []));
   model.details = show("details");
+  model.small = tab === "small";
   if (show("average")) Object.assign(model, { allyRank: "Average Gold II", enemyRank: "Average Platinum IV" });
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
-  return model;
+  return overlayGameTab(model, tab, true);
+}
+
+// Example numbers, like the players.
+function overlayExampleCombos() {
+  const line = (id, rate, games) => ({ icon: lolChampionIconUrl(id), name: lolChampionName(id), rate: pairIsClear({ rate, games }) ? rate : -1, cells: [`${rate}%`, String(games)] });
+  return {
+    lists: [{ title: "Akshan with your team", head: ["Win", "Games"], rows: [line(222, 55, 221), line(64, 59, 153), line(412, 55, 128), line(122, 48, 104)] }],
+    groups: [{ title: "Mid picks that go with Lee Sin", list: [[166, 59], [103, 54], [517, 53], [134, 52]].map(([id, rate]) => ({ icon: lolChampionIconUrl(id), rate })) }],
+  };
+}
+
+function overlayExampleChampions() {
+  const rows = [[166, 14, 9, 3.2, 1], [103, 11, 6, 2.9, 0], [7, 8, 3, 2.1, 3], [61, 6, 4, 3.8, 2], [238, 4, 2, 2.4, 2]];
+  return { lists: [{ title: "Last 43 games", head: ["Win", "KDA", "Games"], rows: rows.map(([id, games, wins, kda, tier]) => overlayChampionRow({ id, games, wins, kda }, tier)) }], note: "Tiers by OP.GG, on the usual lane" };
+}
+
+function overlayExampleTiers(lobby) {
+  const rows = [[103, 0, 52.4, 11], [90, 0, 53.1, 6], [134, 1, 51.8, 9], [157, 1, 50.1, 24], [166, 1, 51.6, 4], [61, 2, 51.2, 3], [127, 2, 50.9, 5], [238, 2, 50.2, 31]];
+  return {
+    lanes: TIER_LANES.map(([id]) => ({ id, icon: overlayRoleUrl(id), on: id === "mid" })),
+    lists: [{ title: lobby === true ? "Mid" : "Mid, still open", head: ["Win", "Ban"], rows: rows.map(([id, tier, rate, ban], i) => overlayTierRow({ id, tier, rate, ban, rank: i + 1, name: lolChampionName(id) }, [103, 166].includes(id), lobby !== true && id === 166)) }],
+    note: "Emerald and up, OP.GG. Framed: you play it",
+  };
 }
 
 function requestOverlayPreview() {
@@ -19182,7 +19482,7 @@ function requestOverlayPreview() {
   OVS.timer = setTimeout(() => {
     if (!(window.chrome && window.chrome.webview)) return;
     const hint = `${APP_SETTINGS.overlayHideKey} hide     ${APP_SETTINGS.overlayMoveKey} move`;
-    window.chrome.webview.postMessage("overlay-preview:" + JSON.stringify({ id: ++OVS.previewId, hint, model: overlayExampleModel(OVS.place) }));
+    window.chrome.webview.postMessage("overlay-preview:" + JSON.stringify({ id: ++OVS.previewId, hint, model: overlayExampleModel(OVS.place, OVS.tab) }));
   }, 80);
 }
 
@@ -19214,7 +19514,7 @@ function resetOverlayPosition() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", onOverlayKeyDown, true);
-  Object.assign(window, { askOverlayKeys, handleOverlayKeys, setRunAsAdmin, renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
+  Object.assign(window, { askOverlayKeys, handleOverlayKeys, setRunAsAdmin, renderOverlaySettings, setOverlaySetting, setOverlayPart, setOverlayPlace, setOverlayExample, listenOverlayKey, handleOverlayPreview, showOverlayNow, resetOverlayPosition });
 }
 
 </script>
@@ -41405,32 +41705,38 @@ function requestExtra(key, message) {
 function handleChampionExtra(data) {
   const pro = data.buildType === "pro-games";
   const key = pro ? `pro ${data.key}` : `synergy ${data.champion} ${data.lane} ${data.partner}`;
-  let list = null;
+  let list = null, all = [];
   try {
-    if (data.ok) list = pro ? parseProGames(data.text) : parseSynergies(data.text);
+    if (data.ok) list = pro ? parseProGames(data.text) : topPartners((all = parseSynergies(data.text)));
   } catch (e) {
     console.warn("Champion extras:", e);
   }
-  EXTRAS[key] = { status: list ? "ready" : "failed", list: list || [], at: Number(data.at) || 0, stale: !!data.stale, askedAt: Date.now() };
+  EXTRAS[key] = { status: list ? "ready" : "failed", list: list || [], all, at: Number(data.at) || 0, stale: !!data.stale, askedAt: Date.now() };
   document.querySelectorAll("[data-champion-extras]").forEach((el) => (el.innerHTML = championExtrasHtml(el.dataset.championExtras, el.dataset.lane)));
+  if (!pro && typeof pushOverlayModel === "function") pushOverlayModel();
 }
 
 // ---------------------------------------------------------------------------
 // Partners
 // ---------------------------------------------------------------------------
+// OP.GG gives the ten most common champions of the partner lane.
 function parseSynergies(text) {
   const rows = ((parseOpggToolText(text) || {}).data || {}).synergies || [];
   return rows
-    .filter((r) => r.synergy_champion_id > 0 && r.play >= SYNERGY_MIN_GAMES && r.win * 2 > r.play && lolChampionById(r.synergy_champion_id))
-    .map((r) => ({ id: r.synergy_champion_id, games: r.play, rate: (r.win / r.play) * 100, low: safeRate(r.win, r.play) }))
-    .sort((a, b) => b.low - a.low)
-    .slice(0, 6);
+    .filter((r) => r.synergy_champion_id > 0 && r.play >= SYNERGY_MIN_GAMES && lolChampionById(r.synergy_champion_id))
+    .map((r) => ({ id: r.synergy_champion_id, games: r.play, rate: (r.win / r.play) * 100, low: safeRate(r.win, r.play) }));
+}
+
+const topPartners = (rows) => rows.filter((r) => r.rate > 50).sort((a, b) => b.low - a.low).slice(0, 6);
+
+function requestPartners(champ, lane, partner) {
+  const key = opggChampionKey(champ);
+  return requestExtra(`synergy ${key} ${lane} ${partner}`, "get-synergies:" + JSON.stringify({ champion: key, lane, partner, patch: LOL_DATA.version || "" }));
 }
 
 function synergiesHtml(champ, lane) {
-  const key = opggChampionKey(champ);
   return (SYNERGY_LANES[lane] || []).map((partner) => {
-    const e = requestExtra(`synergy ${key} ${lane} ${partner}`, "get-synergies:" + JSON.stringify({ champion: key, lane, partner, patch: LOL_DATA.version || "" }));
+    const e = requestPartners(champ, lane, partner);
     if (!e || (e.status === "ready" && !e.list.length)) return "";
     const body = e.status === "loading" ? `<span class="cx-note">Loading...</span>`
       : e.status === "failed" ? `<span class="cx-note">OP.GG does not answer right now.</span>`
@@ -47138,6 +47444,7 @@ function handleTierList(data) {
   const chips = document.getElementById("wikiTierChips");
   if (chips) chips.innerHTML = tierChipsHtml(chips.dataset.champ);
   refreshInsights();
+  if (typeof pushOverlayModel === "function") pushOverlayModel();
 }
 
 function drawTierList() {

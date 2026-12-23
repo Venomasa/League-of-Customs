@@ -28,6 +28,8 @@ const OVERLAY_PARTS = {
     ["roles", "Main roles", "The roles each player has most."],
     ["mains", "Most played champions", "The three champions each player plays most."],
     ["enemies", "Other team", "Both teams of a custom game, instead of only yours."],
+    ["champions", "Your champions", "Your record on the champions of your last games, and their tier."],
+    ["tiers", "Tier list", "The best champions of your lane."],
   ],
   select: [
     ["record", "Your record", "Your win rate and KDA on the champion you picked."],
@@ -37,6 +39,8 @@ const OVERLAY_PARTS = {
     ["skills", "Skill order", "Which skill to max first."],
     ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
     ["suggest", "Picks against your opponent", "Until you lock in. A frame marks champions you play."],
+    ["tiers", "Tier list", "The best champions of your lane that are still open."],
+    ["combos", "Combos with your team", "How your pick does together with your teammates' picks, and what goes well with them."],
     ["versus", "Items for this game", "What is built against your lane opponent, and what fits against their team."],
     ["matchups", "Matchups", "Who your champion does well and badly against, and your win rate against the enemy picks."],
     ["damage", "Damage types", "How much physical and magic damage both teams have."],
@@ -267,7 +271,11 @@ function overlayImport() {
 
 // The overlay's button was pressed.
 function handleOverlayAction(data) {
-  if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
+  const value = String(data.value || "");
+  if (data.overlayAction === "tab" && (OVERLAY_TABS[overlayView()] || []).some(([id]) => id === value)) OVERLAY_TAB.id = value;
+  else if (data.overlayAction === "lane" && TIER_LANES.some(([id]) => id === value)) OVERLAY_TAB.lane = value;
+  else if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
+  pushOverlayModel();
 }
 
 // Neutral labels: every finished item has a high win rate, so the numbers only compare with each other.
@@ -357,7 +365,8 @@ function overlayModel(view, data) {
     if (!show("season")) rows.forEach((r) => (r.season = ""));
     if (!show("roles")) rows.forEach((r) => (r.roles = []));
     if (!show("enemies")) model.enemies = [];
-    return model;
+    const ranked = !mode || mode.build === "ranked", me = allies.concat(enemies).find((p) => p.isMe);
+    return overlayLobbyTab(model, OVERLAY_TAB.id, { ranked, champions: () => overlayChampions(me, ranked), tiers: () => overlayTiers(data, true) });
   }
   if (show("damage")) {
     model.allyDamage = overlayDamage(allies);
@@ -366,23 +375,22 @@ function overlayModel(view, data) {
   if (view === "select") {
     model.note = overlaySelectNote();
     if (show("suggest") && fits) Object.assign(model, overlaySuggest(data));
-    // First the champion, then its items: both would not fit a small screen.
-    if (model.suggest && model.build) Object.assign(model.build, { versus: [], fits: [] });
     rows.forEach((r) => (r.spells = r.runes = [])); // the client shows them right next to it
     if (!show("players")) model.allies = model.enemies = [];
-    else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // already on top
-    return model;
+    else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // on the build already
+    return overlaySelectTab(model, OVERLAY_TAB.id, { ranked: fits && !!mode && mode.build === "ranked", combos: () => overlayCombos(data), tiers: () => overlayTiers(data) });
   }
   if (!show("labels")) rows.forEach((r) => (r.tags = []));
   if (!show("loadout")) rows.forEach((r) => (r.spells = r.runes = []));
   model.details = show("details");
+  model.playing = fits && typeof data.gameTime === "number"; // loading is over: the overlay gets small
   if (show("average") && !(mode && mode.group === "arena")) {
     model.allyRank = overlayTeamRank(allies);
     model.enemyRank = overlayTeamRank(enemies);
   }
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
-  return model;
+  return overlayGameTab(model, OVERLAY_TAB.id, !!mode && mode.build === "ranked");
 }
 
 // Of the ranks everybody can look up, and only when most of the team has one.
@@ -397,6 +405,7 @@ function pushOverlayModel() {
   const view = overlayView();
   let data = typeof _currentLobbyData !== "undefined" ? _currentLobbyData : null;
   const source = data && data.status === "active" ? OVERLAY_VIEWS[data.phase] : "";
+  overlayTabsFor(view);
   if (view !== "game") {
     _overlayGameShown = false;
     if (source === "game") _overlayOldGame = data;
@@ -420,7 +429,7 @@ function pushOverlayModel() {
 function syncOverlaySettings() {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   const s = APP_SETTINGS;
-  const options = { mouse: s.overlayMouse !== false, size: s.overlaySize, opacity: s.overlayOpacity, autoHide: s.overlayAutoHide, hideKey: s.overlayHideKey, moveKey: s.overlayMoveKey };
+  const options = { mouse: s.overlayMouse !== false, size: s.overlaySize, opacity: s.overlayOpacity, autoHide: s.overlayAutoHide, small: s.overlaySmall !== false, hideKey: s.overlayHideKey, moveKey: s.overlayMoveKey };
   Object.keys(OVERLAY_SETTINGS).forEach((view) => (options[view] = overlayOn(view)));
   const json = JSON.stringify(options);
   try {

@@ -59,7 +59,7 @@ assert.strictEqual(m.scoutRegionFromPlatform("EUW1"), "euw");
 // Somebody joins the lobby: the client has no games for them at first. The page asks again by itself.
 {
   const vm = require("vm");
-  const ctx = require("./helpers/browser_sandbox").loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "overlay.js"]);
+  const ctx = require("./helpers/browser_sandbox").loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "overlay.js", "overlay_tabs.js"]);
   const run = (code) => vm.runInContext(code, ctx);
   ctx.__g = g([1, 2, 3], 100);
   run(`
