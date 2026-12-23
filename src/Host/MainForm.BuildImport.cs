@@ -146,6 +146,8 @@ namespace LoLRandomizer
                     { "desired_output_fields", new List<object>
                         {
                             "data.summary.average_stats.{play,win_rate,pick_rate,ban_rate,kda,tier,rank}",
+                            "data.summary.positions[].name",
+                            "data.summary.positions[].stats.{play,role_rate,win_rate}",
                             "data.runes.{id,primary_page_id,primary_page_name,primary_rune_ids[],primary_rune_names[],secondary_page_id,secondary_page_name,secondary_rune_ids[],secondary_rune_names[],stat_mod_ids[],stat_mod_names[],play,win,pick_rate}",
                             "data.summoner_spells.{ids[],ids_names[],play,win,pick_rate}",
                             "data.starter_items.{ids[],ids_names[],play,win,pick_rate}",

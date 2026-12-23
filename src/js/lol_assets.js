@@ -52,6 +52,42 @@ function lolItemIconUrl(id) {
   return `${DDRAGON_CDN}/${lolDdragonVersion()}/img/item/${Number(id)}.png`;
 }
 
+// What each item is built from, from Riot's item data: { "3031": ["1038", "6670"] }. For the build path.
+const LOL_ITEM_RECIPES = { from: {}, asked: "" };
+
+function lolRememberRecipes(itemsObj) {
+  if (!itemsObj || typeof itemsObj !== "object") return;
+  Object.keys(itemsObj).forEach((id) => {
+    const it = itemsObj[id];
+    if (it && Array.isArray(it.from) && it.from.length) LOL_ITEM_RECIPES.from[String(id)] = it.from.map(String);
+  });
+}
+
+// The items one step below, as the shop shows them. Fetched once a patch if no page has the data yet.
+function lolItemParts(id) {
+  const key = String(Number(id));
+  if (LOL_ITEM_RECIPES.from[key]) return LOL_ITEM_RECIPES.from[key];
+  if (typeof WIKI_STATE !== "undefined" && WIKI_STATE.allItems && WIKI_STATE.allItems[key] && Array.isArray(WIKI_STATE.allItems[key].from)) {
+    return WIKI_STATE.allItems[key].from.map(String);
+  }
+  lolAskRecipes();
+  return [];
+}
+
+function lolAskRecipes() {
+  const version = lolDdragonVersion();
+  if (LOL_ITEM_RECIPES.asked === version || typeof fetch !== "function") return;
+  LOL_ITEM_RECIPES.asked = version;
+  fetch(`${DDRAGON_CDN}/${version}/data/en_US/item.json`)
+    .then((r) => r.json())
+    .then((j) => {
+      if (!j || !j.data) return;
+      lolRememberRecipes(j.data);
+      if (typeof pushOverlayModel === "function") pushOverlayModel();
+    })
+    .catch(() => {});
+}
+
 function lolItemName(id, fallbackNames) {
   if (fallbackNames && fallbackNames[id]) return fallbackNames[id];
   if (typeof WIKI_STATE !== "undefined" && WIKI_STATE.allItems[id]) return WIKI_STATE.allItems[id].name;

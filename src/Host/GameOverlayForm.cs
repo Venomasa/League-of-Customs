@@ -169,30 +169,61 @@ namespace LoLRandomizer
         // Also a press that came and went since the last look.
         private static bool WasPressed(int vk) { return (GetAsyncKeyState(vk) & 0x8001) != 0; }
 
+        // Ctrl, Shift and Alt at the last look. A quick tap of Ctrl+Alt+X can let go of Ctrl or Alt before the
+        // next look, while X still counts as pressed: a modifier held at the last look still counts.
+        private bool _ctrlBefore, _shiftBefore, _altBefore;
+
         // Every 30 ms while a game runs.
         private void WatchInput()
         {
             try
             {
-                WatchKey(_hideKey, _options.HideKey);
-                WatchKey(_moveKey, _options.MoveKey);
+                // Read once a tick: the "pressed since the last look" bit is gone after the first read.
+                bool ctrlNow = WasPressed(0x11), shiftNow = WasPressed(0x10), altNow = WasPressed(0x12);
+                bool ctrl = ctrlNow || _ctrlBefore, shift = shiftNow || _shiftBefore, alt = altNow || _altBefore;
+                _ctrlBefore = IsDown(0x11); _shiftBefore = IsDown(0x10); _altBefore = IsDown(0x12);
+                // The key with more modifiers wins: with Ctrl+X to hide and Ctrl+Alt+X to move, Ctrl+Alt+X only moves.
+                bool moveFirst = Mods(_options.MoveKey) >= Mods(_options.HideKey);
+                if (moveFirst)
+                {
+                    if (!WatchKey(_moveKey, _options.MoveKey, ctrl, shift, alt)) WatchKey(_hideKey, _options.HideKey, ctrl, shift, alt);
+                    else _hideKey.Down = true; // the same press, not one for the other key
+                }
+                else
+                {
+                    if (!WatchKey(_hideKey, _options.HideKey, ctrl, shift, alt)) WatchKey(_moveKey, _options.MoveKey, ctrl, shift, alt);
+                    else _moveKey.Down = true;
+                }
                 UpdateClickThrough();
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
-        private void WatchKey(KeyWatch watch, OverlayKey key)
+        private static int Mods(OverlayKey key)
+        {
+            int n = 0;
+            if ((key.Mods & OverlayKey.Ctrl) != 0) n++;
+            if ((key.Mods & OverlayKey.Shift) != 0) n++;
+            if ((key.Mods & OverlayKey.Alt) != 0) n++;
+            return n;
+        }
+
+        // Whether this look found a new press of the key.
+        private bool WatchKey(KeyWatch watch, OverlayKey key, bool ctrl, bool shift, bool alt)
         {
             bool down = WasPressed((int)key.Code)
-                && IsDown(0x11) == ((key.Mods & OverlayKey.Ctrl) != 0)
-                && IsDown(0x10) == ((key.Mods & OverlayKey.Shift) != 0)
-                && IsDown(0x12) == ((key.Mods & OverlayKey.Alt) != 0);
+                && ctrl == ((key.Mods & OverlayKey.Ctrl) != 0)
+                && shift == ((key.Mods & OverlayKey.Shift) != 0)
+                && alt == ((key.Mods & OverlayKey.Alt) != 0);
             bool pressed = down && !watch.Down;
             watch.Down = down;
-            if (!pressed || !_gameInFront || Environment.TickCount - watch.HotkeyAt < SamePressMs) return;
+            if (!pressed) return false;
+            if (!_gameInFront) { AppLog.Info("overlay", "A key press while the game was not in front: ignored."); return true; }
+            if (Environment.TickCount - watch.HotkeyAt < SamePressMs) return true;
             watch.StateAt = Environment.TickCount;
             NoteKey(watch, "key state");
             OnKey(watch.Id);
+            return true;
         }
 
         // Once per game and key, so a report shows which way they arrive.
@@ -205,6 +236,7 @@ namespace LoLRandomizer
 
         private void OnKey(int id)
         {
+            AppLog.Info("overlay", (id == HotkeyMoveId ? "Move" : "Hide") + " key: " + (id == HotkeyMoveId ? (_moveMode ? "locking" : "moving") : "show/hide") + ".");
             if (id == HotkeyMoveId) SetMoveMode(!_moveMode);
             else SetShown(!(_userVisible && IsWindowVisible(Handle)));
         }
@@ -259,6 +291,11 @@ namespace LoLRandomizer
 
         // In game clicks reach the title bar and the tabs, and all of it while it is being moved.
         // A button that is already held belongs to the game: dragging the camera over the bar changes nothing.
+        // And only once the mouse rests on the bar: passing over it while playing (moving the camera at the edge
+        // of the screen, clicking to walk) used to land on the overlay, every few seconds in a live game.
+        private DateTime _overBarSince = DateTime.MinValue;
+        private const int RestOnBarMs = 350;
+
         private void UpdateClickThrough()
         {
             if (_pressed) return;
@@ -266,14 +303,22 @@ namespace LoLRandomizer
             if (_view == "game" && !_moveMode)
             {
                 bool now = (GetWindowLong(Handle, -20) & 0x20) != 0;
-                bool over = _options.Mouse && IsWindowVisible(Handle) && OnBar(new Point(Cursor.Position.X - Left, Cursor.Position.Y - Top));
-                through = !over || (now && (IsDown(1) || IsDown(2) || IsDown(4)));
+                bool held = IsDown(1) || IsDown(2) || IsDown(4);
+                var at = new Point(Cursor.Position.X - Left, Cursor.Position.Y - Top);
+                bool over = _options.Mouse && IsWindowVisible(Handle) && OnBar(at);
+                if (!over || (now && held)) _overBarSince = DateTime.MinValue;
+                else if (_overBarSince == DateTime.MinValue) _overBarSince = DateTime.UtcNow;
+                bool rested = over && _overBarSince != DateTime.MinValue && (DateTime.UtcNow - _overBarSince).TotalMilliseconds >= RestOnBarMs;
+                // The top row of the screen moves the camera: never the overlay's.
+                bool edge = Cursor.Position.Y <= _target.Top + 1;
+                through = !rested || edge || (now && held);
             }
             SetClickThrough(through);
         }
 
         private void SetMoveMode(bool on)
         {
+            if (on != _moveMode) AppLog.Info("overlay", on ? "Move mode on." : "Locked at " + Math.Round(_posX, 3) + ", " + Math.Round(_posY, 3) + ".");
             _moveMode = on;
             _pressed = _dragging = false;
             if (on)
@@ -301,9 +346,12 @@ namespace LoLRandomizer
         {
             base.OnMouseMove(e);
             var c = Cursor.Position;
-            bool onButton = _buttons.Fold.Contains(e.Location) || _buttons.Close.Contains(e.Location) || _buttons.Resize.Contains(e.Location) || _buttons.SpotAt(e.Location) != null;
-            Cursor = !_dragging && onButton ? Cursors.Hand : _dragging || _moveMode || _buttons.Header.Contains(e.Location) ? Cursors.SizeAll : Cursors.Default;
+            bool onButton = _buttons.Lock.Contains(e.Location) || _buttons.Fold.Contains(e.Location) || _buttons.Close.Contains(e.Location) || _buttons.Resize.Contains(e.Location) || _buttons.SpotAt(e.Location) != null;
+            bool movable = _moveMode || (_view != "game" && _buttons.Header.Contains(e.Location));
+            Cursor = !_dragging && onButton ? Cursors.Hand : _dragging || movable ? Cursors.SizeAll : Cursors.Default;
             if (!_pressed) return;
+            // Locked in game: the title bar and the tabs still take clicks, but only the move mode moves it.
+            if (_view == "game" && !_moveMode) return;
             if (!_dragging && Math.Abs(c.X - _dragStartCursor.X) + Math.Abs(c.Y - _dragStartCursor.Y) < 5) return;
             _dragging = true;
             SetWindowPos(Handle, HwndTopmost, _dragStartLocation.X + c.X - _dragStartCursor.X, _dragStartLocation.Y + c.Y - _dragStartCursor.Y, 0, 0, 0x0001 | 0x0010); // NOSIZE | NOACTIVATE
@@ -342,12 +390,16 @@ namespace LoLRandomizer
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            // While moving, a right click anywhere locks it too.
+            if (e.Button == MouseButtons.Right && _moveMode && !_dragging) { SetMoveMode(false); return; }
             if (!_pressed) return;
             bool dragged = _dragging;
             _pressed = _dragging = false;
             Capture = false;
             var spot = _buttons.SpotAt(e.Location);
+            if (_view == "game" && (dragged || _moveMode)) AppLog.Info("overlay", "Click " + (dragged ? "and drag " : "") + "in game" + (_moveMode ? " while moving" : "") + (_buttons.Lock.Contains(e.Location) ? " on Lock" : "") + ".");
             if (dragged) KeepDraggedPosition();
+            else if (_moveMode && _buttons.Lock.Contains(e.Location)) { SetMoveMode(false); return; }
             else if (_buttons.Close.Contains(e.Location)) { SetShown(false); return; }
             else if (spot != null) { if (Pressed != null) Pressed(spot.Value.Action, spot.Value.Value); return; }
             else if (_buttons.Resize.Contains(e.Location)) { _gameSmall = _look != OverlayLook.Small; _dirty = true; }
@@ -613,7 +665,7 @@ namespace LoLRandomizer
         private string Hint()
         {
             if (_keysBlocked && !_moveMode) return "Keys off: League runs as administrator";
-            if (_moveMode) return "Drag to move, then " + _options.MoveKey.Label + " to lock";
+            if (_moveMode) return "Drag, then Lock or " + _options.MoveKey.Label;
             return _options.HideKey.Label + " hide     " + _options.MoveKey.Label + " move";
         }
 

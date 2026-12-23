@@ -39,7 +39,9 @@ namespace LoLRandomizer
         private static readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>> _scoutCache =
             new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>>();
 
-        private static Dictionary<string, object> ScoutOnePlayer(int port, string authToken, string puuid, bool isMe)
+        // late: when given, the client's games come back at once and OP.GG's are sent to it as soon as they are in,
+        // player by player. Without it, OP.GG is waited for.
+        private static Dictionary<string, object> ScoutOnePlayer(int port, string authToken, string puuid, bool isMe, Action<Dictionary<string, object>> late = null)
         {
             lock (_scoutCache)
             {
@@ -51,22 +53,24 @@ namespace LoLRandomizer
             ser.MaxJsonLength = 20971520;
             var result = new Dictionary<string, object> { { "puuid", puuid } };
             var rows = new List<object>();
-            string mh = LcuGet("https://127.0.0.1:" + port + "/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(puuid) + "/matches?begIndex=0&endIndex=49", authToken, 8000);
-            if (string.IsNullOrEmpty(mh))
+            // For other players the client gives its last 20 games or so, whatever range is asked (tried on a live
+            // client: begIndex and endIndex change nothing). Its first answer often fails while it fetches them, so
+            // it is asked a second time before the page is told to come back later.
+            // OP.GG at the same time: its 20 games fill in what the client leaves out (see MainForm.ScoutOpgg.cs).
+            var opggTask = Task.Run(() => ScoutFromOpgg(port, authToken, puuid, isMe));
+            var games = new System.Collections.ArrayList();
+            bool answered = false;
+            for (int attempt = 0; attempt < 2 && !answered; attempt++)
             {
-                result["error"] = "Match history unavailable";
-                return result;
-            }
-            var root = ser.Deserialize<Dictionary<string, object>>(mh);
-            if (root != null && root.ContainsKey("platformId") && root["platformId"] != null) result["platformId"] = root["platformId"].ToString();
-            var gamesWrap = root != null && root.ContainsKey("games") ? root["games"] as Dictionary<string, object> : null;
-            var games = gamesWrap != null && gamesWrap.ContainsKey("games") ? gamesWrap["games"] as System.Collections.ArrayList : null;
-            if (games == null || games.Count == 0)
-            {
-                // Usually somebody who just joined: the client has not loaded their history yet. Never kept, the page asks again.
-                result["empty"] = true;
-                result["games"] = rows;
-                return result;
+                if (attempt > 0) Thread.Sleep(600);
+                string mh = LcuGet("https://127.0.0.1:" + port + "/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(puuid) + "/matches?begIndex=0&endIndex=49", authToken, 8000);
+                if (string.IsNullOrEmpty(mh)) continue;
+                var root = ser.Deserialize<Dictionary<string, object>>(mh);
+                answered = root != null;
+                if (root != null && root.ContainsKey("platformId") && root["platformId"] != null) result["platformId"] = root["platformId"].ToString();
+                var gamesWrap = root != null && root.ContainsKey("games") ? root["games"] as Dictionary<string, object> : null;
+                var page = gamesWrap != null && gamesWrap.ContainsKey("games") ? gamesWrap["games"] as System.Collections.ArrayList : null;
+                if (page != null) games = page;
             }
             foreach (var gObj in games)
             {
@@ -98,11 +102,7 @@ namespace LoLRandomizer
                 if (me == null) continue;
                 var st = me.ContainsKey("stats") ? me["stats"] as Dictionary<string, object> : null;
                 if (st == null) continue;
-                int queue = LcuInt(g, "queueId");
-                if (queue == 0) continue; // custom games say little, and Riot asks not to show those of others
-                if (!isMe && IsMayhemQueue(queue)) continue; // Riot keeps these private: they are not in its API either
-                string mode = LcuStr(g, "gameMode");
-                if (mode == "JADE" || mode == "BRAWL" || (queue >= 4300 && queue < 4400)) continue; // no statistics about League Classic and Brawl
+                if (!IsUsableScoutGame(g, isMe)) continue;
                 rows.Add(new Dictionary<string, object>
                 {
                     { "id", g.ContainsKey("gameId") ? g["gameId"] : 0 },
@@ -125,37 +125,194 @@ namespace LoLRandomizer
                     { "it", LcuItems(st) }
                 });
             }
-            result["games"] = rows;
-
-            // Champion mastery (best effort; not every client build exposes it for other players).
-            try
+            int counted = rows.Count;
+            var clientRows = rows;
+            Dictionary<string, object> mastery = ScoutMastery(port, authToken, puuid, ser);
+            Func<OpggScout, Dictionary<string, object>> build = op =>
             {
-                string ms = LcuGet("https://127.0.0.1:" + port + "/lol-champion-mastery/v1/" + Uri.EscapeDataString(puuid) + "/champion-mastery", authToken, 4000);
-                if (!string.IsNullOrEmpty(ms) && ms.TrimStart().StartsWith("["))
+                var opgg = op.Rows;
+                var r = new Dictionary<string, object> { { "puuid", puuid } };
+                if (op.Ranked != null) r["ranked"] = op.Ranked;
+                if (op.LastSeason != null) r["lastSeason"] = op.LastSeason;
+                if (result.ContainsKey("platformId")) r["platformId"] = result["platformId"];
+                if (mastery != null) r["mastery"] = mastery;
+                // Right after a game the client may list only the last game or two (seen on a live client: 2 games,
+                // where it had listed 50 an hour before). The games seen earlier are kept with the new ones.
+                var all = KeptScoutRows(puuid, MergeScoutRows(clientRows, opgg));
+                if (all.Count == 0)
                 {
-                    var list = ser.Deserialize<System.Collections.ArrayList>(ms);
-                    var mastery = new Dictionary<string, object>();
-                    foreach (var mObj in list)
-                    {
-                        var md = mObj as Dictionary<string, object>;
-                        if (md == null || !md.ContainsKey("championId")) continue;
-                        mastery[Convert.ToString(md["championId"])] = md.ContainsKey("championPoints") ? md["championPoints"] : 0;
-                    }
-                    result["mastery"] = mastery;
+                    // No game from anywhere. Not kept: the page asks again later.
+                    if (!answered) { r["error"] = "Match history unavailable"; return r; }
+                    // Usually somebody who just joined: the client has not loaded their history yet.
+                    if (games.Count == 0) { r["empty"] = true; r["games"] = all; return r; }
+                    // Every recent game was a custom, ARAM: Mayhem or Brawl game: an answer, not a failure, and the page says why.
+                    r["filtered"] = games.Count;
                 }
-            }
-            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                r["games"] = all;
+                r["sources"] = new Dictionary<string, object> { { "client", counted }, { "opgg", opgg.Count } };
+                return r;
+            };
 
+            // OP.GG answers in two or three seconds, sometimes not at all: the client's games are not held back
+            // for it, unless it is quick (or already known from a little earlier).
+            var found = new OpggScout();
+            bool opggDone = false;
+            try { opggDone = opggTask.Wait(late == null ? 8000 : 1200); if (opggDone) found = opggTask.Result; }
+            catch (Exception ex) { AppLog.Swallowed(ex); opggDone = true; }
+            var now = build(found);
+            KeepScout(puuid, now);
+            if (!opggDone && late != null)
+            {
+                now["opggPending"] = true;
+                opggTask.ContinueWith(t =>
+                {
+                    try
+                    {
+                        if (t.Status != TaskStatus.RanToCompletion || t.Result == null || !t.Result.Any) return;
+                        var later = build(t.Result);
+                        KeepScout(puuid, later);
+                        late(later);
+                    }
+                    catch (Exception ex) { AppLog.Swallowed(ex); }
+                });
+            }
+            return now;
+        }
+
+        // Kept for three minutes, unless there was nothing: then the page asks again sooner.
+        private static void KeepScout(string puuid, Dictionary<string, object> result)
+        {
+            if (result.ContainsKey("error") || result.ContainsKey("empty")) return;
             lock (_scoutCache)
             {
                 // The app may run for days: nobody's games stay longer than they are used.
                 foreach (string old in _scoutCache.Where(p => (DateTime.UtcNow - p.Value.Key).TotalMinutes >= 3).Select(p => p.Key).ToList()) _scoutCache.Remove(old);
                 _scoutCache[puuid] = new KeyValuePair<DateTime, Dictionary<string, object>>(DateTime.UtcNow, result);
             }
-            return result;
+        }
+
+        // Champion mastery (best effort; not every client build exposes it for other players).
+        private static Dictionary<string, object> ScoutMastery(int port, string authToken, string puuid, JavaScriptSerializer ser)
+        {
+            try
+            {
+                string ms = LcuGet("https://127.0.0.1:" + port + "/lol-champion-mastery/v1/" + Uri.EscapeDataString(puuid) + "/champion-mastery", authToken, 4000);
+                if (string.IsNullOrEmpty(ms) || !ms.TrimStart().StartsWith("[")) return null;
+                var mastery = new Dictionary<string, object>();
+                foreach (var mObj in ser.Deserialize<System.Collections.ArrayList>(ms))
+                {
+                    var md = mObj as Dictionary<string, object>;
+                    if (md == null || !md.ContainsKey("championId")) continue;
+                    mastery[Convert.ToString(md["championId"])] = md.ContainsKey("championPoints") ? md["championPoints"] : 0;
+                }
+                return mastery;
+            }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); return null; }
+        }
+
+        private static string _scoutRegion;
+
+        // OP.GG's games of a player the client can name. Lobby players are on the server of this client.
+        private static OpggScout ScoutFromOpgg(int port, string auth, string puuid, bool isMe)
+        {
+            var ser = new JavaScriptSerializer();
+            string name, tag;
+            if (!ScoutRiotId(port, auth, puuid, ser, out name, out tag)) return new OpggScout();
+            if (_scoutRegion == null)
+            {
+                try
+                {
+                    var rl = ser.Deserialize<Dictionary<string, object>>(LcuGet("https://127.0.0.1:" + port + "/riotclient/region-locale", auth, 4000) ?? "{}");
+                    string r = LcuStr(rl, "region").ToLowerInvariant();
+                    if (r.Length > 0) _scoutRegion = r;
+                }
+                catch (Exception ex) { AppLog.Swallowed(ex); }
+            }
+            if (string.IsNullOrEmpty(_scoutRegion)) return new OpggScout();
+            return OpggScoutFor(puuid, name, tag, _scoutRegion, isMe);
+        }
+
+        // The scouted games of each player, kept on disk (cache\profiles\scout): the newest 50, for 60 days.
+        private static readonly object _scoutStoreLock = new object();
+        private const int ScoutKeep = 50;
+        private const double ScoutKeepDays = 60;
+
+        // fresh: this answer's games, merged into what was kept and saved; null only reads what was kept.
+        private static List<object> KeptScoutRows(string puuid, List<object> fresh)
+        {
+            var result = fresh ?? new List<object>();
+            try
+            {
+                if (!Regex.IsMatch(puuid ?? "", "^[A-Za-z0-9_-]{20,100}$")) return result;
+                string dir = Path.Combine(GetProfilesCacheDir(), "scout");
+                string path = Path.Combine(dir, puuid + ".json");
+                var ser = new JavaScriptSerializer { MaxJsonLength = 20971520 };
+                var byId = new Dictionary<string, object>();
+                lock (_scoutStoreLock)
+                {
+                    if (File.Exists(path))
+                    {
+                        var old = ser.Deserialize<System.Collections.ArrayList>(File.ReadAllText(path, Encoding.UTF8));
+                        if (old != null)
+                            foreach (var o in old)
+                            {
+                                var d = o as Dictionary<string, object>;
+                                if (d != null && d.ContainsKey("id")) byId[Convert.ToString(d["id"])] = d;
+                            }
+                    }
+                    if (fresh != null) foreach (var o in fresh) { var d = o as Dictionary<string, object>; if (d != null && d.ContainsKey("id")) byId[Convert.ToString(d["id"])] = d; }
+                    long oldest = (long)(DateTime.UtcNow.AddDays(-ScoutKeepDays) - new DateTime(1970, 1, 1)).TotalMilliseconds;
+                    Func<object, long> time = o => { try { return Convert.ToInt64(((Dictionary<string, object>)o)["t"]); } catch { return 0; } };
+                    Func<object, bool> fromOpgg = o => Convert.ToString(((Dictionary<string, object>)o).ContainsKey("src") ? ((Dictionary<string, object>)o)["src"] : "") == "opgg";
+                    var recent = byId.Values.Where(o => time(o) >= oldest).ToList();
+                    var merged = MergeScoutRows(recent.Where(o => !fromOpgg(o)).ToList(), recent.Where(fromOpgg).ToList()).Take(ScoutKeep).ToList();
+                    if (fresh != null && fresh.Count > 0)
+                    {
+                        Directory.CreateDirectory(dir);
+                        string tmp = path + ".tmp";
+                        File.WriteAllText(tmp, ser.Serialize(merged), new UTF8Encoding(false));
+                        if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
+                    }
+                    return merged;
+                }
+            }
+            catch (Exception ex) { AppLog.Swallowed(ex); return result; }
+        }
+
+        private static bool IsUsableScoutGame(Dictionary<string, object> g, bool isMe)
+        {
+            int queue = LcuInt(g, "queueId");
+            if (queue == 0) return false; // custom games say little, and Riot asks not to show those of others
+            if (!isMe && IsMayhemQueue(queue)) return false; // Riot keeps these private: they are not in its API either
+            string mode = LcuStr(g, "gameMode");
+            if (mode == "JADE" || mode == "BRAWL" || (queue >= 4300 && queue < 4400)) return false; // no statistics about League Classic and Brawl
+            return true;
         }
 
         public static string ScoutPlayersJson(string payloadJson)
+        {
+            return ScoutPlayersJson(payloadJson, null);
+        }
+
+        // post: sends the answer itself, then one more for each player whose OP.GG games come in later.
+        // Those wait until the first answer is out, so they never get to the page before it and get overwritten.
+        public static string ScoutPlayersJson(string payloadJson, Action<string> post)
+        {
+            var firstSent = new ManualResetEventSlim(false);
+            Action<Dictionary<string, object>> late = null;
+            if (post != null)
+                late = player =>
+                {
+                    firstSent.Wait(30000);
+                    post(new JavaScriptSerializer { MaxJsonLength = 20971520 }.Serialize(new Dictionary<string, object> {
+                        { "scoutType", "players" }, { "requestId", 0 }, { "late", true }, { "players", new List<object> { player } } }));
+                };
+            string first = ScoutPlayersFirst(payloadJson, late);
+            if (post != null) { post(first); firstSent.Set(); }
+            return first;
+        }
+
+        private static string ScoutPlayersFirst(string payloadJson, Action<Dictionary<string, object>> late)
         {
             var ser = new JavaScriptSerializer();
             ser.MaxJsonLength = 20971520;
@@ -187,11 +344,11 @@ namespace LoLRandomizer
                     string cp = pu;
                     tasks.Add(Task.Run(() =>
                     {
-                        try { return ScoutOnePlayer(port, authToken, cp, cp == myPuuid); }
+                        try { return ScoutOnePlayer(port, authToken, cp, cp == myPuuid, late); }
                         catch (Exception ex) { return new Dictionary<string, object> { { "puuid", cp }, { "error", ex.Message } }; }
                     }));
                 }
-                Task.WaitAll(tasks.ToArray(), 20000);
+                Task.WaitAll(tasks.ToArray(), 22000); // two tries of 8 s each, and the mastery
                 var players = new List<object>();
                 foreach (var tk in tasks) if (tk.IsCompleted && !tk.IsFaulted) players.Add(tk.Result);
                 res["players"] = players;

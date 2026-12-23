@@ -310,6 +310,31 @@ function splitArenaTeams(data) {
   Object.assign(data, { allyTeamName: "Your team", enemyTeamName: "Other players" });
 }
 
+// A player the last answer knew (who he is, his rank) and this one does not, because the client was slow
+// for him this time, keeps what was known: same side, same champion, same game. Before, players went to
+// "Rank ?" and "No recent games found" and back from one check to the next, a different one each time.
+const KEPT_PLAYER_FIELDS = ["puuid", "summonerId", "gameName", "tagLine", "summonerName", "ranksKnown", "soloTier", "soloDivision", "soloLp", "soloWins", "soloLosses", "flexTier", "flexDivision", "flexLp", "flexWins", "flexLosses"];
+function keepKnownPlayers(before, data) {
+  if (!before || !data) return;
+  // The same game: there is no game id here, but the champions of both teams tell it.
+  const champs = (d) => (d.allies || []).concat(d.enemies || []).map((p) => Number(p.championId) || 0).filter((c) => c > 0);
+  const now = champs(data), was = new Set(champs(before));
+  if (now.length < 2 || now.filter((c) => was.has(c)).length < Math.max(2, now.length - 1)) return;
+  ["allies", "enemies"].forEach((side) => {
+    (data[side] || []).forEach((p) => {
+      if (p.isBot || p.hiddenByGame || !(Number(p.championId) > 0)) return;
+      const old = (before[side] || []).find((o) => Number(o.championId) === Number(p.championId) && !o.hiddenByGame);
+      if (!old) return;
+      const lostWho = !p.puuid && old.puuid;
+      const lostRank = p.ranksKnown === false && old.ranksKnown !== false;
+      if (!lostWho && !lostRank) return;
+      KEPT_PLAYER_FIELDS.forEach((k) => {
+        if (lostWho || k.startsWith("solo") || k.startsWith("flex") || k === "ranksKnown") if (old[k] !== undefined) p[k] = old[k];
+      });
+    });
+  });
+}
+
 function handleCurrentLobbyResult(data) {
   const refreshBtn = document.getElementById("btnRefreshLobby");
   if (refreshBtn) {
@@ -335,6 +360,7 @@ function handleCurrentLobbyResult(data) {
     // The client may still name a lane where there are none.
     if (!mode.lanes) (data.allies || []).concat(data.enemies || []).forEach((p) => !p.isBot && Object.assign(p, { role: "", assignedPosition: "" }));
   }
+  keepKnownPlayers(_currentLobbyData, data);
   _currentLobbyData = data;
   renderCurrentLobbyView(data);
   if (typeof renderBuildPanel === "function") renderBuildPanel(); // what fits depends on the enemy picks

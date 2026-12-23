@@ -9494,6 +9494,21 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
       font-size: 0.78rem;
     }
 
+    /* Builds of other styles: one button each */
+    .bi-variants { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 2px; }
+    .bi-variants .bi-sub { margin-right: 4px; }
+    .bi-variant {
+      padding: 4px 11px;
+      border: 1px solid rgba(200, 170, 110, 0.35);
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--gold-1, #f0e6d2);
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .bi-variant:hover { border-color: var(--gold-2); }
+    .bi-variant.on { background: rgba(200, 170, 110, 0.22); border-color: var(--gold-2); font-weight: 600; }
+
 /* ===== Ratings in the match list, tabs of an open game ===== */
 .mh-row { grid-template-columns: 104px minmax(170px, 1.2fr) 58px minmax(116px, .9fr) minmax(104px, .8fr) auto auto 16px; }
 .mh-rating { display: flex; flex-direction: column; align-items: center; gap: 3px; }

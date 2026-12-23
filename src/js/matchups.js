@@ -167,7 +167,11 @@ function readItemFacts(items) {
   const map = {};
   Object.keys(items || {}).forEach((id) => {
     const stats = items[id].stats || {}, text = String(items[id].description || "").replace(/<[^>]+>/g, "");
-    map[id] = { armor: stats.FlatArmorMod > 0, mr: stats.FlatSpellBlockMod > 0, wounds: /\bWounds\b/.test(text), pen: /% (Armor|Magic) Penetration/.test(text) };
+    map[id] = {
+      armor: stats.FlatArmorMod > 0, mr: stats.FlatSpellBlockMod > 0, wounds: /\bWounds\b/.test(text), pen: /% (Armor|Magic) Penetration/.test(text),
+      ap: stats.FlatMagicDamageMod > 0, ad: stats.FlatPhysicalDamageMod > 0, hp: stats.FlatHPPoolMod > 0,
+      crit: stats.FlatCritChanceMod > 0, as: stats.PercentAttackSpeedMod > 0, leth: /\bLethality\b/.test(text),
+    };
   });
   return map;
 }
@@ -199,8 +203,34 @@ function championFacts(key) {
 }
 
 // What the enemy team is made of, once three champions are known: [{ need, note, why }].
+const isBootsItem = (id) => ((typeof LOL_DATA !== "undefined" && LOL_DATA.boots) || []).some((i) => Number(i.id) === Number(id));
+const KEYSTONES_TANK = [8437, 8439, 8465]; // Grasp of the Undying, Aftershock, Guardian
+const KEYSTONES_MAGE = [8229, 8214]; // Arcane Comet, Summon Aery: on a champion Riot calls physical, an AP build
+
+// How one enemy really plays, Riot's label for the champion corrected by what he took: the items he has
+// finished, as the scoreboard shows them, else his keystone from the loading screen. A tank Malphite, an AP
+// Varus. Item stats come from Riot's item list, so a new item or a new trend is read the same day.
+// { type: "p" | "m" | "x", tank, from: "items" | "runes" | "" }
+function enemyPlay(p, f) {
+  if (!f) return null;
+  const facts = (p.items || []).length ? itemFacts() : null;
+  const items = facts ? p.items.map(Number).filter((id) => isFinishedItem(id) && !isBootsItem(id)).map((id) => facts[id]).filter(Boolean) : [];
+  if (items.length) {
+    const ap = items.filter((x) => x.ap).length, ad = items.filter((x) => x.ad).length;
+    const tanky = items.filter((x) => !x.ap && !x.ad && (x.armor || x.mr || x.hp)).length;
+    return { type: ap > ad ? "m" : ad > ap ? "p" : f.type, tank: tanky * 2 >= items.length, from: "items" };
+  }
+  const keystone = Number((p.runes || [])[0]) || 0;
+  if (KEYSTONES_TANK.includes(keystone)) return { type: f.type, tank: true, from: "runes" };
+  if (KEYSTONES_MAGE.includes(keystone) && f.type === "p") return { type: "m", tank: f.tank, from: "runes" };
+  return { type: f.type, tank: f.tank, from: "" };
+}
+
 function teamNeeds(enemies) {
-  const team = (enemies || []).filter((p) => Number(p.championId) > 0).map((p) => ({ name: lolChampionName(p.championId), f: championFacts(Number(p.championId)) }));
+  const team = (enemies || []).filter((p) => Number(p.championId) > 0).map((p) => {
+    const f = championFacts(Number(p.championId)), play = enemyPlay(p, f);
+    return { name: lolChampionName(p.championId), f: f && Object.assign({}, f, { type: play.type, tank: play.tank }) };
+  });
   if (team.length < 3 || team.some((c) => !c.f)) return [];
   const names = (list) => list.map((c) => c.name).join(", ");
   const healers = team.filter((c) => c.f.heals >= 2), tanks = team.filter((c) => c.f.tank);

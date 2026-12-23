@@ -12,7 +12,7 @@ const OVERLAY_TABS = {
   game: [["teams", "Teams"], ["build", "Build"], ["matchups", "Matchups"]],
 };
 const OVERLAY_TAB = { view: "", id: "", lane: null }; // open now ("": the first one); the lane chosen in the tier list
-const OVERLAY_TIER_ROWS = 12;
+const OVERLAY_TIER_ROWS = 20; // the whole top of the lane, not only the first dozen
 const OVERLAY_CHAMPION_ROWS = 8;
 const OVERLAY_TIER_COLORS = ["#ff8a65", "#f0c75e", "#7fd6a3", "#7cc4ea", "#a9b3bf", "#8a929c"]; // as in the Wiki
 
@@ -32,7 +32,7 @@ function overlayMatchupGroups(b) {
   const lane = b.lane;
   return [
     { title: lane ? `Your lane against ${lane.name}, ${lane.games}` : "", list: lane ? [{ icon: lane.foe, rate: lane.rate }] : [] },
-    { title: "Your win rate against their picks", list: b.picks },
+    { title: "Your win rate in lane against their picks", list: b.picks }, // a pick usually played in another lane has no numbers here
     { title: b.versusTitle, list: b.versus },
     { title: "Fits against their team", list: b.fits },
     { title: "Good against", list: b.good, tone: "good" },
@@ -62,7 +62,7 @@ function overlaySelectTab(model, open, parts) {
   }
   if (id === "tiers") return Object.assign(out, parts.tiers());
   if (parts.ranked && show("combos")) Object.assign(out, parts.combos());
-  ["allyTitle", "enemyTitle", "allies", "enemies", "allyDamage", "enemyDamage"].forEach((k) => (out[k] = model[k]));
+  ["allyTitle", "enemyTitle", "allies", "enemies", "allyDamage", "enemyDamage", "details"].forEach((k) => (out[k] = model[k]));
   if (!out.note && !(out.groups || []).length && !(out.lists || []).length && !out.allyDamage && !out.enemyDamage && !out.allies.length) out.note = "Nobody on your team has picked yet";
   return out;
 }
@@ -79,7 +79,7 @@ function overlayGameTab(model, open, ranked) {
   });
   // teams: how many stand side by side, so every tab is as wide. strip: what stays once the game has loaded.
   const out = { view: "game", title: model.title, playing: model.playing, small: model.small, teams, tabs, allies: [], enemies: [], build: null };
-  if (filled("core", "options", "skills", "order")) out.strip = { core: b.core, boots: b.boots, options: b.options, skills: b.skills, order: b.order };
+  if (filled("core", "options", "skills", "order")) out.strip = { core: b.core, boots: b.boots, path: b.path || [], pathTitle: b.pathTitle || "", options: b.options, skills: b.skills, order: b.order };
   if (id === "build") return Object.assign(out, { build: withoutMatchups(b) });
   if (id === "matchups") return Object.assign(out, { groups, note: groups.length ? "" : "No matchup numbers for this game yet" });
   return Object.assign({}, model, out, { allies: model.allies, enemies: model.enemies });

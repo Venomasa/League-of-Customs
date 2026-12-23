@@ -120,7 +120,7 @@ namespace LoLRandomizer
                 else if (msg.StartsWith("scout-players:"))
                 {
                     string scoutReq = msg.Substring("scout-players:".Length);
-                    Task.Run(() => PostToWeb(ScoutPlayersJson(scoutReq)));
+                    Task.Run(() => ScoutPlayersJson(scoutReq, PostToWeb));
                 }
                 else if (msg == "get-my-champ-select")
                 {

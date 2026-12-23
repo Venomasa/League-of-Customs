@@ -60,6 +60,14 @@ assert.strictEqual(run(`overlayRankShort(${p({ ranksKnown: false })})`), "Rank ?
 const team = [p({ soloTier: "GOLD", soloDivision: "IV", soloWins: 23, soloLosses: 0 }), p({ soloTier: "GOLD", soloDivision: "IV", soloWins: 10, soloLosses: 10 }), p({})];
 assert.strictEqual(run(`calculateTeamAvgRank([${team}])`), "Avg Rank: Gold IV (2/3 ranked) • 50% WR (10W 10L)");
 assert.strictEqual(run(`calculateTeamAvgRank([${p({ ranksKnown: false })}])`), "Ranks not loaded");
+// A player the client was slow for keeps who he is and his rank, in the same game only.
+run(`var before = { allies: [{ championId: 412, puuid: "a", ranksKnown: true, soloTier: "PLATINUM", soloDivision: "IV" }, { championId: 75, puuid: "b", ranksKnown: true, soloTier: "GOLD" }], enemies: [{ championId: 23, puuid: "c", ranksKnown: true, soloTier: "EMERALD" }] };
+  var after = { allies: [{ championId: 412, puuid: "a", ranksKnown: true, soloTier: "PLATINUM" }, { championId: 75, puuid: "", ranksKnown: false, soloTier: "" }], enemies: [{ championId: 23, puuid: "c", ranksKnown: false }] };
+  keepKnownPlayers(before, after);
+  var other = { allies: [{ championId: 1, puuid: "" }, { championId: 2, puuid: "" }], enemies: [{ championId: 3 }] };
+  keepKnownPlayers(before, other);`);
+assert.deepStrictEqual(get("[after.allies[1].puuid, after.allies[1].soloTier, after.allies[1].ranksKnown, after.enemies[0].soloTier, after.enemies[0].puuid, other.allies[0].puuid]"), ["b", "GOLD", true, "EMERALD", "c", ""]);
+
 const wiki = loadScripts(["wiki_live.js"]);
 assert.strictEqual(vm.runInContext(`wikiPageName("Blade of The Ruined King")`, wiki), "Blade of the Ruined King");
 assert.strictEqual(vm.runInContext(`wikiPageName("The Collector")`, wiki), "The Collector");

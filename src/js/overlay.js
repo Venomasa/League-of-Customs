@@ -45,6 +45,7 @@ const OVERLAY_PARTS = {
     ["matchups", "Matchups", "Who your champion does well and badly against, and your win rate against the enemy picks."],
     ["damage", "Damage types", "How much physical and magic damage both teams have."],
     ["players", "Teammates", "Rank and champion record, when the game shows their names."],
+    ["season", "Ranked season", "A line more for each teammate: ranked record this season, last season's rank, main roles."],
   ],
   game: [
     ["allies", "Your team", "Rank and record on their champion."],
@@ -68,7 +69,7 @@ function overlayShows(view, part) {
   return !(Array.isArray(hidden) && hidden.includes(`${view}.${part}`));
 }
 
-const OVERLAY_TAG_COLORS = { otp: "#c792ea", main: "#e6d3a3", hot: "#3ddc97", cold: "#e8606a", premade: "#4fc3f7", first: "#f2a65a", offrole: "#f2a65a", deaths: "#f2a65a", style: "#7fd1c0" };
+const OVERLAY_TAG_COLORS = { customs: "#a3a094", otp: "#c792ea", main: "#e6d3a3", hot: "#3ddc97", cold: "#e8606a", premade: "#4fc3f7", first: "#f2a65a", offrole: "#f2a65a", deaths: "#f2a65a", style: "#7fd1c0" };
 
 function overlayView() {
   return OVERLAY_VIEWS[typeof window !== "undefined" && window._lcuPhase] || "";
@@ -107,13 +108,30 @@ function overlayRoleUrl(role) {
   return key ? `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${key}.png` : "";
 }
 
-// This season's ranked games in the queue that counts. The client does not always tell the losses of others.
-function overlaySeason(p) {
+// "Silver I", "Master 120 LP" from { tier, division, lp }; division as a number (OP.GG) or roman (client).
+function overlayTierName(r) {
+  const tier = String((r && r.tier) || "").toUpperCase();
+  if (!tier || tier === "UNRANKED" || tier === "NONE") return "";
+  const t = tier.charAt(0) + tier.slice(1).toLowerCase();
+  if (["MASTER", "GRANDMASTER", "CHALLENGER"].includes(tier)) return `${t} ${r.lp || 0} LP`;
+  const d = { 1: "I", 2: "II", 3: "III", 4: "IV" }[Number(r.division)] || r.division || "";
+  return `${t} ${d}`.trim();
+}
+
+// This season's ranked games in the queue that counts, then the rank of last season. The client does not tell
+// the losses of other players; OP.GG does, so its record is used when the client's has no losses.
+// Parts are joined by " · ": the overlay drops the last part first when there is no room.
+function overlaySeason(p, scout) {
   if (p.hiddenByGame || p.isBot) return "";
   const flex = overlayRankOf(p).flex;
-  const r = lolRankedRecord(flex ? p.flexWins : p.soloWins, flex ? p.flexLosses : p.soloLosses);
-  if (!r) return "";
-  return r.losses === null ? `${r.wins} ranked wins` : `${r.winRate}% of ${r.wins + r.losses} ranked`;
+  let r = lolRankedRecord(flex ? p.flexWins : p.soloWins, flex ? p.flexLosses : p.soloLosses);
+  const op = scout && scout.ranked && scout.ranked[flex ? "flex" : "solo"];
+  if (op && (!r || r.losses === null)) r = lolRankedRecord(op.w, op.l);
+  const parts = [];
+  if (r) parts.push(r.losses === null ? `${r.wins} ranked wins` : `${r.winRate}% of ${r.wins + r.losses} ranked`);
+  const last = scout && overlayTierName(scout.lastSeason);
+  if (last) parts.push(`last season ${last}`);
+  return parts.join(" · ");
 }
 
 function overlayChampName(p) {
@@ -142,7 +160,7 @@ function overlayRowFor(p) {
     icon: Number(p.championId) > 0 ? lolChampionIconUrl(p.championId) : "",
     crest: p.hiddenByGame ? "" : overlayCrestUrl(overlayRankOf(p).tier),
     role: overlayRoleUrl(p.assignedPosition || p.role),
-    season: overlaySeason(p),
+    season: "",
     roles: [],
     average: "",
     mastery: "",
@@ -151,9 +169,17 @@ function overlayRowFor(p) {
     runes: (p.runes || []).slice(0, 2).map((id) => lolRuneIconUrl(lolRuneById(id))),
   };
   const scout = typeof SCOUT_STATE !== "undefined" && p.puuid && !p.hiddenByGame ? SCOUT_STATE.data[p.puuid] : null;
+  row.season = overlaySeason(p, scout);
+  // The client did not answer for the rank this time: OP.GG's is better than "Rank ?".
+  const opRank = scout && scout.ranked && scout.ranked.solo;
+  if (p.ranksKnown === false && !p.hiddenByGame && opRank && overlayTierName(opRank)) {
+    row.rank = overlayTierName(opRank);
+    row.crest = overlayCrestUrl(opRank.tier);
+  }
   if (p.puuid && !p.hiddenByGame && typeof isScoutLoading === "function" && isScoutLoading(p.puuid)) row.loading = true;
   if (scout && typeof analyzeScout === "function") {
     const a = analyzeScout(scout.games, Number(p.championId) || 0, scout.mastery, SCOUT_STATE.queueId, SCOUT_STATE.roleOf[p.puuid]);
+    if (!a.games && scout.filtered) row.tags.push({ t: "ONLY CUSTOMS", c: OVERLAY_TAG_COLORS.customs }); // not "no games": they play, just not counted
     if (a.games) {
       row.games = a.games;
       row.wr = Math.round(a.winRate * 100);
@@ -168,7 +194,7 @@ function overlayRowFor(p) {
         if (a.champKda !== null) row.champKda = a.champKda.toFixed(1);
       }
       row.roles = a.roles.filter((r) => r.share >= 0.2).slice(0, 2).map((r) => overlayRoleUrl(r.role));
-      if (a.averages) row.average = a.role === "support" ? `${a.averages.vis.toFixed(1)} vision/min` : `${a.averages.cs.toFixed(1)} CS/min`;
+      if (a.averages) row.average = a.role === "support" && a.averages.vis != null ? `${a.averages.vis.toFixed(1)} vision/min` : `${a.averages.cs.toFixed(1)} CS/min`;
       if (a.masteryPoints >= 1000) row.mastery = `${Math.round(a.masteryPoints / 1000)}k mastery`;
       const group = SCOUT_STATE.premadeOf[p.puuid];
       if (group) row.tags.push({ t: `${OVERLAY_GROUP_NAMES[premadeSize(p.puuid)] || "DUO"} ${group}`, c: OVERLAY_TAG_COLORS.premade });
@@ -183,13 +209,14 @@ function overlayRowFor(p) {
 }
 
 // ---------------------------------------------------------------------------
-// Damage types: Riot's own label for each champion, from the client's data
+// Damage types: Riot's own label for each champion, corrected by the items or keystone he took (enemyPlay)
 // ---------------------------------------------------------------------------
 function overlayDamage(players) {
   const out = { p: 0, m: 0, x: 0 };
   players.forEach((p) => {
     const facts = Number(p.championId) > 0 ? championFacts(Number(p.championId)) : null;
-    if (facts) out[facts.type]++;
+    const play = facts && typeof enemyPlay === "function" ? enemyPlay(p, facts) : facts;
+    if (play) out[play.type]++;
   });
   return out.p + out.m + out.x ? out : null;
 }
@@ -197,6 +224,49 @@ function overlayDamage(players) {
 // ---------------------------------------------------------------------------
 // Your build
 // ---------------------------------------------------------------------------
+// The order to buy in: the first core item, the boots, then the other core items. Each with the items
+// it is built from, so the next part to buy is in view. Static data from before the game.
+const overlayIsBoots = (id) => isBootsItem(id);
+
+// The order to buy in: first core item, boots, the rest of the core. With enemy picks it follows them: the
+// boots most built against your lane opponent, and up to two items that answer their team (healing, tanks,
+// physical or magic damage) come in after the first item, from what your champion's players build.
+// { steps: [{ icon, parts }], title } - title says what changed, empty when nothing did.
+function overlayBuildPath(b, enemies) {
+  const core = (b.core || []).slice(0, 4).map(Number).filter((n) => n > 0);
+  if (!core.length) return { steps: [], title: "" };
+  let boots = b.boots && b.boots.length ? Number(b.boots[0]) : 0;
+  const items = core.slice(), why = [];
+  const picked = (enemies || []).filter((p) => Number(p.championId) > 0);
+  if (picked.length && typeof itemsAgainstLane === "function") {
+    const lane = itemsAgainstLane(picked);
+    const laneBoots = lane && lane.items.filter((i) => overlayIsBoots(i.id)).sort((x, y) => y.games - x.games)[0];
+    if (laneBoots && laneBoots.id !== boots) {
+      boots = laneBoots.id;
+      why.push(lolChampionName(lane.foe));
+    }
+    let swaps = 0;
+    (typeof itemsForTeam === "function" ? itemsForTeam(picked) : []).forEach((f) => {
+      const note = { wounds: "heal", pen: "tank", armor: "AD", mr: "AP" }[f.need] || f.note;
+      if (overlayIsBoots(f.id)) {
+        if (!laneBoots && f.id !== boots) { boots = Number(f.id); why.push(note); }
+        return;
+      }
+      if (items.includes(Number(f.id)) || swaps >= 2) return;
+      items.splice(1 + swaps, 0, Number(f.id));
+      items.pop(); // the last of the usual items makes room
+      swaps++;
+      why.push(note);
+    });
+  }
+  const order = boots > 0 ? [items[0], boots].concat(items.slice(1)) : items;
+  const steps = order.slice(0, 5).map((id) => ({
+    icon: lolItemIconUrl(id),
+    parts: (typeof lolItemParts === "function" ? lolItemParts(id) : []).slice(0, 3).map(lolItemIconUrl),
+  }));
+  return { steps, title: why.length ? `Build path · vs ${Array.from(new Set(why)).join(", ")}` : "" };
+}
+
 // view: only the parts that are switched on there. enemies: to mark the matchups that are in this game.
 function overlayBuild(view = "select", players = {}) {
   if (typeof BUILD_STATE === "undefined" || !BUILD_STATE.build || !BUILD_STATE.champId) return null;
@@ -207,8 +277,9 @@ function overlayBuild(view = "select", players = {}) {
   const build = {
     champ: lolChampionName(BUILD_STATE.champId),
     icon: lolChampionIconUrl(BUILD_STATE.champId),
-    role: buildModeLabel(),
-    source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
+    role: overlayBuildRole(),
+    variants: view === "select" ? buildChoices().map((c) => ({ id: String(c.index), label: c.label, on: c.on })) : [],
+    source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : BUILD_STATE.variant && BUILD_STATE.variants[BUILD_STATE.variant] ? `How ${POSITION_LABELS[BUILD_STATE.variants[BUILD_STATE.variant].lane]} players build it` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
     ...overlayImport(),
     runes: (runes.primary || []).slice(0, 4).map(rune),
     tree: runes.secondaryTreeId ? rune(runes.secondaryTreeId) : "",
@@ -219,6 +290,8 @@ function overlayBuild(view = "select", players = {}) {
     core: (b.core || []).slice(0, 4).map(lolItemIconUrl),
     boots: b.boots && b.boots.length ? lolItemIconUrl(b.boots[0]) : "",
     options: (b.situational || []).slice(0, 5).map(lolItemIconUrl),
+    path: [],
+    pathTitle: "",
     skills: letters(b.skillMax, 3),
     order: letters(b.skillOrder, 18),
     picks: [],
@@ -226,6 +299,8 @@ function overlayBuild(view = "select", players = {}) {
     bad: overlayMatchups(b.bad, players.enemies),
   };
   if (!build.core.length && !build.skills.length) return null;
+  const path = overlayBuildPath(b, players.enemies);
+  Object.assign(build, { path: path.steps, pathTitle: path.title });
   const show = (part) => overlayShows(view, part);
   const clear = (...keys) => keys.forEach((k) => (build[k] = Array.isArray(build[k]) ? [] : ""));
   if (view === "game") {
@@ -237,7 +312,7 @@ function overlayBuild(view = "select", players = {}) {
     if (!show("spells")) clear("spells", "start");
     if (show("record")) Object.assign(build, overlayMyRecord(players.me));
   }
-  if (!show("items")) clear("core", "boots", "options");
+  if (!show("items")) clear("core", "boots", "options", "path", "pathTitle");
   if (!show("skills")) clear("skills");
   if (!show("levels")) clear("order");
   if (show("versus")) Object.assign(build, overlayItemAdvice(players.enemies)); // first: its page has the win rates below too
@@ -245,12 +320,17 @@ function overlayBuild(view = "select", players = {}) {
   else if (view === "select") {
     build.picks = (players.enemies || []).map((p) => ({ id: Number(p.championId), m: Number(p.championId) > 0 ? laneMatchup(p.championId, players.enemies) : null }))
       .filter((x) => x.m).slice(0, 5).map((x) => ({ icon: lolChampionIconUrl(x.id), rate: x.m.rate }));
-    if (build.picks.length) clear("good", "bad"); // what is really there says more
   }
   if (view === "game" && show("lane")) build.lane = overlayLane(players);
   // In game a champion's name alone is not worth a panel.
   const used = ["start", "core", "skills", "order", "good", "bad", "versus", "fits"].some((k) => (build[k] || []).length);
   return view === "game" && !used && !build.lane ? null : build;
+}
+
+// "Top", or with another build chosen "Top · AP".
+function overlayBuildRole() {
+  const chosen = BUILD_STATE.variant ? buildChoices().find((c) => c.on) : null;
+  return chosen ? `${buildModeLabel()} · ${chosen.label.split(" · ")[0]}` : buildModeLabel();
 }
 
 // The bar under the champion: a button in champion select. status: its text, press: it can be pressed.
@@ -275,6 +355,7 @@ function handleOverlayAction(data) {
   if (data.overlayAction === "tab" && (OVERLAY_TABS[overlayView()] || []).some(([id]) => id === value)) OVERLAY_TAB.id = value;
   else if (data.overlayAction === "lane" && TIER_LANES.some(([id]) => id === value)) OVERLAY_TAB.lane = value;
   else if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
+  else if (data.overlayAction === "variant" && overlayView() === "select") chooseBuildVariant(Number(value));
   pushOverlayModel();
 }
 
@@ -336,6 +417,40 @@ function overlaySelectNote() {
   return BUILD_STATE.loading ? `Loading the ${lolChampionName(BUILD_STATE.champId)} build...` : "";
 }
 
+// An enemy pick in champion select: { champ, icon, note } with the likely lane, the champion's win rate there this
+// patch (from the tier list, when it is in) and yours against it when it is your lane. null before a pick.
+function overlayEnemyPick(p, lane, enemies) {
+  const id = Number(p.championId) || 0;
+  if (!id) return null;
+  const row = overlayRowFor(Object.assign({}, p, { hiddenByGame: false, puuid: "", gameName: "", summonerName: "", soloTier: "", ranksKnown: true }));
+  Object.assign(row, { name: "", rank: "", crest: "", hidden: false, loading: false, tags: [], season: "", games: 0, champGames: 0, mains: [], roles: [], form: "" });
+  const parts = [];
+  const labels = typeof POSITION_LABELS !== "undefined" ? POSITION_LABELS : {};
+  if (lane) parts.push(`Probably ${labels[lane] || lane}`);
+  const tier = lane && typeof TIER_LIST !== "undefined" && TIER_LIST.lanes ? (TIER_LIST.lanes[lane] || []).find((c) => Number(c.id) === id) : null;
+  if (tier && tier.rate) parts.push(`${Number(tier.rate).toFixed(1)}% WR`);
+  const vs = typeof laneMatchup === "function" ? laneMatchup(id, enemies) : null;
+  if (vs) parts.push(`you ${vs.rate}% vs it`);
+  row.note = parts.join(" · ") || "Player hidden until the game loads";
+  return row;
+}
+
+const OVERLAY_LANE_ORDER = ["top", "jungle", "mid", "adc", "support"];
+
+// Five players top, jungle, mid, ADC, support: the lane the game gives, else the one their champion and
+// spells tell. A player whose lane is not clear takes a lane left open, in the order he came.
+function overlayByLane(list) {
+  if (typeof teamLanes !== "function" || list.length !== 5) return list;
+  const lanes = teamLanes(list).map((l) => l.lane);
+  const slots = [null, null, null, null, null], rest = [];
+  list.forEach((p, i) => {
+    const k = OVERLAY_LANE_ORDER.indexOf(lanes[i]);
+    if (k >= 0 && !slots[k]) slots[k] = p;
+    else rest.push(p);
+  });
+  return slots.map((p) => p || rest.shift());
+}
+
 function overlayModel(view, data) {
   const phase = data && data.status === "active" ? OVERLAY_VIEWS[data.phase] : "";
   // Champion select fills the loading screen until the game's own list is there.
@@ -345,7 +460,12 @@ function overlayModel(view, data) {
   // Teamfight Tactics runs in the same client and game, but nothing here is about it: an empty overlay stays away.
   if (mode && mode.group === "tft") return { view, title: "", allyTitle: "", enemyTitle: "", allies: [], enemies: [], build: null };
   const arena = !!mode && mode.group === "arena";
-  const allies = team(data && data.allies), enemies = arena ? [] : team(data && data.enemies);
+  let allies = team(data && data.allies), enemies = arena ? [] : team(data && data.enemies);
+  // In game both teams top to support, so each player is across from the one on his lane.
+  if (view === "game" && (!mode || mode.lanes)) {
+    allies = overlayByLane(allies);
+    enemies = overlayByLane(enemies);
+  }
   const custom = /custom/i.test((data && data.gameMode) || "");
   const model = {
     view,
@@ -375,7 +495,14 @@ function overlayModel(view, data) {
   if (view === "select") {
     model.note = overlaySelectNote();
     if (show("suggest") && fits) Object.assign(model, overlaySuggest(data));
-    rows.forEach((r) => (r.spells = r.runes = [])); // the client shows them right next to it
+    // The game hides who the enemies are until the loading screen (Riot policy: never look them up), but their
+    // picks are there: a row for each with what is known of the champion, nothing of the player.
+    const lanes = typeof teamLanes === "function" ? teamLanes(enemies) : [];
+    model.enemies = enemies.map((p, i) => (p.hiddenByGame || !p.puuid ? overlayEnemyPick(p, (lanes[i] || {}).lane, enemies) : model.enemies[i])).filter(Boolean);
+    model.allies.concat(model.enemies).forEach((r) => (r.spells = r.runes = [])); // the client shows them right next to it
+    // Without the third line a teammate's ranked record had no place at all in champion select.
+    model.details = show("season");
+    if (!model.details) rows.forEach((r) => (r.season = ""));
     if (!show("players")) model.allies = model.enemies = [];
     else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // on the build already
     return overlaySelectTab(model, OVERLAY_TAB.id, { ranked: fits && !!mode && mode.build === "ranked", combos: () => overlayCombos(data), tiers: () => overlayTiers(data) });

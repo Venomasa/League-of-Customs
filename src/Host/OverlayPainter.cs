@@ -16,7 +16,7 @@ namespace LoLRandomizer
     // Where the title bar and the buttons are, in pixels of the picture. Resize: empty when there is none.
     internal class OverlayButtons
     {
-        public Rectangle Header, Fold, Close, Resize, Tabs;
+        public Rectangle Header, Fold, Close, Resize, Tabs, Lock; // Lock: only while it is being moved in game
         public List<OverlaySpot> Spots = new List<OverlaySpot>();
 
         public OverlaySpot? SpotAt(Point p)
@@ -111,7 +111,8 @@ namespace LoLRandomizer
                 Header = new Rectangle(s, s, (int)(width * scale), bh),
                 Fold = new Rectangle(s + (int)((width - 58) * scale), s, bw, bh),
                 Close = new Rectangle(s + (int)((width - 30) * scale), s, bw, bh),
-                Resize = resize ? new Rectangle(s + (int)((width - 86) * scale), s, bw, bh) : Rectangle.Empty
+                Resize = resize ? new Rectangle(s + (int)((width - 86) * scale), s, bw, bh) : Rectangle.Empty,
+                Lock = _lock.IsEmpty ? Rectangle.Empty : Rectangle.Round(new RectangleF(s + _lock.X * scale, s + _lock.Y * scale, _lock.Width * scale, _lock.Height * scale))
             };
             foreach (var p in _spots) buttons.Spots.Add(new OverlaySpot { Action = p.Action, Value = p.Value, Area = new RectangleF(s + p.Area.X * scale, s + p.Area.Y * scale, p.Area.Width * scale, p.Area.Height * scale) });
             foreach (var p in buttons.Spots)
@@ -135,14 +136,27 @@ namespace LoLRandomizer
             }
         }
 
+        private RectangleF _lock; // the Lock button of the last header, at scale 1
+
         private void Header(OverlayModel m, int w, OverlayLook look, bool resize, bool moving, string hint, bool game)
         {
             bool collapsed = look == OverlayLook.Folded;
             int side = resize ? 94 : 66;
+            // While it is being moved in game: a button to lock it where it is, so the key is not the only way.
+            _lock = RectangleF.Empty;
+            if (moving && game)
+            {
+                const string label = "Lock";
+                float lw = Width(label, _strong) + 20, lx = w - side - lw;
+                _lock = new RectangleF(lx, 5, lw, HeaderH - 10);
+                Fill(Gold, lx, 5, lw, HeaderH - 10, 4);
+                Write(label, _strong, Color.FromArgb(16, 20, 26), lx + 10, 8);
+                side += (int)lw + 8;
+            }
             // The app's mark: a small gold diamond.
             var c = new PointF(Pad + 5, HeaderH / 2f);
             using (var b = new SolidBrush(Gold)) _g.FillPolygon(b, new[] { new PointF(c.X, c.Y - 5), new PointF(c.X + 5, c.Y), new PointF(c.X, c.Y + 5), new PointF(c.X - 5, c.Y) });
-            Write(m.Title.Length > 0 ? m.Title : "League of Customs", _title, Text, Pad + 17, 8);
+            WriteIn(m.Title.Length > 0 ? m.Title : "League of Customs", _title, Text, Pad + 17, 8, w - side - (Pad + 17) - 6);
             string title = m.Title.Length > 0 ? m.Title : "League of Customs";
             float room = w - side - (Pad + 17 + Width(title, _title) + 14);
             if (game && !collapsed && Width(hint, _small) <= room) WriteRight(hint, _small, moving ? Text : Muted, w - side, 9);
@@ -294,7 +308,7 @@ namespace LoLRandomizer
         // Champion select: the client already shows the picks. A row is only worth its space with a player behind it.
         private static List<OverlayRow> Known(List<OverlayRow> rows)
         {
-            return rows.FindAll(r => !r.Hidden && (r.Rank.Length > 0 || r.Games > 0));
+            return rows.FindAll(r => r.Note.Length > 0 || (!r.Hidden && (r.Rank.Length > 0 || r.Games > 0)));
         }
 
         private int NoteLine(string note, int y, int w)
@@ -389,7 +403,8 @@ namespace LoLRandomizer
                 ThirdLine(r, tx, y + 44, right);
             }
             else tagX = Tags(r, tx + 104, ly, right);
-            if (r.Hidden) Write("Name hidden by the game", _body, Muted, tx, ly);
+            if (r.Note.Length > 0) WriteIn(r.Note, _body, Muted, tx, ly, tagX - tx - 4);
+            else if (r.Hidden) Write("Name hidden by the game", _body, Muted, tx, ly);
             else if (r.ChampGames > 0 && r.ChampWinRate >= 0)
             {
                 float sx = RateBar(r.ChampWinRate, r.ChampGames, tx, ly);
@@ -405,7 +420,7 @@ namespace LoLRandomizer
             else if (r.Games > 0)
             {
                 string games = r.Games + (r.Games == 1 ? " game" : " games");
-                WriteIn(Fitting(tagX - tx - 4, r.Mastery.Length > 0 ? "Not in the last " + games + ", " + r.Mastery : "", "Not played in the last " + games, "0 of " + games), _body, Muted, tx, ly, tagX - tx - 4);
+                WriteIn(Fitting(tagX - tx - 4, r.Mastery.Length > 0 ? "Not in the last " + games + ", " + r.Mastery : "", "Not played in the last " + games, "Not in last " + r.Games), _body, Muted, tx, ly, tagX - tx - 4);
             }
             else WriteIn("No recent games found", _body, Muted, tx, ly, tagX - tx - 4);
         }
@@ -445,12 +460,13 @@ namespace LoLRandomizer
                 x += 18;
             }
             if (r.Roles.Count > 0) x += 3;
-            float season = r.Season.Length > 0 ? Width(r.Season, _small) + 10 : 0;
+            string seasonText = r.Season.IndexOf(" · ") > 0 ? r.Season.Substring(0, r.Season.IndexOf(" · ")) : r.Season; // a table row has room for this season only
+            float season = seasonText.Length > 0 ? Width(seasonText, _small) + 10 : 0;
             // The numbers may cost the third tag, never the first two.
             float average = r.Average.Length > 0 ? Width(r.Average, _small) + 10 : 0, two = 0;
             for (int i = 0; i < r.Tags.Count && i < 2; i++) two += Width(r.Tags[i].Text, _tag) + 14;
             float end = Tags(r, x + season + (two <= right - x - season - average ? average : 0), y, right);
-            if (r.Season.Length > 0) { WriteIn(r.Season, _small, Muted, x, y + 1, end - x); x += season; }
+            if (seasonText.Length > 0) { WriteIn(seasonText, _small, Muted, x, y + 1, end - x); x += season; }
             if (r.Average.Length > 0 && Width(r.Average, _small) <= end - x) Write(r.Average, _small, Muted, x, y + 1);
         }
 
@@ -488,7 +504,8 @@ namespace LoLRandomizer
                 WriteIn(r.Name.Length > 0 ? r.Name : r.Champ, _name, Text, x + 50, y + 3, mx - x - 56);
                 WriteIn(r.Rank, _body, Gold, x + 50, y + 20, mx - x - 56);
                 float sx = x + 50 + Width(r.Rank, _body) + 8;
-                if (r.Season.Length > 0 && Width(r.Season, _small) <= mx - sx - 4) Write(r.Season, _small, Muted, sx, y + 21);
+                string season = FitSeason(r.Season, mx - sx - 4);
+                if (season.Length > 0) Write(season, _small, Muted, sx, y + 21);
                 float rx = right - 4;
                 for (int k = r.Roles.Count - 1; k >= 0; k--)
                 {
@@ -510,6 +527,23 @@ namespace LoLRandomizer
             return y;
         }
 
+        // "50% of 221 ranked" next to the rank and the mains does not always fit: then "50% of 221", then "50%".
+        // Before, the whole line went missing, so one player had his ranked record and the next none.
+        private string FitSeason(string season, float room)
+        {
+            if (season.Length == 0) return "";
+            var tries = new List<string> { season };
+            // "50% of 221 ranked · last season Silver I": without last season first.
+            int dot = season.IndexOf(" · ");
+            if (dot > 0) { season = season.Substring(0, dot); tries.Add(season); }
+            if (season.EndsWith(" ranked")) tries.Add(season.Substring(0, season.Length - 7));
+            if (season.EndsWith(" ranked wins")) tries.Add(season.Substring(0, season.Length - 12) + "W");
+            int pct = season.IndexOf("% ");
+            if (pct > 0) tries.Add(season.Substring(0, pct + 1));
+            foreach (var t in tries) if (Width(t, _small) <= room) return t;
+            return "";
+        }
+
         // ---- builds ----
         private int SideBuild(OverlayBuild b, int y, int w)
         {
@@ -518,6 +552,7 @@ namespace LoLRandomizer
             if (b.Role.Length > 0) Write(b.Role, _body, Muted, Pad + 52 + Width(b.Champ, _name) + 7, y + 4);
             WriteIn(b.Source, _small, Muted, Pad + 52, y + 22, w - Pad * 2 - 52);
             y += 50;
+            if (b.Variants.Count > 1) y = Variants(b.Variants, y, w);
             if (b.Status.Length > 0) y = ImportBar(b, y, w);
             if (b.Mine.Length > 0)
             {
@@ -547,12 +582,29 @@ namespace LoLRandomizer
                 if (b.Start.Count > 0) Group("Start", b.Start, "", x, y, 28);
                 y += 52;
             }
-            if (b.Core.Count > 0) { Group("Core", b.Core, b.Boots, Pad, y, 28); y += 52; }
+            if (b.Path.Count > 0) { PathGroup(b.Path, b.PathTitle, Pad, y, 28); y += PathHeight(b.Path, 28); }
+            else if (b.Core.Count > 0) { Group("Core", b.Core, b.Boots, Pad, y, 28); y += 52; }
             if (b.Options.Count > 0) { Group("Then pick what fits", b.Options, "", Pad, y, 28); y += 52; }
             if (b.Skills.Count > 0) { MaxOrder(b.Skills, Pad, y); y += 28; }
             if (b.Order.Count >= 6) y = Levels(b.Order, Pad, y, w - Pad * 2);
             Line(Pad, y, w - Pad, Color.FromArgb(24, 255, 255, 255));
             return y + 6;
+        }
+
+        // The builds of other styles, side by side: the chosen one in gold. A click takes that one.
+        private int Variants(List<OverlayTab> list, int y, int w)
+        {
+            const int gap = 5, h = 24;
+            float cell = (w - Pad * 2 + gap) / (float)list.Count;
+            for (int i = 0; i < list.Count; i++)
+            {
+                float x = Pad + i * cell;
+                Fill(list[i].On ? Color.FromArgb(60, Gold) : Color.FromArgb(14, 255, 255, 255), x, y, cell - gap, h, 4);
+                float tw = Math.Min(Width(list[i].Label, _body), cell - gap - 8);
+                WriteIn(list[i].Label, _body, list[i].On ? Text : Muted, x + (cell - gap - tw) / 2, y + 4, tw + 2);
+                _spots.Add(new OverlaySpot { Area = new RectangleF(x, y, cell, h), Action = "variant", Value = list[i].Id });
+            }
+            return y + h + 8;
         }
 
         // The import button; once it is done it says so in green, and can still be pressed.
@@ -572,9 +624,19 @@ namespace LoLRandomizer
         {
             int y = HeaderH + 8;
             float x = Pad;
-            if (b.Core.Count > 0) x = Group("Core", b.Core, b.Boots, x, y, 24) + 14;
-            if (b.Options.Count > 0) Group("Then pick what fits", b.Options, "", x, y, 24);
-            if (b.Core.Count + b.Options.Count > 0) y += 49;
+            if (b.Path.Count > 0)
+            {
+                // The path takes the row of the core items; what fits comes under it.
+                PathGroup(b.Path, b.PathTitle, x, y, 24);
+                y += PathHeight(b.Path, 24) - 3;
+                if (b.Options.Count > 0) { Group("Then pick what fits", b.Options, "", x, y, 24); y += 49; }
+            }
+            else
+            {
+                if (b.Core.Count > 0) x = Group("Core", b.Core, b.Boots, x, y, 24) + 14;
+                if (b.Options.Count > 0) Group("Then pick what fits", b.Options, "", x, y, 24);
+                if (b.Core.Count + b.Options.Count > 0) y += 49;
+            }
             if (b.Order.Count >= 6) y = Levels(b.Order, Pad, y, SmallWidth - Pad * 2);
             else if (b.Skills.Count > 0) { MaxOrder(b.Skills, Pad, y); y += 28; }
             return y + 4;
@@ -584,14 +646,15 @@ namespace LoLRandomizer
         {
             float x = Pad;
             if (b.Start.Count > 0) x = Group("Start", b.Start, "", x, y, 28) + 20;
-            if (b.Core.Count > 0) x = Group("Core", b.Core, b.Boots, x, y, 28) + 20;
+            if (b.Path.Count > 0) x = PathGroup(b.Path, b.PathTitle, x, y, 28) + 20;
+            else if (b.Core.Count > 0) x = Group("Core", b.Core, b.Boots, x, y, 28) + 20;
             if (b.Options.Count > 0) Group("Then pick what fits", b.Options, "", x, y, 28);
             if (b.Skills.Count > 0)
             {
                 float room = Width("Max", _body) + 6 + b.Skills.Count * 24 + (b.Skills.Count - 1) * 12;
                 MaxOrder(b.Skills, w - Pad - room, y + 20);
             }
-            if (b.HasItems) y += 54;
+            if (b.HasItems) y += Math.Max(54, PathHeight(b.Path, 28) + 2);
             if (b.Order.Count >= 6) y = Levels(b.Order, Pad, y, w - Pad * 2);
             return y;
         }
@@ -641,6 +704,49 @@ namespace LoLRandomizer
             if (first.Length > 0) { Icon(first, x, y + 17, size, 3, GoldLine); x += size + 4; }
             foreach (var u in icons) { Icon(u, x, y + 17, size, 3, GoldLine); x += size + 4; }
             return Math.Max(x - 4, start + Width(label, _small));
+        }
+
+        // The build path: numbered items in the order to buy them, each with what it is built from under it.
+        private const int PartSize = 14, PartGap = 2, StepGap = 14;
+
+        private static float StepWidth(OverlayStep step, int size)
+        {
+            return Math.Max(size, step.Parts.Count * (PartSize + PartGap) - PartGap);
+        }
+
+        private static int PathHeight(List<OverlayStep> path, int size)
+        {
+            if (path.Count == 0) return 0;
+            bool parts = path.Exists(p => p.Parts.Count > 0);
+            return 17 + size + (parts ? 3 + PartSize : 0) + 7;
+        }
+
+        private float PathGroup(List<OverlayStep> path, string title, float x, float y, int size)
+        {
+            if (string.IsNullOrEmpty(title)) title = "Build path";
+            Write(title, _small, title == "Build path" ? Muted : Gold, x, y);
+            float start = x;
+            for (int i = 0; i < path.Count; i++)
+            {
+                var step = path[i];
+                float sw = StepWidth(step, size), ix = x + (sw - size) / 2;
+                Icon(step.Icon, ix, y + 17, size, 3, GoldLine);
+                // Its number in the corner.
+                string n = (i + 1).ToString();
+                float nw = Width(n, _tag) + 6;
+                Fill(Color.FromArgb(230, 6, 11, 18), ix - 2, y + 15, nw, 13, 3);
+                Write(n, _tag, Gold, ix + 1, y + 15);
+                float px = x + (sw - (step.Parts.Count * (PartSize + PartGap) - PartGap)) / 2;
+                foreach (var u in step.Parts) { Icon(u, px, y + 17 + size + 3, PartSize, 2, Color.Empty); px += PartSize + PartGap; }
+                x += sw;
+                if (i < path.Count - 1)
+                {
+                    float cy = y + 17 + size / 2f, cx = x + StepGap / 2f - 2;
+                    using (var p = new Pen(Muted, 1.4f)) _g.DrawLines(p, new[] { new PointF(cx, cy - 3.5f), new PointF(cx + 3.5f, cy), new PointF(cx, cy + 3.5f) });
+                    x += StepGap;
+                }
+            }
+            return Math.Max(x, start + Width(title, _small));
         }
 
         private void MaxOrder(List<string> skills, float x, float y)

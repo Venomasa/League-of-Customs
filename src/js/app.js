@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.9";
+const APP_VERSION = "v0.9.0";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -781,6 +781,7 @@ function loadCachedDynamicLolData() {
 
 function syncLiveItemsIntoPool(itemsObj) {
   if (!itemsObj || typeof itemsObj !== "object") return;
+  if (typeof lolRememberRecipes === "function") lolRememberRecipes(itemsObj); // the build path in the overlay
 
   // 1. Filter out any items in LOL_DATA.items that have been removed or disabled in the store
 

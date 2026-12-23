@@ -112,7 +112,11 @@ function scoutRoles(games, playing) {
   if (own.length >= MIN_ROLE_GAMES) {
     const sum = (key) => own.reduce((s, g) => s + (Number(g[key]) || 0), 0);
     const minutes = sum("d") / 60;
-    out.averages = { games: own.length, cs: sum("cs") / minutes, dmg: sum("dm") / minutes, vis: sum("vs") / minutes, deaths: (sum("de") / minutes) * 30 };
+    // Games from OP.GG have no vision score: vision is over the games that have one.
+    const seen = own.filter((g) => g.vs != null);
+    const visMinutes = seen.reduce((s, g) => s + (Number(g.d) || 0), 0) / 60;
+    const vis = seen.length >= MIN_ROLE_GAMES ? seen.reduce((s, g) => s + (Number(g.vs) || 0), 0) / visMinutes : null;
+    out.averages = { games: own.length, cs: sum("cs") / minutes, dmg: sum("dm") / minutes, vis, deaths: (sum("de") / minutes) * 30 };
   }
   return out;
 }
@@ -125,16 +129,19 @@ function scoutStyle(a) {
   const list = [
     { over: v.cs / base.cs / 1.2, cls: "style", label: "HIGH CS", title: `${v.cs.toFixed(1)} CS per minute, ${about}${base.cs}` },
     { over: v.dmg / base.dmg / 1.3, cls: "style", label: "HIGH DAMAGE", title: `${Math.round(v.dmg)} damage to champions per minute, ${about}${base.dmg}` },
-    { over: v.vis / base.vis / 1.35, cls: "style", label: "HIGH VISION", title: `${v.vis.toFixed(1)} vision score per minute, ${about}${base.vis}` },
+    v.vis == null ? null : { over: v.vis / base.vis / 1.35, cls: "style", label: "HIGH VISION", title: `${v.vis.toFixed(1)} vision score per minute, ${about}${base.vis}` },
     { over: base.deaths / Math.max(0.1, v.deaths) / 1.35, cls: "style", label: "FEW DEATHS", title: `${v.deaths.toFixed(1)} deaths in 30 minutes, ${about}${base.deaths}` },
     { over: v.deaths / base.deaths / 1.35, cls: "deaths", label: "MANY DEATHS", title: `${v.deaths.toFixed(1)} deaths in 30 minutes, ${about}${base.deaths}` },
   ];
   if (a.role === "support") list.shift(); // supports leave the CS to others
-  return list.filter((t) => t.over >= 1).sort((x, y) => y.over - x.over).slice(0, 2);
+  return list.filter((t) => t && t.over >= 1).sort((x, y) => y.over - x.over).slice(0, 2);
 }
 
 // At least this many comparable games, otherwise fall back to every queue.
 const MIN_QUEUE_SAMPLE = 6;
+// Everybody is measured over the same number of games, so their win rates can be compared: the client gives
+// about 20 recent games of other players, and 50 of yours.
+const SCOUT_GAMES = 20;
 
 function analyzeScout(games, championId, mastery, queueId, playing) {
   const all = (games || []).filter((g) => !isScoutRemake(g)).sort((a, b) => Number(b.t) - Number(a.t));
@@ -149,6 +156,7 @@ function analyzeScout(games, championId, mastery, queueId, playing) {
       break;
     }
   }
+  valid = valid.slice(0, SCOUT_GAMES); // newest first
   const n = valid.length;
   const out = {
     scope,
@@ -346,7 +354,10 @@ function askForScouting() {
     if (SCOUT_STATE.retryAt[pu]) return now >= SCOUT_STATE.retryAt[pu];
     return !d || now - d.fetchedAt > SCOUT_TTL_MS;
   });
-  const next = Math.min(...here.filter((pu) => !want.includes(pu) && SCOUT_STATE.retryAt[pu]).map((pu) => SCOUT_STATE.retryAt[pu]));
+  // Also when what is here gets old: a quiet lobby sends no event, and right after a game the client may have
+  // listed only the last game or two.
+  const dueAt = (pu) => SCOUT_STATE.retryAt[pu] || (SCOUT_STATE.data[pu] ? SCOUT_STATE.data[pu].fetchedAt + SCOUT_TTL_MS : 0);
+  const next = Math.min(...here.filter((pu) => !want.includes(pu) && dueAt(pu)).map(dueAt));
   if (Number.isFinite(next)) SCOUT_STATE.timer = setTimeout(askForScouting, Math.max(250, next - now));
   if (!want.length) return;
   want.forEach((pu) => SCOUT_STATE.pending.add(pu));
@@ -402,6 +413,11 @@ function handleScoutMessage(data) {
       games: p.games || [],
       platformId: p.platformId || null,
       mastery: p.mastery || null,
+      filtered: Number(p.filtered) || 0, // recent games there were, all of them customs, ARAM: Mayhem or Brawl
+      // From OP.GG: this season's solo and flex record with losses, and last season's rank. An answer without
+      // OP.GG (it was slow) keeps what came before.
+      ranked: p.ranked || (old && old.ranked) || null,
+      lastSeason: p.lastSeason || (old && old.lastSeason) || null,
       error: p.error || null,
       failed,
       fetchedAt: now,
@@ -428,7 +444,11 @@ function renderScoutRowHtml(puuid) {
   if (d.error && !(d.games || []).length) return `<span class="scout-muted" title="${escapeHtml(d.error)}">Match history not loaded</span>`;
   const champId = SCOUT_STATE.champOf[puuid] || 0;
   const a = analyzeScout(d.games, champId, d.mastery, SCOUT_STATE.queueId, SCOUT_STATE.roleOf[puuid]);
-  if (!a.games) return `<span class="scout-muted">No recent games</span>`;
+  if (!a.games) {
+    return d.filtered
+      ? `<span class="scout-muted" title="The League client shows about 20 recent games of other players, and these were all customs, ARAM: Mayhem or Brawl, which are not counted">Only customs / Mayhem lately (${d.filtered} games)</span>`
+      : `<span class="scout-muted">No recent games</span>`;
+  }
 
   const parts = [];
   if (champId) {
@@ -439,7 +459,7 @@ function renderScoutRowHtml(puuid) {
     );
   }
   parts.push(`<span class="scout-stat" title="Last ${a.games} ${a.scope === "All" ? "games (all queues)" : a.scope + " games"}, remakes excluded">${a.scope === "All" ? "Recent" : escapeHtml(a.scope)}: <b class="${winRateTone(a.winRate * 100, a.games)}">${pctScout(a.winRate)}</b> (${a.wins}W ${a.games - a.wins}L)</span>`);
-  if (a.averages) parts.push(`<span class="scout-stat" title="Average of ${a.averages.games} games as ${a.role}">${a.role === "support" ? `Vision: <b>${a.averages.vis.toFixed(1)}</b>/min` : `CS: <b>${a.averages.cs.toFixed(1)}</b>/min`}</span>`);
+  if (a.averages) parts.push(`<span class="scout-stat" title="Average of ${a.averages.games} games as ${a.role}">${a.role === "support" && a.averages.vis != null ? `Vision: <b>${a.averages.vis.toFixed(1)}</b>/min` : `CS: <b>${a.averages.cs.toFixed(1)}</b>/min`}</span>`);
   if (a.masteryPoints) parts.push(`<span class="scout-stat" title="Champion mastery points">${(a.masteryPoints / 1000).toFixed(a.masteryPoints >= 100000 ? 0 : 1)}k pts</span>`);
 
   const group = SCOUT_STATE.premadeOf[puuid];
@@ -474,5 +494,5 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { scoutRoles, scoutStyle, analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform, queueGroupFor };
+  module.exports = { SCOUT_GAMES, scoutRoles, scoutStyle, analyzeScout, detectPremades, scoutTags, scoutRegionFromPlatform, queueGroupFor };
 }

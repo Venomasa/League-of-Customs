@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Drawing;
 using System.Web.Script.Serialization;
 
@@ -12,6 +13,7 @@ namespace LoLRandomizer
     {
         public string Champ = "", Name = "", Rank = "", Icon = "", Crest = "", Role = "", ChampKda = "", Form = "";
         public string Season = "", Average = "", Mastery = ""; // ranked games this season, per minute numbers, points on this champion
+        public string Note = ""; // instead of the record: an enemy pick in champion select, whose player the game hides
         public bool IsMe, Hidden, Loading;
         public int Games, ChampGames;
         public int WinRate = -1, ChampWinRate = -1;
@@ -37,10 +39,16 @@ namespace LoLRandomizer
         public List<string> Runes = new List<string>(), Second = new List<string>(), Shards = new List<string>();
         public List<string> Spells = new List<string>(), Start = new List<string>(), Core = new List<string>(), Options = new List<string>();
         public List<string> Skills = new List<string>(), Order = new List<string>();
+        public List<OverlayTab> Variants = new List<OverlayTab>(); // builds of other styles to choose from, in champion select
+        public List<OverlayStep> Path = new List<OverlayStep>(); // the order to buy in, with what each item is built from
+        public string PathTitle = ""; // "Build path · vs AP, heal" when the enemy picks changed it
         public string Mine = "";    // the player's own record on the pick
         public int MineRate = -1, MineGames;
         public bool HasItems { get { return Start.Count + Core.Count + Options.Count + Skills.Count > 0; } }
     }
+
+    // One item of the build path and the items it is built from.
+    internal class OverlayStep { public string Icon = ""; public List<string> Parts = new List<string>(); }
 
     // A tab, or with an Icon a lane to choose. On: the open one.
     internal class OverlayTab { public string Id = "", Label = "", Icon = ""; public bool On; }
@@ -110,7 +118,7 @@ namespace LoLRandomizer
             foreach (var d in Objects(root, "lists", 3))
             {
                 var list = new OverlayList { Title = Str(d, "title", 40), Head = Strings(d, "head", 3, 8) };
-                foreach (var r in Objects(d, "rows", 16))
+                foreach (var r in Objects(d, "rows", 24)) // tier list: 20, and your pick from further down
                     list.Rows.Add(new OverlayLine {
                         Icon = Str(r, "icon", 300), Name = Str(r, "name", 18), Badge = Str(r, "badge", 3), BadgeColor = ColorOf(r, "color"), Number = Num(r, "n", 0),
                         Rate = Num(r, "rate", -1), Here = Flag(r, "here"), Me = Flag(r, "me"), Cells = Cells(r)
@@ -141,6 +149,7 @@ namespace LoLRandomizer
                 yield return b.Icon; yield return b.Tree; yield return b.Boots;
                 foreach (var list in new[] { b.Runes, b.Second, b.Shards, b.Spells, b.Start, b.Core, b.Options })
                     foreach (var u in list) yield return u;
+                foreach (var step in b.Path) { yield return step.Icon; foreach (var u in step.Parts) yield return u; }
             }
         }
 
@@ -154,7 +163,10 @@ namespace LoLRandomizer
                 Runes = Strings(b, "runes", 4, 300), Second = Strings(b, "second", 2, 300), Shards = Strings(b, "shards", 3, 300),
                 Spells = Strings(b, "spells", 2, 300), Start = Strings(b, "start", 3, 300), Core = Strings(b, "core", 4, 300),
                 Options = Strings(b, "options", 5, 300), Skills = Strings(b, "skills", 3, 1), Order = Strings(b, "order", 18, 1),
-                Mine = Str(b, "mine", 50), MineRate = Num(b, "mineRate", -1), MineGames = Math.Max(0, Num(b, "mineGames", 0))
+                Mine = Str(b, "mine", 50), MineRate = Num(b, "mineRate", -1), MineGames = Math.Max(0, Num(b, "mineGames", 0)),
+                Variants = TabList(b, "variants"),
+                PathTitle = Str(b, "pathTitle", 60),
+                Path = Objects(b, "path", 5).Select(d => new OverlayStep { Icon = Str(d, "icon", 300), Parts = Strings(d, "parts", 3, 300) }).Where(x => x.Icon.Length > 0).ToList()
             };
         }
 
@@ -174,7 +186,7 @@ namespace LoLRandomizer
         private static List<OverlayTab> TabList(Dictionary<string, object> root, string key)
         {
             var result = new List<OverlayTab>();
-            foreach (var d in Objects(root, key, 5)) result.Add(new OverlayTab { Id = Str(d, "id", 12), Label = Str(d, "label", 12), Icon = Str(d, "icon", 300), On = Flag(d, "on") });
+            foreach (var d in Objects(root, key, 5)) result.Add(new OverlayTab { Id = Str(d, "id", 12), Label = Str(d, "label", 24), Icon = Str(d, "icon", 300), On = Flag(d, "on") });
             return result;
         }
 
@@ -221,7 +233,7 @@ namespace LoLRandomizer
                     Games = Math.Max(0, Num(d, "games", 0)), ChampGames = Math.Max(0, Num(d, "champGames", 0)),
                     WinRate = Num(d, "wr", -1), ChampWinRate = Num(d, "champWr", -1), ChampKda = Str(d, "champKda", 6),
                     Form = Str(d, "form", 10), Mains = Strings(d, "mains", 3, 300),
-                    Season = Str(d, "season", 24), Average = Str(d, "average", 18), Mastery = Str(d, "mastery", 16),
+                    Season = Str(d, "season", 64), Note = Str(d, "note", 80), Average = Str(d, "average", 18), Mastery = Str(d, "mastery", 16),
                     Roles = Strings(d, "roles", 2, 300), Spells = Strings(d, "spells", 2, 300), Runes = Strings(d, "runes", 2, 300)
                 };
                 var tags = d.ContainsKey("tags") ? d["tags"] as ArrayList : null;

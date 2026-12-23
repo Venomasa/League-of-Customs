@@ -2,6 +2,36 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [Unreleased]
+
+## [v0.9.0] — 2026-12-23
+
+### New
+- **Build path** in the overlay, in game and in champion select: the order to buy in (first core item, boots, then the rest), numbered, with the items each one is built from under it.
+- **More than one build to choose from.** A champion built another way in another lane gets a button for that build too: Malphite "Tank" and "AP · Mid", Varus "On-hit" and its other lanes. In the app and in the champion select overlay; the build chosen is the one imported (and imported by itself on lock-in when that is on). From OP.GG's numbers of the current patch, so a new way to play shows up once enough players build it; a build of the same style as one already there is left out.
+- **Enemies are read by what they really build:** their finished items in game (as the scoreboard shows them), else their keystone on the loading screen (Grasp, Aftershock, Guardian: tank; Comet or Aery on a champion Riot calls physical: AP), else Riot's label for the champion. A tank Malphite or an AP Varus now changes the damage split and the items suggested against their team. Item stats come from Riot's item list of the patch.
+- **The in-game build path follows the enemy picks:** the boots most built against your lane opponent, and up to two items for their team (healing, tanks, physical or magic damage) right after the first item. Its title says why, for example "Build path · vs Yasuo, AP, heal".
+- **Champion select, Team tab: the enemy picks too**, each with its likely lane, its win rate this patch and yours against it. Nothing about the players: the game hides them until the loading screen, and the app never looks them up.
+- **In game both teams go top, jungle, mid, ADC, support**, so each player is across from his lane opponent (by the lane the game gives, else by champion and spells).
+- **Recent games of lobby players from two sources:** the League client gives about 20 games of another player, sometimes only one or two right after a game, sometimes none. The newest games now come from the client and older ones from OP.GG (20 per player), counted once when both have a game; the games seen are also kept, so a player's numbers no longer drop back after a game. On a live lobby: 7, 10 and 5 games became 25, 21 and 20. The client's games show at once (about 2 s for a lobby) and OP.GG's fill in each player as they come, so one slow answer no longer holds the others back.
+- **Ranked record of every player, and last season's rank:** the client gives no losses for other players ("183 ranked wins"); OP.GG's record is used then ("56% of 321 ranked"), with the rank of last season after it when there is room ("· last season Silver I"). When the client does not answer for a rank, OP.GG's is shown instead of "Rank ?".
+
+### Fixed
+- **Locking the overlay in game:** a quick press of a key with Ctrl/Alt/Shift could be missed, and with Ctrl+X to hide and Ctrl+Alt+X to move the move key could hide the overlay instead. While moving there is now a **Lock** button in the title bar, and a right click locks it too.
+- **Current Lobby:** some players showed no games. The League client often fails its first answer for a player: it is now asked a second time at once. Players whose last games (the client shows about 20 of somebody else's) were all customs, ARAM: Mayhem or Brawl now say so ("Only customs / Mayhem lately"), instead of an empty card.
+- **In game, players no longer flip to "Rank ?" and "No recent games found"** and back, a different player at every check (seen in a live game: Kalista, then Tryndamere). The client's game session leaves the names empty now, so players were matched by a name lookup that failed now and then; they are now matched by their Riot ID asked by puuid, remembered for the whole game, and a player known a moment ago keeps his data when one check misses him.
+- **The overlay no longer takes clicks meant for the game:** in a live game, passing over its title bar at the top of the screen (moving the camera, clicking to walk) landed on the overlay every few seconds. It now takes clicks only when the mouse rests on the bar, never on the top row of the screen.
+- **Matchups keeps "Good against" and "Hard against"** under your win rate against their picks, instead of hiding them.
+- **Champion select, Team tab:** a third line for each teammate with his ranked record, last season's rank and main roles; before, champion select had no room for it at all. "0 of 17 games" now reads "Not in last 17".
+- **Matchups:** "Your win rate in lane against their picks", since picks usually played in another lane have no numbers there.
+- **Win rates over the same number of games:** every player's recent win rate is now over his last 20 games (fewer only if he has fewer), so two players can be compared. Before, one could be over 25 games and the next over 38.
+- **Your ranked record was missing** next to your rank when "50% of 221 ranked" did not fit beside your champions; it now shortens to "50% of 221" or "50%". The client does not tell the losses of other players, so theirs stays "N ranked wins".
+- **Players loading again and again, ranks missing now and then:** name and rank of each player are kept for a few minutes instead of being asked for all ten players at every scan; when the client does not answer in time, what was known shortly before is shown instead of "Rank ?". A slow player is no longer left out of his team in game.
+- In game, players are read by their Riot ID as well, as newer game versions name them; an empty name made a player look hidden by Riot.
+- **Tier list** in the overlay shows the first 20 champions of the lane instead of 12.
+- **Locked overlay in game** can no longer be dragged by its title bar or tabs; only the move key moves it.
+- **Loading screen:** the other team often had no data. Players seen in a custom lobby were forgotten in champion select, where a blind pick shows no other team. They are now kept until the game is over, and all ten players are looked up at once instead of one after the other.
+
 ## [v0.8.9] — 2026-12-23
 
 ### New

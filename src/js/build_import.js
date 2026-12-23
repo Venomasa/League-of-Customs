@@ -16,7 +16,10 @@ const BUILD_STATE = {
   gameMode: null, // what is really played, from lolMode()
   none: "", // why there is no build in this mode
   locked: false,
-  build: null,
+  build: null, // the build in use: one of variants
+  variants: [], // [{ lane, build }]: the champion's build in your lane first, then those of other lanes it is played in
+  variant: 0,
+  askedVariants: [],
   loading: false,
   error: null,
   requestId: 0,
@@ -221,7 +224,13 @@ function buildFromOpgg(root) {
       .slice(0, 3)
       .map((c) => ({ id: Number(c.champion_id), rate: Math.round(Number(c.my_win_rate) * 100), games: Number(c.play) || 0 }));
 
+  // Where the champion is played: [{ lane, games, share }], for builds of other styles (AP Malphite in mid).
+  const lanes = ((data.summary && data.summary.positions) || [])
+    .map((x) => ({ lane: pgRole(String(x.name || "").toLowerCase()), games: Number((x.stats || {}).play) || 0, share: Number((x.stats || {}).role_rate) || 0 }))
+    .filter((x) => x.lane);
+
   return {
+    lanes,
     good: counters(data.strong_counters),
     bad: counters(data.weak_counters),
     games: avg.play || 0,
@@ -304,6 +313,7 @@ function resetBuildState() {
   BUILD_STATE.none = "";
   BUILD_STATE.locked = false;
   BUILD_STATE.build = null;
+  Object.assign(BUILD_STATE, { variants: [], variant: 0, askedVariants: [] });
   BUILD_STATE.error = null;
   BUILD_STATE.importedFor = null;
   BUILD_STATE.importStatus = "";
@@ -317,7 +327,8 @@ function resetBuildState() {
 }
 
 function buildStateKey() {
-  return `${BUILD_STATE.champKey}|${BUILD_STATE.position}|${BUILD_STATE.mode}`;
+  const v = BUILD_STATE.variants[BUILD_STATE.variant];
+  return `${BUILD_STATE.champKey}|${BUILD_STATE.position}|${BUILD_STATE.mode}${BUILD_STATE.variant && v ? `|${v.lane}` : ""}`;
 }
 
 function handleMyChampSelect(data) {
@@ -392,6 +403,7 @@ function fetchChampionBuild() {
   if (!BUILD_STATE.champKey) return;
   clearTimeout(BUILD_STATE.retryTimer);
   BUILD_STATE.build = null;
+  Object.assign(BUILD_STATE, { variants: [], variant: 0, askedVariants: [] });
   BUILD_STATE.error = null;
   BUILD_STATE.loading = true;
   BUILD_STATE.requestId++;
@@ -413,6 +425,10 @@ function fetchChampionBuild() {
 
 function handleChampionBuild(data) {
   if (!data || Number(data.requestId) !== BUILD_STATE.requestId) return; // stale answer
+  if (data.position !== (BUILD_STATE.lane || BUILD_STATE.position) && BUILD_STATE.askedVariants.includes(data.position)) {
+    handleBuildVariant(data);
+    return;
+  }
   BUILD_STATE.loading = false;
   if (!data.ok) {
     BUILD_STATE.error = data.error || "Could not load build.";
@@ -426,6 +442,7 @@ function handleChampionBuild(data) {
     BUILD_STATE.error = null;
     BUILD_STATE.tries = 0;
     BUILD_STATE.savedDays = data.savedDays === undefined ? null : Number(data.savedDays);
+    askBuildVariants();
   } catch (e) {
     // An unusual lane has no numbers: take the champion's usual one instead.
     const usual = lcuToOpggPosition("", lolChampionById(BUILD_STATE.champId));
@@ -439,6 +456,84 @@ function handleChampionBuild(data) {
     BUILD_STATE.tries++;
     scheduleBuildRetry();
   }
+  renderBuildPanel();
+  maybeAutoImport();
+}
+
+// ---------------------------------------------------------------------------
+// Builds of other styles. OP.GG gives one build per champion and lane, but a champion played in more than
+// one lane is often built another way there: Malphite tank in top, AP in mid. Each lane with enough games
+// is asked for; a build like one already there is left out (buildChoices). All from OP.GG's numbers of the
+// current patch, so a new way to play shows up by itself once enough players build it.
+// ---------------------------------------------------------------------------
+const VARIANT_MIN_GAMES = 1000, VARIANT_MIN_SHARE = 0.04;
+
+function askBuildVariants() {
+  const b = BUILD_STATE.build, main = BUILD_STATE.lane || BUILD_STATE.position;
+  Object.assign(BUILD_STATE, { variants: [{ lane: main, build: b }], variant: 0, askedVariants: [] });
+  if (BUILD_STATE.mode !== "ranked" || !b) return;
+  (b.lanes || []).filter((l) => l.lane !== main && l.games >= VARIANT_MIN_GAMES && l.share >= VARIANT_MIN_SHARE).slice(0, 3).forEach((l) => {
+    BUILD_STATE.askedVariants.push(l.lane);
+    try {
+      window.chrome.webview.postMessage("get-champion-build:" + JSON.stringify({ requestId: BUILD_STATE.requestId, champion: BUILD_STATE.champKey, position: l.lane, mode: BUILD_STATE.mode }));
+    } catch (e) {} // no bridge: the one build is enough
+  });
+}
+
+function handleBuildVariant(data) {
+  if (!data.ok || BUILD_STATE.variants.some((v) => v.lane === data.position)) return;
+  try {
+    BUILD_STATE.variants.push({ lane: data.position, build: buildFromOpgg(parseOpggToolText(data.text)) });
+  } catch (e) {
+    return; // no numbers for that lane
+  }
+  renderBuildPanel();
+}
+
+// AP, Tank, Crit... by the stats of its core items, from Riot's item list.
+function buildStyle(b, facts) {
+  const items = facts && b ? (b.core || []).map((id) => facts[id]).filter(Boolean) : [];
+  if (!items.length) return "";
+  const n = (k) => items.filter((x) => x[k]).length;
+  const tank = items.filter((x) => !x.ap && !x.ad && (x.armor || x.mr || x.hp)).length;
+  if (n("ap") >= 2) return "AP";
+  if (tank >= 2) return "Tank";
+  if (n("crit") >= 2) return "Crit";
+  if (n("leth") >= 2) return "Lethality";
+  if (n("as") >= 2) return "On-hit";
+  if (n("ad") >= 2) return n("hp") >= 2 ? "Bruiser" : "AD";
+  return "Mixed";
+}
+
+// The builds to choose from: [{ index, label, title, on }], empty when there is only one. A build of the same
+// style as one before it, or with two of the same core items, is left out.
+function buildChoices() {
+  const facts = BUILD_STATE.variants.length > 1 ? itemFacts() : null;
+  const kept = [];
+  // Your lane first, then the others by how many play them: the order answers come in does not count.
+  const order = BUILD_STATE.variants.map((v, index) => ({ v, index }));
+  order.slice(1).sort((a, b) => (Number(b.v.build.games) || 0) - (Number(a.v.build.games) || 0)).forEach((x, i) => (order[i + 1] = x));
+  order.forEach(({ v, index }) => {
+    const style = buildStyle(v.build, facts), core = (v.build.core || []).map(Number);
+    const same = kept.some((k) => (style && k.style === style) || k.core.filter((id) => core.includes(id)).length >= 2);
+    if (same && index !== BUILD_STATE.variant) return;
+    const lane = POSITION_LABELS[v.lane] || v.lane;
+    kept.push({
+      index, style, core,
+      label: index === 0 ? style || "Popular" : `${style || "Other"} · ${lane}`,
+      title: `${index === 0 ? "The usual build" : `How ${lane} players build it`}, ${Number(v.build.games || 0).toLocaleString("en-US")} games`,
+      on: index === BUILD_STATE.variant,
+    });
+  });
+  return kept.length > 1 ? kept.map(({ index, label, title, on }) => ({ index, label, title, on })) : [];
+}
+
+// A build chosen from buildChoices. Locked in with import on lock-in switched on, it is imported too.
+function chooseBuildVariant(index) {
+  const v = BUILD_STATE.variants[index];
+  if (!v || index === BUILD_STATE.variant) return;
+  BUILD_STATE.variant = index;
+  BUILD_STATE.build = v.build;
   renderBuildPanel();
   maybeAutoImport();
 }
@@ -633,10 +728,18 @@ function renderBuildPanel() {
         <button class="btn btn-primary btn-sm" onclick="importCurrentBuild(false)" ${!b || BUILD_STATE.importing ? "disabled" : ""}>IMPORT BUILD</button>
       </div>
     </div>
-    ${picks}${body}`);
+    ${picks}${buildChoicesHtml()}${body}`);
+}
+
+function buildChoicesHtml() {
+  const list = BUILD_STATE.build ? buildChoices() : [];
+  if (!list.length) return "";
+  return `<div class="bi-variants"><span class="bi-sub">Builds</span>${list
+    .map((c) => `<button class="bi-variant${c.on ? " on" : ""}" title="${escapeHtml(c.title)}" onclick="chooseBuildVariant(${c.index})">${escapeHtml(c.label)}</button>`)
+    .join("")}</div>`;
 }
 if (typeof window !== "undefined") {
-  Object.assign(window, { importCurrentBuild, fetchChampionBuild, resetBuildState });
+  Object.assign(window, { importCurrentBuild, fetchChampionBuild, resetBuildState, chooseBuildVariant });
 }
 
 // Node test hook (ignored in the app)

@@ -92,7 +92,7 @@ function renderOverlaySettings() {
   const controls =
     ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow, hide it with the X and open its tabs. Clicks go through the rest of it to the game.",
       APP_SETTINGS.overlayMouse !== false, "setOverlaySetting('overlayMouse', this.checked)") +
-    ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey") +
+    ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again (or click Lock) to lock", "overlayMoveKey") +
     ovsToggle("Run the app as administrator", "Only needed when League runs as administrator: Windows then keeps the keys from other apps. Windows asks you each time the app opens.",
       OVERLAY_KEYS.always, "setRunAsAdmin(this.checked)");
   const card = (html) => `<div class="stg-card">${html}</div>`;
@@ -230,6 +230,7 @@ function overlayExampleModel(view, tab) {
     });
     model.build = overlayBuild(view, { enemies: view === "game" ? [{ championId: 157 }] : [] });
     if (model.build && view === "game" && show("lane")) model.build.lane = { me: lolChampionIconUrl(166), foe: lolChampionIconUrl(157), name: "Yasuo", rate: 42, games: "3,120 games" };
+    if (view === "select") model.details = show("season");
     if (model.build && view === "select" && show("matchups")) model.build.picks = [{ icon: lolChampionIconUrl(157), rate: 42 }, { icon: lolChampionIconUrl(99), rate: 52 }];
   } finally {
     Object.assign(BUILD_STATE, saved);

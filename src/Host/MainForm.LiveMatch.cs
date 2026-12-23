@@ -205,6 +205,8 @@ namespace LoLRandomizer
                 }
                 catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
+                if (phase == "None" || phase == "EndOfGame" || phase == "PreEndOfGame" || phase == "WaitingForStats") ForgetShown();
+
                 if (phase == "InProgress" || phase == "GameStart" || phase == "Reconnect")
                 {
                     var liveData = TryGetLiveClientData(lcuPort, auth, currentPuuid, serializer);
@@ -315,7 +317,56 @@ namespace LoLRandomizer
             return false;
         }
 
+        // Name and rank of each player, kept for a while. Every scan of a lobby, champion select or game used to
+        // ask the client again for all ten players; while a game loads it is slow to answer, and a player whose
+        // answer came late showed "Rank ?" or was loaded again, then the next scan had him back.
+        private static readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>> _intelCache =
+            new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>>();
+        private const double IntelFreshMinutes = 3, IntelKeepMinutes = 30;
+
         private static Dictionary<string, object> ResolvePlayerIntel(string lcuPort, string auth, string puuid, string summonerId, string knownName, string championName, int championId, string teamId, string currentPuuid, string role, JavaScriptSerializer serializer)
+        {
+            KeyValuePair<DateTime, Dictionary<string, object>> hit = default(KeyValuePair<DateTime, Dictionary<string, object>>);
+            bool cached = false;
+            if (!string.IsNullOrEmpty(puuid))
+                lock (_intelCache) cached = _intelCache.TryGetValue(puuid, out hit);
+            if (cached && (DateTime.UtcNow - hit.Key).TotalMinutes < IntelFreshMinutes)
+                return FromCache(hit.Value, puuid, summonerId, championName, championId, teamId, currentPuuid, role);
+
+            var fresh = ResolvePlayerIntelFresh(lcuPort, auth, puuid, summonerId, knownName, championName, championId, teamId, currentPuuid, role, serializer);
+            string pu = Convert.ToString(fresh["puuid"]);
+            if (pu.Length == 0) return fresh;
+            bool known = fresh["ranksKnown"] is bool && (bool)fresh["ranksKnown"] && Convert.ToString(fresh["gameName"]) != "Summoner";
+            lock (_intelCache)
+            {
+                if (known)
+                {
+                    foreach (string old in _intelCache.Where(p => (DateTime.UtcNow - p.Value.Key).TotalMinutes >= IntelKeepMinutes).Select(p => p.Key).ToList()) _intelCache.Remove(old);
+                    _intelCache[pu] = new KeyValuePair<DateTime, Dictionary<string, object>>(DateTime.UtcNow, new Dictionary<string, object>(fresh));
+                    return fresh;
+                }
+                // No answer this time: what was known a little earlier is better than "Rank ?".
+                if (_intelCache.TryGetValue(pu, out hit) && (DateTime.UtcNow - hit.Key).TotalMinutes < IntelKeepMinutes)
+                    return FromCache(hit.Value, pu, summonerId, championName, championId, teamId, currentPuuid, role);
+            }
+            return fresh;
+        }
+
+        // The player as kept, with what belongs to this lobby or game: team, champion and lane.
+        private static Dictionary<string, object> FromCache(Dictionary<string, object> kept, string puuid, string summonerId, string championName, int championId, string teamId, string currentPuuid, string role)
+        {
+            var p = new Dictionary<string, object>(kept);
+            p["team"] = teamId;
+            p["championId"] = championId;
+            p["champion"] = p["championName"] = championName ?? "";
+            p["role"] = p["assignedPosition"] = role ?? "";
+            if (!string.IsNullOrEmpty(summonerId)) p["summonerId"] = summonerId;
+            p["isBot"] = false;
+            p["isMe"] = !string.IsNullOrEmpty(currentPuuid) && puuid == currentPuuid;
+            return p;
+        }
+
+        private static Dictionary<string, object> ResolvePlayerIntelFresh(string lcuPort, string auth, string puuid, string summonerId, string knownName, string championName, int championId, string teamId, string currentPuuid, string role, JavaScriptSerializer serializer)
         {
             var player = new Dictionary<string, object>();
             string gameName = "";
@@ -564,8 +615,7 @@ namespace LoLRandomizer
                 if (liveDict.ContainsKey("activePlayer") && liveDict["activePlayer"] is Dictionary<string, object>)
                 {
                     var ap = (Dictionary<string, object>)liveDict["activePlayer"];
-                    if (ap.ContainsKey("summonerName") && ap["summonerName"] != null)
-                        activePlayerName = ap["summonerName"].ToString();
+                    activePlayerName = LiveName(ap);
                 }
 
                 // Query LCU gameflow session to build name -> puuid map for accurate ranked stats
@@ -593,8 +643,13 @@ namespace LoLRandomizer
                                         string pName = pm.ContainsKey("summonerName") && pm["summonerName"] != null ? pm["summonerName"].ToString() : "";
                                         string pGameName = pm.ContainsKey("gameName") && pm["gameName"] != null ? pm["gameName"].ToString() : "";
 
+                                        // The session leaves summonerName empty now (seen in a live game: all ten), so
+                                        // the Riot ID is asked for by puuid; remembered for the whole game.
+                                        string pTag = LcuStr(pm, "tagLine");
+                                        if (pGameName.Length == 0 && pPuuid.Length > 0 && LcuStr(pm, "nameVisibilityType") != "HIDDEN")
+                                            GameRiotId(lcuPort, auth, pPuuid, serializer, out pGameName, out pTag);
                                         // Two players can share a name; without the tag neither of them can be told apart.
-                                        foreach (string known in new[] { pName, pGameName, pGameName.Length > 0 ? pGameName + "#" + LcuStr(pm, "tagLine") : "" }.Distinct())
+                                        foreach (string known in new[] { pName, pGameName, pGameName.Length > 0 ? pGameName + "#" + pTag : "" }.Distinct())
                                         {
                                             if (known.Length == 0) continue;
                                             bool shared = nameToPuuid.ContainsKey(known) && nameToPuuid[known] != pPuuid;
@@ -613,9 +668,9 @@ namespace LoLRandomizer
                 foreach (var pObj in allPlayersList)
                 {
                     var p = pObj as Dictionary<string, object>;
-                    if (p != null && p.ContainsKey("summonerName") && p["summonerName"] != null)
+                    if (p != null && LiveName(p).Length > 0)
                     {
-                        if (p["summonerName"].ToString() == activePlayerName && p.ContainsKey("team"))
+                        if (LiveName(p) == activePlayerName && p.ContainsKey("team"))
                         {
                             myTeam = p["team"].ToString();
                             break;
@@ -626,12 +681,11 @@ namespace LoLRandomizer
                 var allies = new List<object>();
                 var enemies = new List<object>();
 
-                foreach (var pObj in allPlayersList)
+                // Each player is looked up at the same time as the others; the order of the game stays.
+                Func<Dictionary<string, object>, Dictionary<string, object>> one = (p) =>
                 {
-                    var p = pObj as Dictionary<string, object>;
-                    if (p == null) continue;
-
-                    string sName = p.ContainsKey("summonerName") && p["summonerName"] != null ? p["summonerName"].ToString() : "Player";
+                    string sName = LiveName(p);
+                    if (sName.Length == 0) sName = "Player";
                     string cleanName = sName.Split('#')[0].Trim();
                     string champName = p.ContainsKey("championName") && p["championName"] != null ? p["championName"].ToString() : "";
                     // championName is in the language of the game; the raw name always ends with the champion's id.
@@ -665,12 +719,14 @@ namespace LoLRandomizer
                     string resolvedSid = "";
                     if (nameToPuuid.ContainsKey(sName)) resolvedPuuid = nameToPuuid[sName];
                     else if (nameToPuuid.ContainsKey(cleanName)) resolvedPuuid = nameToPuuid[cleanName];
+                    // The session did not answer this time: who had this name earlier in the game still has it.
+                    if (resolvedPuuid.Length == 0) resolvedPuuid = RememberedPuuid(sName, cleanName);
 
                     if (nameToSid.ContainsKey(sName)) resolvedSid = nameToSid[sName];
                     else if (nameToSid.ContainsKey(cleanName)) resolvedSid = nameToSid[cleanName];
 
                     if (hiddenByGame || isBot) { resolvedPuuid = ""; resolvedSid = ""; }
-                    var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, resolvedPuuid, resolvedSid, hiddenByGame || isBot ? "" : sName, champName, 0, team, currentPuuid, livePosition, serializer);
+                    var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, resolvedPuuid, resolvedSid, hiddenByGame || isBot ? "" : sName, champName, 0, team, currentPuuid, livePosition, NewSerializer());
                     if (hiddenByGame) MarkHidden(intel);
                     AddLoadout(intel, p);
                     if (isBot)
@@ -687,16 +743,17 @@ namespace LoLRandomizer
                     intel["cs"] = cs;
                     if (sName == activePlayerName) intel["isMe"] = true;
 
-                    if (team == myTeam)
-                    {
-                        intel["teamLabel"] = "Allies";
-                        allies.Add(intel);
-                    }
-                    else
-                    {
-                        intel["teamLabel"] = "Enemies";
-                        enemies.Add(intel);
-                    }
+                    intel["teamLabel"] = team == myTeam ? "Allies" : "Enemies";
+                    return intel;
+                };
+                var tasks = allPlayersList.OfType<Dictionary<string, object>>().Select(p => System.Threading.Tasks.Task.Run(() => one(p))).ToList();
+                // A lookup gives up by itself after a few seconds; a player is never left out of his team for being slow.
+                try { System.Threading.Tasks.Task.WaitAll(tasks.Select(t => (System.Threading.Tasks.Task)t).ToArray(), 20000); }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                foreach (var t in tasks)
+                {
+                    if (t.Status != System.Threading.Tasks.TaskStatus.RanToCompletion || t.Result == null) { AppLog.Warn("lobby", "A player of the game could not be read in time."); continue; }
+                    if (Convert.ToString(t.Result["teamLabel"]) == "Allies") allies.Add(t.Result); else enemies.Add(t.Result);
                 }
 
                 string gameMode = "Live Game";
@@ -740,6 +797,69 @@ namespace LoLRandomizer
         // knows all ten players but not who hides their name, so nobody else is looked up before the game lists them.
         private static volatile HashSet<string> _shownPlayers = new HashSet<string>();
 
+        // Champion select of a blind or custom game shows no other team, and must not make the loading screen
+        // forget the players the lobby showed: the names seen stay until the game is over.
+        private static void RememberShown(HashSet<string> shown)
+        {
+            var all = new HashSet<string>(_shownPlayers);
+            all.UnionWith(shown);
+            _shownPlayers = all;
+        }
+
+        private static void ForgetShown()
+        {
+            if (_shownPlayers.Count > 0) _shownPlayers = new HashSet<string>();
+            lock (_gameNames) _gameNames.Clear();
+        }
+
+        // Riot ID -> puuid of the players of this game, from one scan to the next. Before, a player whose name
+        // could not be matched in one scan had no puuid there: "Rank ?" and no games, back in the next one.
+        private static readonly Dictionary<string, string> _gameNames = new Dictionary<string, string>();
+
+        private static void GameRiotId(int lcuPort, string auth, string puuid, JavaScriptSerializer ser, out string gameName, out string tagLine)
+        {
+            gameName = tagLine = "";
+            KeyValuePair<DateTime, Dictionary<string, object>> hit;
+            bool cached;
+            lock (_intelCache) cached = _intelCache.TryGetValue(puuid, out hit);
+            if (cached) { gameName = LcuStr(hit.Value, "gameName"); tagLine = LcuStr(hit.Value, "tagLine"); }
+            if (gameName.Length == 0 || gameName == "Summoner")
+            {
+                try
+                {
+                    string s = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v2/summoners/puuid/" + puuid, auth, 2500);
+                    var d = string.IsNullOrEmpty(s) || !s.StartsWith("{") ? null : ser.Deserialize<Dictionary<string, object>>(s);
+                    gameName = LcuStr(d, "gameName");
+                    tagLine = LcuStr(d, "tagLine");
+                }
+                catch (Exception ex) { AppLog.Swallowed(ex); }
+            }
+            if (gameName.Length == 0) return;
+            lock (_gameNames)
+            {
+                _gameNames[gameName] = puuid;
+                if (tagLine.Length > 0) _gameNames[gameName + "#" + tagLine] = puuid;
+            }
+        }
+
+        private static string RememberedPuuid(string name, string clean)
+        {
+            string pu;
+            lock (_gameNames)
+            {
+                if (_gameNames.TryGetValue(name, out pu)) return pu;
+                if (_gameNames.TryGetValue(clean, out pu)) return pu;
+            }
+            return "";
+        }
+
+        // The loading screen shows the names the game does not hide; the session says so for each player when it knows.
+        private static bool IsShownByGame(Dictionary<string, object> member)
+        {
+            string v = LcuStr(member, "nameVisibilityType");
+            return v.Length > 0 && v != "HIDDEN";
+        }
+
         private static bool IsHiddenByGame(Dictionary<string, object> member, string puuid, string currentPuuid)
         {
             return LcuStr(member, "nameVisibilityType") == "HIDDEN" && !(puuid != "" && puuid == currentPuuid);
@@ -766,6 +886,28 @@ namespace LoLRandomizer
             var runes = LcuDict(player, "runes");
             int keystone = LcuInt(LcuDict(runes, "keystone"), "id");
             if (keystone > 0) intel["runes"] = new[] { keystone, LcuInt(LcuDict(runes, "secondaryRuneTree"), "id") };
+            // The items, as the scoreboard shows them to everybody: what each one really builds.
+            var items = LcuList(player, "items");
+            if (items != null) intel["items"] = items.OfType<Dictionary<string, object>>().Select(x => LcuInt(x, "itemID")).Where(x => x > 0).Take(7).ToList();
+        }
+
+        // The game's own data names players by Riot ID now; older versions wrote summonerName. An empty name
+        // made a player look hidden by the game, and he was shown without rank or games.
+        private static string LiveName(Dictionary<string, object> p)
+        {
+            string name = LcuStr(p, "summonerName");
+            if (name.Length > 0) return name;
+            name = LcuStr(p, "riotId");
+            if (name.Length > 0) return name;
+            string game = LcuStr(p, "riotIdGameName"), tag = LcuStr(p, "riotIdTagLine");
+            return game.Length > 0 ? (tag.Length > 0 ? game + "#" + tag : game) : "";
+        }
+
+        private static JavaScriptSerializer NewSerializer()
+        {
+            var ser = new JavaScriptSerializer();
+            ser.MaxJsonLength = 20971520;
+            return ser;
         }
 
         private static Dictionary<string, object> ParseGameflowSession(string gfJson, int lcuPort, string auth, string currentPuuid, JavaScriptSerializer serializer)
@@ -782,6 +924,8 @@ namespace LoLRandomizer
 
                 var sides = new Dictionary<string, List<object>>();
                 string mySide = "teamOne";
+                // All ten are looked up at once: one after the other they took up to a minute while the client loads the game.
+                var lookups = new List<Tuple<List<object>, System.Threading.Tasks.Task<Dictionary<string, object>>, Func<Dictionary<string, object>>>>();
                 foreach (string key in new[] { "teamOne", "teamTwo" })
                 {
                     bool blue = key == "teamOne";
@@ -794,19 +938,34 @@ namespace LoLRandomizer
                         bool isMe = puuid.Length > 0 && puuid == currentPuuid;
                         if (isMe) mySide = key;
                         bool hiddenByGame = IsHiddenByGame(m, puuid, currentPuuid);
-                        bool notShownYet = !hiddenByGame && !isMe && !_shownPlayers.Contains(puuid);
+                        bool notShownYet = !hiddenByGame && !isMe && !_shownPlayers.Contains(puuid) && !IsShownByGame(m);
                         if (hiddenByGame || notShownYet) puuid = "";
                         int champId = LcuInt(m, "championId");
-                        var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, puuid, "", "", ResolveChampionNameFromId(champId), champId, blue ? "100" : "200", currentPuuid, "", serializer);
-                        if (hiddenByGame || notShownYet) MarkHidden(intel);
-                        if (notShownYet) intel["summonerName"] = intel["gameName"] = "Loading...";
-                        intel["teamLabel"] = blue ? "Blue Team" : "Red Team";
+                        string champName = ResolveChampionNameFromId(champId), teamId = blue ? "100" : "200", label = blue ? "Blue Team" : "Red Team";
                         // The same champion can be on both teams in some modes; then there is no telling whose spells these are.
-                        var picks = (LcuList(gd, "playerChampionSelections") ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>().Where(s => champId > 0 && LcuInt(s, "championId") == champId).ToList();
-                        if (picks.Count == 1) intel["spells"] = new[] { LcuInt(picks[0], "spell1Id"), LcuInt(picks[0], "spell2Id") };
-                        side.Add(intel);
+                        var picks = (LcuList(gd, "playerChampionSelections") ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>().Where(x => champId > 0 && LcuInt(x, "championId") == champId).ToList();
+                        int[] spells = picks.Count == 1 ? new[] { LcuInt(picks[0], "spell1Id"), LcuInt(picks[0], "spell2Id") } : null;
+                        string lookUp = puuid;
+                        bool hide = hiddenByGame || notShownYet, waiting = notShownYet;
+                        // Without an id nothing is asked of the client: the champion, the team and the spells.
+                        Func<string, Dictionary<string, object>> make = (who) =>
+                        {
+                            var intel = ResolvePlayerIntel(lcuPort.ToString(), auth, who, "", "", champName, champId, teamId, currentPuuid, "", NewSerializer());
+                            if (hide) MarkHidden(intel);
+                            if (waiting) intel["summonerName"] = intel["gameName"] = "Loading...";
+                            intel["teamLabel"] = label;
+                            if (spells != null) intel["spells"] = spells;
+                            return intel;
+                        };
+                        var task = System.Threading.Tasks.Task.Run(() => make(lookUp));
+                        lookups.Add(Tuple.Create(side, task, (Func<Dictionary<string, object>>)(() => make(""))));
                     }
                 }
+                try { System.Threading.Tasks.Task.WaitAll(lookups.Select(l => (System.Threading.Tasks.Task)l.Item2).ToArray(), 12000); }
+                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                // Too slow or failed: the player stays on the team with what the game itself said, and the next scan tries again.
+                foreach (var l in lookups)
+                    l.Item1.Add(l.Item2.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && l.Item2.Result != null ? l.Item2.Result : l.Item3());
 
                 bool iAmBlue = mySide == "teamOne";
                 var queue = LcuDict(gd, "queue");
@@ -901,7 +1060,7 @@ namespace LoLRandomizer
                     }
                 }
 
-                _shownPlayers = shown;
+                RememberShown(shown);
                 var result = new Dictionary<string, object>
                 {
                     { "gameMode", "Champion Select" },
@@ -1090,7 +1249,7 @@ namespace LoLRandomizer
                     }
                 }
 
-                _shownPlayers = shown;
+                RememberShown(shown);
                 var result = new Dictionary<string, object>
                 {
                     { "gameMode", isCustom ? "Custom Game Lobby" : (gameMode + " Lobby") },

@@ -218,7 +218,7 @@ assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHA
   const lane = get("(OVERLAY_TAB.id = 'matchups', overlayModel('game', live))").groups[0], g = get("(OVERLAY_TAB.id = 'teams', overlayModel('game', live))");
   assert.deepStrictEqual([lane.title, lane.list[0].rate, g.details, g.allyRank, g.enemyRank], ["Your lane against Zed, 4,119 games", 51, true, "Average Gold II", ""]);
   const s = get(`(live.phase = "ChampSelect", OVERLAY_TAB.id = "matchups", overlayModel("select", live))`), team = get(`(OVERLAY_TAB.id = "team", overlayModel("select", live))`);
-  assert.deepStrictEqual([s.groups[0].title, s.groups[0].list.map((p) => p.rate), s.groups.some((x) => x.title === "Good against"), team.allies[0].spells.length], ["Your win rate against their picks", [51], false, 0], "60 games are too few to count");
+  assert.deepStrictEqual([s.groups[0].title, s.groups[0].list.map((p) => p.rate), s.groups.some((x) => x.title === "Good against"), team.allies[0].spells.length], ["Your win rate in lane against their picks", [51], true, 0], "60 games are too few to count");
   run(`OVERLAY_TAB.id = ""`);
   assert.strictEqual(run(`laneMatchup(238, [])`).rate, 51);
   assert.strictEqual(run(`BUILD_STATE.mode = "aram", laneMatchup(238, [])`), null);
@@ -354,5 +354,90 @@ assert.strictEqual(run(`JSON.parse(sent.filter((m) => m.startsWith("import-build
 run(`handleBuildImportResult({ success: false, error: "x" }); window._lcuPhase = "InProgress"; handleOverlayAction({ overlayAction: "import" })`);
 assert.strictEqual(imports(), 3, "only in champion select");
 run(`resetBuildState()`);
+
+// The build path: first core item, boots, then the rest, each with what it is built from.
+run(`lolRememberRecipes({ 3031: { from: ["1038", "1018", "1037"] }, 3006: { from: ["1001"] }, 3094: { from: ["3086", "1042"] } })`);
+const path = get(`overlayBuildPath({ core: [3031, 3094, 3036], boots: [3006] }).steps`);
+assert.deepStrictEqual(path.map((s) => Number(s.icon.match(/(\d+)\.png$/)[1])), [3031, 3006, 3094, 3036]);
+assert.deepStrictEqual(path.map((s) => s.parts.length), [3, 1, 2, 0]);
+assert.ok(path[0].parts[0].endsWith("/1038.png"));
+assert.deepStrictEqual(get(`overlayBuildPath({ core: [], boots: [3006] }).steps`), [], "no core items, no path");
+assert.strictEqual(get(`overlayBuildPath({ core: [3031] }).steps`).length, 1, "without boots");
+assert.strictEqual(get(`overlayBuildPath({ core: [3031, 3094], boots: [3006] }).title`), "", "no enemy picks: the usual path");
+// With enemy picks: the boots built against the lane opponent, and two items for their team after the first one.
+run(`var keep = { lane: itemsAgainstLane, team: itemsForTeam, boots: LOL_DATA.boots };
+  LOL_DATA.boots = [{ id: 3006 }, { id: 3047 }, { id: 3111 }];
+  itemsAgainstLane = () => ({ foe: 157, sure: true, items: [{ id: 3006, games: 300, rate: 50 }, { id: 3047, games: 500, rate: 52 }, { id: 3031, games: 200, rate: 51 }] });
+  itemsForTeam = () => [{ id: 3156, need: "mr" }, { id: 3031, need: "pen" }, { id: 3033, need: "wounds" }, { id: 3075, need: "armor" }];`);
+const dyn = get(`overlayBuildPath({ core: [3031, 3094, 3036, 3072], boots: [3006] }, [{ championId: 157 }, { championId: 0 }])`);
+assert.deepStrictEqual(dyn.steps.map((s) => Number(s.icon.match(/(\d+)\.png$/)[1])), [3031, 3047, 3156, 3033, 3094]);
+assert.strictEqual(dyn.title, "Build path · vs Yasuo, AP, heal");
+run(`itemsAgainstLane = keep.lane; itemsForTeam = keep.team; LOL_DATA.boots = keep.boots;`);
+
+// Builds of other styles: Malphite tank in top, AP in mid; one just like another is left out.
+{
+  run(`var keepFacts = ITEM_FACTS.map;
+    ITEM_FACTS.map = readItemFacts({
+      3068: { description: "", stats: { FlatHPPoolMod: 450, FlatArmorMod: 50 } }, 3075: { description: "", stats: { FlatArmorMod: 75, FlatHPPoolMod: 150 } },
+      3110: { description: "", stats: { FlatArmorMod: 65 } }, 6655: { description: "", stats: { FlatMagicDamageMod: 80 } },
+      4646: { description: "", stats: { FlatMagicDamageMod: 90 } }, 4645: { description: "", stats: { FlatMagicDamageMod: 110 } },
+      3087: { description: "", stats: { PercentAttackSpeedMod: 0.3, FlatPhysicalDamageMod: 45 } }, 3124: { description: "", stats: { PercentAttackSpeedMod: 0.25, FlatPhysicalDamageMod: 30 } },
+      6694: { description: "18 Lethality", stats: { FlatPhysicalDamageMod: 55 } }, 6692: { description: "Lethality", stats: { FlatPhysicalDamageMod: 60 } } });
+    var mk = (core, games) => ({ core, games, runes: { primary: [8229], secondary: [], shards: [] }, spells: [], starter: [], boots: [], situational: [], skillMax: [], skillOrder: [] });
+    Object.assign(BUILD_STATE, { champId: 54, champKey: "MALPHITE", position: "top", mode: "ranked", lane: null, variant: 0, locked: false,
+      variants: [{ lane: "top", build: mk([3068, 3075, 3110], 140000) }, { lane: "jungle", build: mk([3068, 3110, 3075], 16000) }, { lane: "mid", build: mk([6655, 4646, 4645], 15000) }] });
+    BUILD_STATE.build = BUILD_STATE.variants[0].build;`);
+  assert.deepStrictEqual(get(`buildChoices().map((c) => [c.index, c.label, c.on])`), [[0, "Tank", true], [2, "AP · Mid", false]], "the jungle build is the same tank build");
+  assert.deepStrictEqual(get(`[buildStyle({ core: [3087, 3124] }, ITEM_FACTS.map), buildStyle({ core: [6694, 6692] }, ITEM_FACTS.map), buildStyle({ core: [] }, ITEM_FACTS.map)]`), ["On-hit", "Lethality", ""]);
+  run(`chooseBuildVariant(2)`);
+  assert.deepStrictEqual(get(`[BUILD_STATE.build.core[0], buildStateKey(), overlayBuildRole()]`), [6655, "MALPHITE|top|ranked|mid", "Top · AP"]);
+  assert.deepStrictEqual(get(`overlayBuild("select", {}).variants.map((v) => [v.id, v.on])`), [["0", false], ["2", true]]);
+  assert.deepStrictEqual(get(`overlayBuild("game", {}).variants`), [], "chosen in champion select only");
+  run(`chooseBuildVariant(0)`);
+  assert.strictEqual(get(`buildStateKey()`), "MALPHITE|top|ranked", "the usual build keeps its key");
+  // Lanes with enough games are asked for, as answers with the same request id and their own lane.
+  run(`var sent = []; window.chrome = { webview: { postMessage: (m) => sent.push(m) } };
+    BUILD_STATE.build = { core: [3068], lanes: [{ lane: "top", games: 140000, share: 0.8 }, { lane: "mid", games: 15000, share: 0.08 }, { lane: "support", games: 900, share: 0.01 }] };
+    askBuildVariants();`);
+  assert.deepStrictEqual(get(`[BUILD_STATE.askedVariants, sent.length, JSON.parse(sent[0].split(":").slice(1).join(":")).position]`), [["mid"], 1, "mid"]);
+  run(`ITEM_FACTS.map = keepFacts; resetBuildState(); delete window.chrome;`);
+}
+
+// How an enemy really plays: his finished items first, then his keystone, then Riot's label.
+{
+  run(`var keepFacts = ITEM_FACTS.map, keepBoots = LOL_DATA.boots, keepItems = LOL_DATA.items;
+    LOL_DATA.boots = [{ id: 3047 }]; LOL_DATA.items = [{ id: 6655 }, { id: 4645 }, { id: 3068 }, { id: 3075 }, { id: 3087 }];
+    ITEM_FACTS.map = readItemFacts({ 6655: { description: "", stats: { FlatMagicDamageMod: 80 } }, 4645: { description: "", stats: { FlatMagicDamageMod: 110 } },
+      3068: { description: "", stats: { FlatHPPoolMod: 450, FlatArmorMod: 50 } }, 3075: { description: "", stats: { FlatArmorMod: 75 } }, 3047: { description: "", stats: { FlatArmorMod: 25 } },
+      3087: { description: "", stats: { FlatPhysicalDamageMod: 45 } } });`);
+  const play = (p, f) => get(`enemyPlay(${JSON.stringify(p)}, ${JSON.stringify(f)})`);
+  const varus = { type: "p", tank: false }, malphite = { type: "m", tank: false };
+  assert.deepStrictEqual(play({ items: [6655, 4645, 3047] }, varus), { type: "m", tank: false, from: "items" }, "AP Varus by his items, boots left out");
+  assert.deepStrictEqual(play({ items: [3068, 3075] }, malphite), { type: "m", tank: true, from: "items" }, "tank Malphite");
+  assert.deepStrictEqual(play({ items: [1001], runes: [8229, 8200] }, varus), { type: "m", tank: false, from: "runes" }, "no finished item yet: Comet on Varus");
+  assert.deepStrictEqual(play({ runes: [8437, 8400] }, malphite), { type: "m", tank: true, from: "runes" }, "Grasp");
+  assert.deepStrictEqual(play({ runes: [8010, 8000] }, varus), { type: "p", tank: false, from: "" });
+  run(`ITEM_FACTS.map = keepFacts; LOL_DATA.boots = keepBoots; LOL_DATA.items = keepItems;`);
+}
+
+// An enemy pick in champion select: the champion and its likely lane, nothing of the hidden player.
+{
+  const pick = get(`overlayEnemyPick({ championId: 157, hiddenByGame: true, gameName: "x", soloTier: "GOLD" }, "mid", [{ championId: 157 }])`);
+  assert.deepStrictEqual([pick.champ, pick.name, pick.rank, pick.hidden, pick.note.startsWith("Probably Mid")], ["Yasuo", "", "", false, true]);
+  assert.strictEqual(get(`overlayEnemyPick({ championId: 0 }, "mid", [])`), null, "nothing picked yet");
+}
+
+// In game, both teams top to support; a lane given by the game wins, an unclear one fills what is left.
+{
+  const order = get(`overlayByLane([
+    { championId: 412, role: "UTILITY" }, { championId: 75, role: "TOP" }, { championId: 17, role: "JUNGLE" },
+    { championId: 7, role: "MIDDLE" }, { championId: 429, role: "BOTTOM" }]).map((p) => p.championId)`);
+  assert.deepStrictEqual(order, [75, 17, 7, 429, 412]);
+  const partly = get(`overlayByLane([
+    { championId: 412, role: "UTILITY" }, { championId: 75, role: "" }, { championId: 17, role: "JUNGLE" },
+    { championId: 7, role: "MIDDLE" }, { championId: 429, role: "BOTTOM" }]).map((p) => p.championId)`);
+  assert.deepStrictEqual(partly, [75, 17, 7, 429, 412], "the one without a lane takes top, the lane left");
+  assert.strictEqual(get(`overlayByLane([{ championId: 1 }, { championId: 2 }]).length`), 2, "not five: left as it is");
+}
 
 console.log("overlay: ok");
