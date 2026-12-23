@@ -85,7 +85,7 @@ function lolAskRecipes() {
       lolRememberRecipes(j.data);
       if (typeof pushOverlayModel === "function") pushOverlayModel();
     })
-    .catch(() => {});
+    .catch(() => setTimeout(() => (LOL_ITEM_RECIPES.asked = ""), 30000)); // asked again with a later change
 }
 
 function lolItemName(id, fallbackNames) {

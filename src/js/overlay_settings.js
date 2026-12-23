@@ -183,7 +183,7 @@ function overlayExampleModel(view, tab) {
   const row = (id, name, tier, division, role, champWr, champGames, champKda, form, mains, tags, isMe) => ({
     champ: view === "lobby" ? "" : lolChampionName(id), name, isMe: !!isMe, games: 20, wr: champWr, champGames: view === "lobby" ? 0 : champGames, champWr, champKda, form, tags: tags || [],
     rank: `${tier} ${division}`, crest: overlayCrestUrl(tier), role: overlayRoleUrl(role),
-    season: { Gold: "54% of 210 ranked", Silver: "49% of 96 ranked", Platinum: "52% of 340 ranked", Emerald: "56% of 188 ranked", Diamond: "53% of 412 ranked" }[tier],
+    season: { Gold: "54% of 210 ranked · last season Gold IV", Silver: "49% of 96 ranked", Platinum: "52% of 340 ranked · last season Emerald IV", Emerald: "56% of 188 ranked", Diamond: "53% of 412 ranked · last season Diamond II" }[tier],
     roles: { TOP: ["TOP", "MIDDLE"], JUNGLE: ["JUNGLE"], MIDDLE: ["MIDDLE", "TOP"], BOTTOM: ["BOTTOM"], UTILITY: ["UTILITY", "MIDDLE"] }[role].map(overlayRoleUrl),
     average: { TOP: "6.9 CS/min", JUNGLE: "6.1 CS/min", MIDDLE: "7.4 CS/min", BOTTOM: "7.8 CS/min", UTILITY: "2.3 vision/min" }[role],
     spells: [4, { TOP: 12, JUNGLE: 11, MIDDLE: 14, BOTTOM: 7, UTILITY: 14 }[role]].map(lolSpellIconUrl),
@@ -243,6 +243,7 @@ function overlayExampleModel(view, tab) {
   if (show("damage")) Object.assign(model, { allyDamage: { p: 4, m: 1, x: 0 }, enemyDamage: { p: 3, m: 1, x: 1 } });
   if (view === "select") {
     if (model.build && show("record")) Object.assign(model.build, { mine: "your 14 games, 3.2 KDA", mineRate: 64, mineGames: 14 });
+    allies.forEach((r) => Object.assign(r, { average: "", spells: [], runes: [] }));
     model.allies = show("players") ? allies.slice(3) : [];
     return overlaySelectTab(model, tab, { ranked: true, combos: overlayExampleCombos, tiers: overlayExampleTiers });
   }

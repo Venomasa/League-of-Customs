@@ -156,8 +156,12 @@ namespace LoLRandomizer
             // The app's mark: a small gold diamond.
             var c = new PointF(Pad + 5, HeaderH / 2f);
             using (var b = new SolidBrush(Gold)) _g.FillPolygon(b, new[] { new PointF(c.X, c.Y - 5), new PointF(c.X + 5, c.Y), new PointF(c.X, c.Y + 5), new PointF(c.X - 5, c.Y) });
-            WriteIn(m.Title.Length > 0 ? m.Title : "League of Customs", _title, Text, Pad + 17, 8, w - side - (Pad + 17) - 6);
             string title = m.Title.Length > 0 ? m.Title : "League of Customs";
+            float titleRoom = w - side - (Pad + 17) - 6;
+            // "Champion select: Ranked Solo/Duo" is too long: the mode alone, not a cut name.
+            int colon = title.IndexOf(": ");
+            if (colon > 0 && Width(title, _title) > titleRoom) title = title.Substring(colon + 2);
+            WriteIn(title, _title, Text, Pad + 17, 8, titleRoom);
             float room = w - side - (Pad + 17 + Width(title, _title) + 14);
             if (game && !collapsed && Width(hint, _small) <= room) WriteRight(hint, _small, moving ? Text : Muted, w - side, 9);
             using (var p = new Pen(Gold, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
@@ -460,11 +464,16 @@ namespace LoLRandomizer
                 x += 18;
             }
             if (r.Roles.Count > 0) x += 3;
-            string seasonText = r.Season.IndexOf(" · ") > 0 ? r.Season.Substring(0, r.Season.IndexOf(" · ")) : r.Season; // a table row has room for this season only
-            float season = seasonText.Length > 0 ? Width(seasonText, _small) + 10 : 0;
             // The numbers may cost the third tag, never the first two.
             float average = r.Average.Length > 0 ? Width(r.Average, _small) + 10 : 0, two = 0;
             for (int i = 0; i < r.Tags.Count && i < 2; i++) two += Width(r.Tags[i].Text, _tag) + 14;
+            // "50% of 221 ranked · last season Gold I", else "50% of 221 · was Gold I", else this season alone.
+            int dot = r.Season.IndexOf(" · ");
+            string seasonText = dot > 0 ? r.Season.Substring(0, dot) : r.Season;
+            if (dot > 0)
+                foreach (string s in new[] { r.Season, r.Season.Replace(" ranked", "").Replace("last season", "was") })
+                    if (Width(s, _small) + 10 + average + two <= right - x) { seasonText = s; break; }
+            float season = seasonText.Length > 0 ? Width(seasonText, _small) + 10 : 0;
             float end = Tags(r, x + season + (two <= right - x - season - average ? average : 0), y, right);
             if (seasonText.Length > 0) { WriteIn(seasonText, _small, Muted, x, y + 1, end - x); x += season; }
             if (r.Average.Length > 0 && Width(r.Average, _small) <= end - x) Write(r.Average, _small, Muted, x, y + 1);
@@ -533,9 +542,14 @@ namespace LoLRandomizer
         {
             if (season.Length == 0) return "";
             var tries = new List<string> { season };
-            // "50% of 221 ranked · last season Silver I": without last season first.
+            // "50% of 221 ranked · last season Silver I", then "50% of 221 · was Silver I", then without last season.
             int dot = season.IndexOf(" · ");
-            if (dot > 0) { season = season.Substring(0, dot); tries.Add(season); }
+            if (dot > 0)
+            {
+                tries.Add(season.Replace(" ranked", "").Replace("last season", "was"));
+                season = season.Substring(0, dot);
+                tries.Add(season);
+            }
             if (season.EndsWith(" ranked")) tries.Add(season.Substring(0, season.Length - 7));
             if (season.EndsWith(" ranked wins")) tries.Add(season.Substring(0, season.Length - 12) + "W");
             int pct = season.IndexOf("% ");
@@ -582,7 +596,7 @@ namespace LoLRandomizer
                 if (b.Start.Count > 0) Group("Start", b.Start, "", x, y, 28);
                 y += 52;
             }
-            if (b.Path.Count > 0) { PathGroup(b.Path, b.PathTitle, Pad, y, 28); y += PathHeight(b.Path, 28); }
+            if (b.Path.Count > 0) { PathGroup(b.Path, b.PathTitle, Pad, y, 28, w - Pad * 2); y += PathHeight(b.Path, 28); }
             else if (b.Core.Count > 0) { Group("Core", b.Core, b.Boots, Pad, y, 28); y += 52; }
             if (b.Options.Count > 0) { Group("Then pick what fits", b.Options, "", Pad, y, 28); y += 52; }
             if (b.Skills.Count > 0) { MaxOrder(b.Skills, Pad, y); y += 28; }
@@ -627,7 +641,7 @@ namespace LoLRandomizer
             if (b.Path.Count > 0)
             {
                 // The path takes the row of the core items; what fits comes under it.
-                PathGroup(b.Path, b.PathTitle, x, y, 24);
+                PathGroup(b.Path, b.PathTitle, x, y, 24, SmallWidth - Pad * 2);
                 y += PathHeight(b.Path, 24) - 3;
                 if (b.Options.Count > 0) { Group("Then pick what fits", b.Options, "", x, y, 24); y += 49; }
             }
@@ -646,7 +660,7 @@ namespace LoLRandomizer
         {
             float x = Pad;
             if (b.Start.Count > 0) x = Group("Start", b.Start, "", x, y, 28) + 20;
-            if (b.Path.Count > 0) x = PathGroup(b.Path, b.PathTitle, x, y, 28) + 20;
+            if (b.Path.Count > 0) x = PathGroup(b.Path, b.PathTitle, x, y, 28, 300) + 20;
             else if (b.Core.Count > 0) x = Group("Core", b.Core, b.Boots, x, y, 28) + 20;
             if (b.Options.Count > 0) Group("Then pick what fits", b.Options, "", x, y, 28);
             if (b.Skills.Count > 0)
@@ -721,10 +735,14 @@ namespace LoLRandomizer
             return 17 + size + (parts ? 3 + PartSize : 0) + 7;
         }
 
-        private float PathGroup(List<OverlayStep> path, string title, float x, float y, int size)
+        private float PathGroup(List<OverlayStep> path, string title, float x, float y, int size, float room)
         {
+            // Five items with three parts each are a little wider than the column: then the arrows move closer.
+            float gap = StepGap, items = 0;
+            foreach (var step in path) items += StepWidth(step, size);
+            if (path.Count > 1) gap = Math.Max(8, Math.Min(StepGap, (room - items) / (path.Count - 1)));
             if (string.IsNullOrEmpty(title)) title = "Build path";
-            Write(title, _small, title == "Build path" ? Muted : Gold, x, y);
+            WriteIn(title, _small, title == "Build path" ? Muted : Gold, x, y, room);
             float start = x;
             for (int i = 0; i < path.Count; i++)
             {
@@ -741,12 +759,12 @@ namespace LoLRandomizer
                 x += sw;
                 if (i < path.Count - 1)
                 {
-                    float cy = y + 17 + size / 2f, cx = x + StepGap / 2f - 2;
+                    float cy = y + 17 + size / 2f, cx = x + gap / 2f - 2;
                     using (var p = new Pen(Muted, 1.4f)) _g.DrawLines(p, new[] { new PointF(cx, cy - 3.5f), new PointF(cx + 3.5f, cy), new PointF(cx, cy + 3.5f) });
-                    x += StepGap;
+                    x += gap;
                 }
             }
-            return Math.Max(x, start + Width(title, _small));
+            return Math.Max(x, start + Math.Min(room, Width(title, _small)));
         }
 
         private void MaxOrder(List<string> skills, float x, float y)

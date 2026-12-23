@@ -68,6 +68,14 @@ run(`var before = { allies: [{ championId: 412, puuid: "a", ranksKnown: true, so
   keepKnownPlayers(before, other);`);
 assert.deepStrictEqual(get("[after.allies[1].puuid, after.allies[1].soloTier, after.allies[1].ranksKnown, after.enemies[0].soloTier, after.enemies[0].puuid, other.allies[0].puuid]"), ["b", "GOLD", true, "EMERALD", "c", ""]);
 
+// In game, a player whose rank did not come is looked for again, also when only the overlay is open; not for ever.
+run(`var waits = [], keepSchedule = scheduleLobbyRefresh, keepActive = isLobbyPageActive; scheduleLobbyRefresh = (ms) => waits.push(ms); isLobbyPageActive = () => false; window._lcuPhase = "InProgress";
+  var live = (rank, extra) => ({ status: "active", gameTime: 5, allies: [{ puuid: "a", ranksKnown: true }], enemies: [Object.assign({ puuid: "b", ranksKnown: rank }, extra)] });
+  keepGameFresh(live(true)); keepGameFresh(live(false, { hiddenByGame: true })); keepGameFresh(live(false)); keepGameFresh({ status: "active", allies: [] });
+  for (var i = 0; i < 12; i++) keepGameFresh(live(false));
+  scheduleLobbyRefresh = keepSchedule; isLobbyPageActive = keepActive; window._lcuPhase = "None";`);
+assert.deepStrictEqual(get("waits"), [5000, 4000].concat(Array(4).fill(5000), Array(4).fill(10000)));
+
 const wiki = loadScripts(["wiki_live.js"]);
 assert.strictEqual(vm.runInContext(`wikiPageName("Blade of The Ruined King")`, wiki), "Blade of the Ruined King");
 assert.strictEqual(vm.runInContext(`wikiPageName("The Collector")`, wiki), "The Collector");

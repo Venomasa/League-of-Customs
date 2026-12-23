@@ -99,7 +99,7 @@ namespace LoLRandomizer
         private class KeyWatch
         {
             public readonly int Id;
-            public bool Registered, Down, Noted;
+            public bool Registered, Noted;
             public int HotkeyAt = Environment.TickCount - 5000, StateAt = Environment.TickCount - 5000;
             public KeyWatch(int id) { Id = id; }
         }
@@ -150,8 +150,9 @@ namespace LoLRandomizer
                 foreach (var k in new[] { _hideKey, _moveKey })
                 {
                     if (k.Registered) UnregisterHotKey(Handle, k.Id);
-                    k.Registered = k.Down = k.Noted = false;
+                    k.Registered = k.Noted = false;
                 }
+                _codesDown.Clear();
                 _inputTimer.Stop();
                 return;
             }
@@ -161,6 +162,9 @@ namespace LoLRandomizer
             _keysBlocked = ProcessRights.LeagueKeepsKeys();
             if (_keysBlocked) AppLog.Warn("overlay", "League runs as administrator and this app does not, so Windows keeps the overlay keys from it.");
             _dirty = true;
+            // What was typed before the game is still marked as "pressed since the last look": that is no key press now.
+            foreach (int code in new[] { (int)_options.HideKey.Code, (int)_options.MoveKey.Code, 0x10, 0x11, 0x12 }) WasPressed(code);
+            _ctrlBefore = _shiftBefore = _altBefore = false;
             _inputTimer.Start();
         }
 
@@ -172,58 +176,42 @@ namespace LoLRandomizer
         // Ctrl, Shift and Alt at the last look. A quick tap of Ctrl+Alt+X can let go of Ctrl or Alt before the
         // next look, while X still counts as pressed: a modifier held at the last look still counts.
         private bool _ctrlBefore, _shiftBefore, _altBefore;
+        private readonly HashSet<int> _codesDown = new HashSet<int>(); // the letters (or F keys) held at the last look
 
         // Every 30 ms while a game runs.
         private void WatchInput()
         {
             try
             {
-                // Read once a tick: the "pressed since the last look" bit is gone after the first read.
-                bool ctrlNow = WasPressed(0x11), shiftNow = WasPressed(0x10), altNow = WasPressed(0x12);
-                bool ctrl = ctrlNow || _ctrlBefore, shift = shiftNow || _shiftBefore, alt = altNow || _altBefore;
+                // A press is the letter going down, with exactly the modifiers held at that moment. Letting go of Alt
+                // before X after Ctrl+Alt+X is no press of Ctrl+X. Both actions can use the same letter, and the
+                // "pressed since the last look" bit is gone after the first read: each letter is read once, and
+                // before the modifiers, which are pressed first.
+                int hide = (int)_options.HideKey.Code, move = (int)_options.MoveKey.Code;
+                bool hidePressed = NewPress(hide), movePressed = move == hide ? hidePressed : NewPress(move);
+                bool ctrl = WasPressed(0x11) || _ctrlBefore, shift = WasPressed(0x10) || _shiftBefore, alt = WasPressed(0x12) || _altBefore;
                 _ctrlBefore = IsDown(0x11); _shiftBefore = IsDown(0x10); _altBefore = IsDown(0x12);
-                // The key with more modifiers wins: with Ctrl+X to hide and Ctrl+Alt+X to move, Ctrl+Alt+X only moves.
-                bool moveFirst = Mods(_options.MoveKey) >= Mods(_options.HideKey);
-                if (moveFirst)
-                {
-                    if (!WatchKey(_moveKey, _options.MoveKey, ctrl, shift, alt)) WatchKey(_hideKey, _options.HideKey, ctrl, shift, alt);
-                    else _hideKey.Down = true; // the same press, not one for the other key
-                }
-                else
-                {
-                    if (!WatchKey(_hideKey, _options.HideKey, ctrl, shift, alt)) WatchKey(_moveKey, _options.MoveKey, ctrl, shift, alt);
-                    else _moveKey.Down = true;
-                }
+                if (hidePressed && _options.HideKey.Held(ctrl, shift, alt)) StatePress(_hideKey);
+                if (movePressed && _options.MoveKey.Held(ctrl, shift, alt)) StatePress(_moveKey);
                 UpdateClickThrough();
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
-        private static int Mods(OverlayKey key)
+        private bool NewPress(int code)
         {
-            int n = 0;
-            if ((key.Mods & OverlayKey.Ctrl) != 0) n++;
-            if ((key.Mods & OverlayKey.Shift) != 0) n++;
-            if ((key.Mods & OverlayKey.Alt) != 0) n++;
-            return n;
+            bool pressed = WasPressed(code), before = _codesDown.Contains(code);
+            if (IsDown(code)) _codesDown.Add(code); else _codesDown.Remove(code);
+            return pressed && !before;
         }
 
-        // Whether this look found a new press of the key.
-        private bool WatchKey(KeyWatch watch, OverlayKey key, bool ctrl, bool shift, bool alt)
+        private void StatePress(KeyWatch watch)
         {
-            bool down = WasPressed((int)key.Code)
-                && ctrl == ((key.Mods & OverlayKey.Ctrl) != 0)
-                && shift == ((key.Mods & OverlayKey.Shift) != 0)
-                && alt == ((key.Mods & OverlayKey.Alt) != 0);
-            bool pressed = down && !watch.Down;
-            watch.Down = down;
-            if (!pressed) return false;
-            if (!_gameInFront) { AppLog.Info("overlay", "A key press while the game was not in front: ignored."); return true; }
-            if (Environment.TickCount - watch.HotkeyAt < SamePressMs) return true;
+            if (!_gameInFront) { AppLog.Info("overlay", "A key press while the game was not in front: ignored."); return; }
+            if (Environment.TickCount - watch.HotkeyAt < SamePressMs) return;
             watch.StateAt = Environment.TickCount;
             NoteKey(watch, "key state");
             OnKey(watch.Id);
-            return true;
         }
 
         // Once per game and key, so a report shows which way they arrive.

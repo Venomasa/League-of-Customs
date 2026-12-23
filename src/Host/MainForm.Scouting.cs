@@ -163,7 +163,6 @@ namespace LoLRandomizer
             KeepScout(puuid, now);
             if (!opggDone && late != null)
             {
-                now["opggPending"] = true;
                 opggTask.ContinueWith(t =>
                 {
                     try
@@ -210,7 +209,30 @@ namespace LoLRandomizer
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); return null; }
         }
 
-        private static string _scoutRegion;
+        private static string _scoutRegion, _scoutRegionAuth;
+        private static readonly object _scoutRegionLock = new object();
+        private static DateTime _scoutRegionFailed = DateTime.MinValue;
+
+        // OP.GG's name for the server this client is on. The client's password changes with every start of it, so a
+        // change of account is noticed.
+        private static string ScoutRegion(int port, string auth, JavaScriptSerializer ser)
+        {
+            lock (_scoutRegionLock)
+            {
+                if (_scoutRegionAuth == auth) return _scoutRegion;
+                if ((DateTime.UtcNow - _scoutRegionFailed).TotalSeconds < 5) return null; // ten players wait here: ask once
+                try
+                {
+                    var rl = ser.Deserialize<Dictionary<string, object>>(LcuGet("https://127.0.0.1:" + port + "/riotclient/region-locale", auth, 4000) ?? "{}");
+                    string r = LcuStr(rl, "region").Trim();
+                    if (r.Length == 0) { _scoutRegionFailed = DateTime.UtcNow; return null; }
+                    _scoutRegion = LcuRegionFromPlatform(r) ?? r.ToLowerInvariant(); // "EUNE", but "LA1", "OC1" or "ME1" elsewhere
+                    _scoutRegionAuth = auth;
+                    return _scoutRegion;
+                }
+                catch (Exception ex) { AppLog.Swallowed(ex); _scoutRegionFailed = DateTime.UtcNow; return null; }
+            }
+        }
 
         // OP.GG's games of a player the client can name. Lobby players are on the server of this client.
         private static OpggScout ScoutFromOpgg(int port, string auth, string puuid, bool isMe)
@@ -218,24 +240,31 @@ namespace LoLRandomizer
             var ser = new JavaScriptSerializer();
             string name, tag;
             if (!ScoutRiotId(port, auth, puuid, ser, out name, out tag)) return new OpggScout();
-            if (_scoutRegion == null)
-            {
-                try
-                {
-                    var rl = ser.Deserialize<Dictionary<string, object>>(LcuGet("https://127.0.0.1:" + port + "/riotclient/region-locale", auth, 4000) ?? "{}");
-                    string r = LcuStr(rl, "region").ToLowerInvariant();
-                    if (r.Length > 0) _scoutRegion = r;
-                }
-                catch (Exception ex) { AppLog.Swallowed(ex); }
-            }
-            if (string.IsNullOrEmpty(_scoutRegion)) return new OpggScout();
-            return OpggScoutFor(puuid, name, tag, _scoutRegion, isMe);
+            string region = ScoutRegion(port, auth, ser);
+            if (string.IsNullOrEmpty(region)) return new OpggScout();
+            return OpggScoutFor(puuid, name, tag, region, isMe);
         }
 
-        // The scouted games of each player, kept on disk (cache\profiles\scout): the newest 50, for 60 days.
+        // The scouted games of each player, kept on disk (cache\profiles\scout): the newest 50, for 60 days,
+        // of the last 400 players met.
         private static readonly object _scoutStoreLock = new object();
         private const int ScoutKeep = 50;
         private const double ScoutKeepDays = 60;
+        private const int ScoutKeepPlayers = 400;
+        private static bool _scoutTidied;
+
+        // Once per start: the files of players not met for 60 days, and the oldest beyond 400.
+        private static void TidyScoutFiles(string dir)
+        {
+            if (_scoutTidied) return;
+            _scoutTidied = true;
+            int n = 0;
+            foreach (var f in new DirectoryInfo(dir).GetFiles("*.json").OrderByDescending(x => x.LastWriteTimeUtc))
+            {
+                if (++n <= ScoutKeepPlayers && (DateTime.UtcNow - f.LastWriteTimeUtc).TotalDays < ScoutKeepDays) continue;
+                try { f.Delete(); } catch (Exception ex) { AppLog.Swallowed(ex); }
+            }
+        }
 
         // fresh: this answer's games, merged into what was kept and saved; null only reads what was kept.
         private static List<object> KeptScoutRows(string puuid, List<object> fresh)
@@ -272,6 +301,7 @@ namespace LoLRandomizer
                         string tmp = path + ".tmp";
                         File.WriteAllText(tmp, ser.Serialize(merged), new UTF8Encoding(false));
                         if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
+                        TidyScoutFiles(dir);
                     }
                     return merged;
                 }

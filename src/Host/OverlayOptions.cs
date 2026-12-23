@@ -11,6 +11,12 @@ namespace LoLRandomizer
         public uint Mods, Code;
         public string Label = "";
 
+        // Exactly these modifiers are held: Ctrl+X is not Ctrl+Alt+X.
+        public bool Held(bool ctrl, bool shift, bool alt)
+        {
+            return ctrl == ((Mods & Ctrl) != 0) && shift == ((Mods & Shift) != 0) && alt == ((Mods & Alt) != 0);
+        }
+
         public static OverlayKey Parse(string text)
         {
             if (string.IsNullOrEmpty(text) || text.Length > 30) return null;

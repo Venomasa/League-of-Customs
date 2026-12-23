@@ -226,11 +226,12 @@ function buildFromOpgg(root) {
 
   // Where the champion is played: [{ lane, games, share }], for builds of other styles (AP Malphite in mid).
   const lanes = ((data.summary && data.summary.positions) || [])
-    .map((x) => ({ lane: pgRole(String(x.name || "").toLowerCase()), games: Number((x.stats || {}).play) || 0, share: Number((x.stats || {}).role_rate) || 0 }))
+    .map((x) => ({ lane: pgRole(String(x.name || "").toLowerCase()), games: Number((x.stats || {}).play) || 0, share: Number((x.stats || {}).role_rate) || 0, winRate: Number((x.stats || {}).win_rate) || 0, pickRate: Number((x.stats || {}).pick_rate) || 0 }))
     .filter((x) => x.lane);
 
   return {
     lanes,
+    champGames: avg.play || 0, // in every lane together, like the three rates below: see buildForLane
     good: counters(data.strong_counters),
     bad: counters(data.weak_counters),
     games: avg.play || 0,
@@ -257,6 +258,15 @@ function buildFromOpgg(root) {
     skillMax: data.skill_masteries && data.skill_masteries.ids ? data.skill_masteries.ids : [],
     itemNames: names,
   };
+}
+
+// OP.GG's average_stats are those of the champion in all lanes together (185,432 games for Malphite support too).
+// The games and win rate shown are the lane's own; a lane OP.GG does not list has only the games of its rune page.
+function buildForLane(build, lane) {
+  if (!build.lanes.length) return build;
+  const own = build.lanes.find((l) => l.lane === lane);
+  if (own && own.games) return Object.assign(build, { games: own.games, winRate: own.winRate || null, pickRate: own.pickRate || null });
+  return Object.assign(build, { games: build.runes.games, winRate: build.runes.winRate, pickRate: null });
 }
 
 // ---------------------------------------------------------------------------
@@ -439,6 +449,7 @@ function handleChampionBuild(data) {
   }
   try {
     BUILD_STATE.build = buildFromOpgg(parseOpggToolText(data.text));
+    if (BUILD_STATE.mode === "ranked") buildForLane(BUILD_STATE.build, data.position);
     BUILD_STATE.error = null;
     BUILD_STATE.tries = 0;
     BUILD_STATE.savedDays = data.savedDays === undefined ? null : Number(data.savedDays);
@@ -483,7 +494,7 @@ function askBuildVariants() {
 function handleBuildVariant(data) {
   if (!data.ok || BUILD_STATE.variants.some((v) => v.lane === data.position)) return;
   try {
-    BUILD_STATE.variants.push({ lane: data.position, build: buildFromOpgg(parseOpggToolText(data.text)) });
+    BUILD_STATE.variants.push({ lane: data.position, build: buildForLane(buildFromOpgg(parseOpggToolText(data.text)), data.position) });
   } catch (e) {
     return; // no numbers for that lane
   }
@@ -496,7 +507,7 @@ function buildStyle(b, facts) {
   if (!items.length) return "";
   const n = (k) => items.filter((x) => x[k]).length;
   const tank = items.filter((x) => !x.ap && !x.ad && (x.armor || x.mr || x.hp)).length;
-  if (n("ap") >= 2) return "AP";
+  if (items.filter((x) => x.ap && !x.ad).length >= 2) return "AP"; // Guinsoo's Rageblade has both: on-hit, not AP
   if (tank >= 2) return "Tank";
   if (n("crit") >= 2) return "Crit";
   if (n("leth") >= 2) return "Lethality";
@@ -509,10 +520,11 @@ function buildStyle(b, facts) {
 // style as one before it, or with two of the same core items, is left out.
 function buildChoices() {
   const facts = BUILD_STATE.variants.length > 1 ? itemFacts() : null;
+  if (!facts) return []; // what kind of build each one is comes from Riot's item list, a moment later
   const kept = [];
   // Your lane first, then the others by how many play them: the order answers come in does not count.
   const order = BUILD_STATE.variants.map((v, index) => ({ v, index }));
-  order.slice(1).sort((a, b) => (Number(b.v.build.games) || 0) - (Number(a.v.build.games) || 0)).forEach((x, i) => (order[i + 1] = x));
+  order.slice(1).sort((a, b) => (Number(b.v.build.games) || 0) - (Number(a.v.build.games) || 0) || a.v.lane.localeCompare(b.v.lane)).forEach((x, i) => (order[i + 1] = x));
   order.forEach(({ v, index }) => {
     const style = buildStyle(v.build, facts), core = (v.build.core || []).map(Number);
     const same = kept.some((k) => (style && k.style === style) || k.core.filter((id) => core.includes(id)).length >= 2);
@@ -744,5 +756,5 @@ if (typeof window !== "undefined") {
 
 // Node test hook (ignored in the app)
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { parseOpggToolText, buildFromOpgg, opggChampionKey, lcuToOpggPosition };
+  module.exports = { parseOpggToolText, buildFromOpgg, buildForLane, opggChampionKey, lcuToOpggPosition };
 }

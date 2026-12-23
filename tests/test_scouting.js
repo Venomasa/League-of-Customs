@@ -43,6 +43,11 @@ assert.strictEqual(m.scoutRegionFromPlatform("EUW1"), "euw");
   const three = { A: solo([1, 2], 100, 420), B: solo([1, 2, 3, 4, 5], 100, 420), C: solo([3, 4, 5], 100, 420) };
   assert.deepStrictEqual(m.detectPremades([["A", "B", "C"]], three, 2), { B: 1, C: 1 });
   assert.deepStrictEqual(m.detectPremades([["A", "B", "C"]], three), { A: 1, B: 1, C: 1 });
+  // The same two games, from the client for one player and from OP.GG for the other.
+  const at = (id, t, d, tm) => ({ id, t: t * 60000, d, tm, q: 420 });
+  const client = [at(1, 1000, 1801, 100), at(2, 1100, 1502, 200)], opgg = [at("opgg:a", 1002, 1801, 100), at("opgg:b", 1101, 1502, 200)];
+  assert.deepStrictEqual(m.detectPremades([["A", "B"]], { A: client, B: opgg }), { A: 1, B: 1 });
+  assert.deepStrictEqual(m.detectPremades([["A", "B"]], { A: client, B: [at("opgg:a", 1002, 1650, 100), opgg[1]] }), {}, "one game together is no duo");
 }
 // The page looks for groups in both teams.
 {

@@ -369,12 +369,20 @@ function handleCurrentLobbyResult(data) {
 
 // The client sends no event when loading ends or while the game runs: look again until the game's own
 // player list is there (names of the enemy team), then now and then for the scores on the open page.
+let _gameLooks = 0; // for players still missing something in this game
 function keepGameFresh(data) {
   if (!GAME_PHASES.includes(window._lcuPhase)) return;
   if (data.status === "not_running" && !window._lcuLive) return forgetClientPhase();
   const started = data.status === "active" && typeof data.gameTime === "number";
-  if (!started) scheduleLobbyRefresh(4000);
-  else if (isLobbyPageActive()) scheduleLobbyRefresh(30000);
+  if (!started) {
+    _gameLooks = 0;
+    return scheduleLobbyRefresh(4000);
+  }
+  // A player whose name or rank the client did not have in time: a few more looks, also for the overlay alone.
+  const missing = (data.allies || []).concat(data.enemies || []).some((p) => !p.isBot && !p.hiddenByGame && (!p.puuid || p.ranksKnown === false));
+  if (missing && _gameLooks < 8) {
+    scheduleLobbyRefresh(_gameLooks++ < 4 ? 5000 : 10000);
+  } else if (isLobbyPageActive()) scheduleLobbyRefresh(30000);
 }
 
 function renderCurrentLobbyView(data) {

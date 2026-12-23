@@ -20,4 +20,8 @@ assert.strictEqual(m.opggChampionKey({ id: "AurelionSol" }), "AURELION_SOL");
 assert.strictEqual(m.opggChampionKey({ id: "KSante" }), "KSANTE");
 assert.strictEqual(m.lcuToOpggPosition("utility"), "support");
 assert.strictEqual(m.lcuToOpggPosition("", { lanes: ["Jungle"] }), "jungle");
+// The games and win rate are those of the lane, not of the champion in every lane.
+const malphite = () => ({ games: 185432, winRate: 0.51, pickRate: 0.09, runes: { games: 90, winRate: 0.5 }, lanes: [{ lane: "top", games: 147689, winRate: 0.51, pickRate: 0.07 }, { lane: "mid", games: 15116, winRate: 0.5, pickRate: 0.01 }] });
+const lane = (l) => { const x = m.buildForLane(malphite(), l); return [x.games, x.winRate, x.pickRate]; };
+assert.deepStrictEqual([lane("mid"), lane("support")], [[15116, 0.5, 0.01], [90, 0.5, null]]);
 console.log("build_import: ok");

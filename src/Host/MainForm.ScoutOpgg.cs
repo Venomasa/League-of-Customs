@@ -26,6 +26,7 @@ namespace LoLRandomizer
             public List<object> Rows = new List<object>();
             public Dictionary<string, object> Ranked;     // solo / flex: tier, division, lp, w, l
             public Dictionary<string, object> LastSeason; // tier, division, queue
+            public bool Complete;                          // both the games and the profile came
             public bool Any { get { return Rows.Count > 0 || Ranked != null || LastSeason != null; } }
         }
 
@@ -53,19 +54,47 @@ namespace LoLRandomizer
         }
 
         // The player on OP.GG: games and profile asked at the same time. Nothing in it when OP.GG does not know
-        // him or does not answer; asked again two minutes later.
+        // him or does not answer; that, or only half an answer, is asked for again two minutes later.
         private static OpggScout OpggScoutFor(string puuid, string name, string tag, string region, bool isMe)
         {
+            // The page asks again while the first request still runs: that one answers both.
+            System.Threading.Tasks.TaskCompletionSource<OpggScout> mine = null;
+            System.Threading.Tasks.Task<OpggScout> running;
             lock (_opggScoutCache)
             {
                 KeyValuePair<DateTime, OpggScout> hit;
                 if (_opggScoutCache.TryGetValue(puuid, out hit))
                 {
                     double age = (DateTime.UtcNow - hit.Key).TotalMinutes;
-                    if (age < (hit.Value.Any ? OpggScoutMinutes : OpggScoutFailedMinutes)) return hit.Value;
+                    if (age < (hit.Value.Complete ? OpggScoutMinutes : OpggScoutFailedMinutes)) return hit.Value;
+                }
+                if (!_opggScoutRunning.TryGetValue(puuid, out running))
+                {
+                    mine = new System.Threading.Tasks.TaskCompletionSource<OpggScout>();
+                    _opggScoutRunning[puuid] = mine.Task;
                 }
             }
+            if (mine == null) return running.Wait(15000) ? running.Result : new OpggScout();
             var found = new OpggScout();
+            try { AskOpggScout(found, name, tag, region, isMe); }
+            finally
+            {
+                lock (_opggScoutCache)
+                {
+                    foreach (string old in _opggScoutCache.Where(p => (DateTime.UtcNow - p.Value.Key).TotalMinutes >= OpggScoutMinutes).Select(p => p.Key).ToList()) _opggScoutCache.Remove(old);
+                    _opggScoutCache[puuid] = new KeyValuePair<DateTime, OpggScout>(DateTime.UtcNow, found);
+                    _opggScoutRunning.Remove(puuid);
+                }
+                mine.SetResult(found);
+            }
+            return found;
+        }
+
+        private static readonly Dictionary<string, System.Threading.Tasks.Task<OpggScout>> _opggScoutRunning = new Dictionary<string, System.Threading.Tasks.Task<OpggScout>>();
+
+        private static void AskOpggScout(OpggScout found, string name, string tag, string region, bool isMe)
+        {
+            bool games = false;
             var profile = System.Threading.Tasks.Task.Run(() => OpggProfile(name, tag, region));
             try
             {
@@ -76,7 +105,8 @@ namespace LoLRandomizer
                 string text = OpggResultText(raw);
                 var parsed = text == null ? null : OpggToon.Parse(text);
                 var history = OpggPath(parsed, "data", "game_history") as IList;
-                if (history != null)
+                games = history != null;
+                if (games)
                     foreach (var o in history)
                     {
                         var row = OpggScoutRow(o as Dictionary<string, object>, name, isMe);
@@ -90,15 +120,10 @@ namespace LoLRandomizer
                 {
                     found.Ranked = OpggRanked(profile.Result);
                     found.LastSeason = OpggLastSeason(profile.Result);
+                    found.Complete = games;
                 }
             }
             catch (Exception ex) { AppLog.Swallowed(ex); }
-            lock (_opggScoutCache)
-            {
-                foreach (string old in _opggScoutCache.Where(p => (DateTime.UtcNow - p.Value.Key).TotalMinutes >= OpggScoutMinutes).Select(p => p.Key).ToList()) _opggScoutCache.Remove(old);
-                _opggScoutCache[puuid] = new KeyValuePair<DateTime, OpggScout>(DateTime.UtcNow, found);
-            }
-            return found;
         }
 
         private static object OpggProfile(string name, string tag, string region)
@@ -184,7 +209,7 @@ namespace LoLRandomizer
         private static string OpggResultText(string raw)
         {
             if (string.IsNullOrEmpty(raw)) return null;
-            var j = new JavaScriptSerializer { MaxJsonLength = 20971520 }.Deserialize<Dictionary<string, object>>(raw);
+            var j = new JavaScriptSerializer { MaxJsonLength = 20971520 }.Deserialize<Dictionary<string, object>>(OpggAnswer(raw));
             var result = j != null && j.ContainsKey("result") ? j["result"] as Dictionary<string, object> : null;
             var content = result != null && result.ContainsKey("content") ? result["content"] as IList : null;
             if (content == null) return null;

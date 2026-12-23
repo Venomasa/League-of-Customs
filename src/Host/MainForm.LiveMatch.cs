@@ -195,17 +195,20 @@ namespace LoLRandomizer
                 string currentPuuid = GetCurrentSummonerPuuid(lcuPort, auth, serializer);
 
                 string phase = "None";
+                bool answered = false;
                 try
                 {
                     string phaseResp = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-gameflow/v1/gameflow-phase", auth);
                     if (!string.IsNullOrEmpty(phaseResp))
                     {
                         phase = phaseResp.Trim().Trim('"');
+                        answered = true;
                     }
                 }
                 catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
-                if (phase == "None" || phase == "EndOfGame" || phase == "PreEndOfGame" || phase == "WaitingForStats") ForgetShown();
+                // Only when the client says so: busy loading the game it may not answer, and that is no end of the game.
+                if (answered) if (phase == "None" || phase == "EndOfGame" || phase == "PreEndOfGame" || phase == "WaitingForStats") ForgetShown();
 
                 if (phase == "InProgress" || phase == "GameStart" || phase == "Reconnect")
                 {
@@ -630,6 +633,17 @@ namespace LoLRandomizer
                         if (gf != null && gf.ContainsKey("gameData") && gf["gameData"] is Dictionary<string, object>)
                         {
                             var gd = (Dictionary<string, object>)gf["gameData"];
+                            // The session leaves summonerName empty now (seen in a live game: all ten), so the Riot
+                            // IDs are asked for by puuid: all at once, and remembered for the whole game.
+                            var ids = new Dictionary<string, System.Threading.Tasks.Task<string[]>>();
+                            foreach (string tKey in new[] { "teamOne", "teamTwo" })
+                                foreach (var pm in (LcuList(gd, tKey) ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>())
+                                {
+                                    string pu = LcuStr(pm, "puuid");
+                                    if (pu.Length > 0 && !ids.ContainsKey(pu) && LcuStr(pm, "gameName").Length == 0 && LcuStr(pm, "nameVisibilityType") != "HIDDEN")
+                                        ids[pu] = System.Threading.Tasks.Task.Run(() => GameRiotId(lcuPort, auth, pu));
+                                }
+                            System.Threading.Tasks.Task.WaitAll(ids.Values.ToArray(), 4000);
                             foreach (string tKey in new[] { "teamOne", "teamTwo" })
                             {
                                 if (gd.ContainsKey(tKey) && gd[tKey] is System.Collections.ArrayList)
@@ -643,11 +657,12 @@ namespace LoLRandomizer
                                         string pName = pm.ContainsKey("summonerName") && pm["summonerName"] != null ? pm["summonerName"].ToString() : "";
                                         string pGameName = pm.ContainsKey("gameName") && pm["gameName"] != null ? pm["gameName"].ToString() : "";
 
-                                        // The session leaves summonerName empty now (seen in a live game: all ten), so
-                                        // the Riot ID is asked for by puuid; remembered for the whole game.
                                         string pTag = LcuStr(pm, "tagLine");
-                                        if (pGameName.Length == 0 && pPuuid.Length > 0 && LcuStr(pm, "nameVisibilityType") != "HIDDEN")
-                                            GameRiotId(lcuPort, auth, pPuuid, serializer, out pGameName, out pTag);
+                                        if (ids.ContainsKey(pPuuid) && ids[pPuuid].Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
+                                        {
+                                            pGameName = ids[pPuuid].Result[0];
+                                            pTag = ids[pPuuid].Result[1];
+                                        }
                                         // Two players can share a name; without the tag neither of them can be told apart.
                                         foreach (string known in new[] { pName, pGameName, pGameName.Length > 0 ? pGameName + "#" + pTag : "" }.Distinct())
                                         {
@@ -809,37 +824,45 @@ namespace LoLRandomizer
         private static void ForgetShown()
         {
             if (_shownPlayers.Count > 0) _shownPlayers = new HashSet<string>();
-            lock (_gameNames) _gameNames.Clear();
+            lock (_gameNames) { _gameNames.Clear(); _gameIds.Clear(); }
         }
 
         // Riot ID -> puuid of the players of this game, from one scan to the next. Before, a player whose name
         // could not be matched in one scan had no puuid there: "Rank ?" and no games, back in the next one.
         private static readonly Dictionary<string, string> _gameNames = new Dictionary<string, string>();
+        private static readonly Dictionary<string, string[]> _gameIds = new Dictionary<string, string[]>(); // the other way round
 
-        private static void GameRiotId(int lcuPort, string auth, string puuid, JavaScriptSerializer ser, out string gameName, out string tagLine)
+        // { name, tag }, empty when the client does not answer.
+        private static string[] GameRiotId(int lcuPort, string auth, string puuid)
         {
-            gameName = tagLine = "";
+            string[] id;
+            lock (_gameNames) if (_gameIds.TryGetValue(puuid, out id)) return id;
+            id = new[] { "", "" };
             KeyValuePair<DateTime, Dictionary<string, object>> hit;
             bool cached;
             lock (_intelCache) cached = _intelCache.TryGetValue(puuid, out hit);
-            if (cached) { gameName = LcuStr(hit.Value, "gameName"); tagLine = LcuStr(hit.Value, "tagLine"); }
-            if (gameName.Length == 0 || gameName == "Summoner")
+            if (cached) id = new[] { LcuStr(hit.Value, "gameName"), LcuStr(hit.Value, "tagLine") };
+            if (id[0].Length == 0 || id[0] == "Summoner")
             {
+                id = new[] { "", "" };
                 try
                 {
                     string s = LcuGet("https://127.0.0.1:" + lcuPort + "/lol-summoner/v2/summoners/puuid/" + puuid, auth, 2500);
-                    var d = string.IsNullOrEmpty(s) || !s.StartsWith("{") ? null : ser.Deserialize<Dictionary<string, object>>(s);
-                    gameName = LcuStr(d, "gameName");
-                    tagLine = LcuStr(d, "tagLine");
+                    var d = string.IsNullOrEmpty(s) || !s.StartsWith("{") ? null : NewSerializer().Deserialize<Dictionary<string, object>>(s);
+                    id = new[] { LcuStr(d, "gameName"), LcuStr(d, "tagLine") };
                 }
                 catch (Exception ex) { AppLog.Swallowed(ex); }
             }
-            if (gameName.Length == 0) return;
+            if (id[0].Length == 0) return id;
             lock (_gameNames)
             {
-                _gameNames[gameName] = puuid;
-                if (tagLine.Length > 0) _gameNames[gameName + "#" + tagLine] = puuid;
+                _gameIds[puuid] = id;
+                // Two players with the same name: only the tag tells them apart.
+                string other;
+                _gameNames[id[0]] = _gameNames.TryGetValue(id[0], out other) && other != puuid ? "" : puuid;
+                if (id[1].Length > 0) _gameNames[id[0] + "#" + id[1]] = puuid;
             }
+            return id;
         }
 
         private static string RememberedPuuid(string name, string clean)
@@ -886,9 +909,8 @@ namespace LoLRandomizer
             var runes = LcuDict(player, "runes");
             int keystone = LcuInt(LcuDict(runes, "keystone"), "id");
             if (keystone > 0) intel["runes"] = new[] { keystone, LcuInt(LcuDict(runes, "secondaryRuneTree"), "id") };
-            // The items, as the scoreboard shows them to everybody: what each one really builds.
-            var items = LcuList(player, "items");
-            if (items != null) intel["items"] = items.OfType<Dictionary<string, object>>().Select(x => LcuInt(x, "itemID")).Where(x => x > 0).Take(7).ToList();
+            // Not the items: what the enemies buy during the game is live information, and Riot does not allow an
+            // overlay to use that (only what is known before the game).
         }
 
         // The game's own data names players by Riot ID now; older versions wrote summonerName. An empty name

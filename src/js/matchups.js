@@ -136,7 +136,9 @@ function isFinishedItem(id) {
 }
 
 // What your champion's players finished against this opponent: { foe, items: [{ id, games, rate }] } or null.
+// They are those of the usual build in your lane: with another build chosen (AP Malphite) they say nothing.
 function itemsAgainstLane(enemies) {
+  if (BUILD_STATE.variant) return null;
   const lane = myBuildLane();
   const foe = lane && laneOpponent(enemies, lane);
   const page = foe && matchupPage(BUILD_STATE.champKey, lane, championKeyOf(foe.id), true);
@@ -202,30 +204,23 @@ function championFacts(key) {
   return null;
 }
 
-// What the enemy team is made of, once three champions are known: [{ need, note, why }].
 const isBootsItem = (id) => ((typeof LOL_DATA !== "undefined" && LOL_DATA.boots) || []).some((i) => Number(i.id) === Number(id));
 const KEYSTONES_TANK = [8437, 8439, 8465]; // Grasp of the Undying, Aftershock, Guardian
 const KEYSTONES_MAGE = [8229, 8214]; // Arcane Comet, Summon Aery: on a champion Riot calls physical, an AP build
 
-// How one enemy really plays, Riot's label for the champion corrected by what he took: the items he has
-// finished, as the scoreboard shows them, else his keystone from the loading screen. A tank Malphite, an AP
-// Varus. Item stats come from Riot's item list, so a new item or a new trend is read the same day.
-// { type: "p" | "m" | "x", tank, from: "items" | "runes" | "" }
+// How one enemy plays: Riot's label for the champion, corrected by the keystone the loading screen shows. Grasp on
+// Malphite is a tank, Comet on Varus an AP build. Never by what he buys in the game: that is live information,
+// which Riot does not allow an overlay to use.
+// { type: "p" | "m" | "x", tank }
 function enemyPlay(p, f) {
   if (!f) return null;
-  const facts = (p.items || []).length ? itemFacts() : null;
-  const items = facts ? p.items.map(Number).filter((id) => isFinishedItem(id) && !isBootsItem(id)).map((id) => facts[id]).filter(Boolean) : [];
-  if (items.length) {
-    const ap = items.filter((x) => x.ap).length, ad = items.filter((x) => x.ad).length;
-    const tanky = items.filter((x) => !x.ap && !x.ad && (x.armor || x.mr || x.hp)).length;
-    return { type: ap > ad ? "m" : ad > ap ? "p" : f.type, tank: tanky * 2 >= items.length, from: "items" };
-  }
   const keystone = Number((p.runes || [])[0]) || 0;
-  if (KEYSTONES_TANK.includes(keystone)) return { type: f.type, tank: true, from: "runes" };
-  if (KEYSTONES_MAGE.includes(keystone) && f.type === "p") return { type: "m", tank: f.tank, from: "runes" };
-  return { type: f.type, tank: f.tank, from: "" };
+  if (KEYSTONES_TANK.includes(keystone)) return { type: f.type, tank: true };
+  if (KEYSTONES_MAGE.includes(keystone) && f.type === "p") return { type: "m", tank: f.tank };
+  return { type: f.type, tank: f.tank };
 }
 
+// What the enemy team is made of, once three champions are known: [{ need, note, why }].
 function teamNeeds(enemies) {
   const team = (enemies || []).filter((p) => Number(p.championId) > 0).map((p) => {
     const f = championFacts(Number(p.championId)), play = enemyPlay(p, f);
@@ -249,10 +244,17 @@ function itemsForTeam(enemies) {
   const needs = b && BUILD_STATE.mode ? teamNeeds(enemies) : [];
   const facts = needs.length ? itemFacts() : null;
   if (!facts) return [];
-  const lane = myBuildLane(), foe = lane && laneOpponent(enemies, lane);
+  // The page about your lane opponent has the items of the usual build there. An item few of them build is no advice:
+  // it needs at least a fifth of the games of the most built one.
+  const lane = BUILD_STATE.variant ? null : myBuildLane(), foe = lane && laneOpponent(enemies, lane);
   const page = foe && LANE_MATCHUPS[`${BUILD_STATE.champKey}|${lane}|${championKeyOf(foe.id)}`];
-  const built = page && page.list ? page.boots.concat(page.items).filter((x) => x[1] >= 30).map((x) => x[0]) : [];
-  const pool = Array.from(new Set(built.concat(b.core || [], b.situational || []))).filter(isFinishedItem);
+  const common = (list) => {
+    const most = Math.max(0, ...list.map((x) => x[1]));
+    return list.filter((x) => x[1] >= 30 && x[1] * 5 >= most).sort((x, y) => y[1] - x[1]).map((x) => x[0]);
+  };
+  const built = page && page.list ? common(page.boots).concat(common(page.items)) : [];
+  // Those of the build in use first, so they go with it: Varus is built four ways against the same opponent.
+  const pool = Array.from(new Set((b.core || []).concat(b.situational || [], built))).filter(isFinishedItem);
   const out = [];
   for (let round = 0; round < 3; round++) {
     needs.forEach((n) => {

@@ -2,7 +2,25 @@
 
 All notable changes to **League of Customs** are documented here.
 
-## [Unreleased]
+## [v0.9.1] — 2026-12-24
+
+### Changed
+- **Enemies are no longer read by the items they buy during the game.** v0.9.0 did that, and Riot does not allow an overlay to use live information. The damage split and the items suggested against their team now go by Riot's label for each champion and the keystone the loading screen shows.
+- **Last season's rank** shows on more overlay rows, as "50% of 221 · was Gold I" where the long form does not fit.
+
+### Fixed
+- **The build path keeps your champion's core.** Items against the enemy team pushed core items out: Varus lost Guinsoo's Rageblade and Terminus, Jinx lost Runaan's Hurricane and Infinity Edge. The first three core items now always stay, and the items for their team come after them, one for each need.
+- **Items against their team go with the build you chose.** An item few players build is no longer suggested, and with another build chosen (AP Malphite) the numbers of the usual build are not mixed in.
+- **Games and win rate are those of your lane.** They were those of the champion in every lane together, so Malphite showed the same number for top, mid and support, the buttons for other builds could name the wrong lane, and the "only a few games" warning did not show.
+- **An on-hit build with Guinsoo's Rageblade** is no longer called AP.
+- **Keys in game:** letting go of Alt or Ctrl before the letter could hide the overlay right after moving it. A press is now the letter going down with exactly the keys you set.
+- **Players missing in game:** a player whose name or rank did not come at the first look is now looked for again by itself. The names of all players are asked for at once, and a client too busy to answer while the game loads no longer makes the app forget them.
+- **OP.GG data of lobby players:** half an answer was kept for 15 minutes and is now asked for again after two; the same player is no longer asked for twice at once; the server is found for every region, and again after you change account.
+- **Duos:** a game known from the League client for one player and from OP.GG for the other counts as one game.
+- Mastery points no longer disappear when a later answer comes without them.
+- The items an item is built from are asked for again when the first request fails.
+- On the overlay, a long build path no longer runs past the edge, and the game mode in the title is no longer cut.
+- Saved games of players you met are now cleaned up: the last 400 players, for 60 days.
 
 ## [v0.9.0] — 2026-12-23
 

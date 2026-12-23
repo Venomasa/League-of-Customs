@@ -244,9 +244,18 @@ function detectPremades(teams, gamesByPuuid, maxGroup = 5) {
   for (const team of teams) {
     const members = team.filter((pu) => gamesByPuuid[pu] && gamesByPuuid[pu].length);
     const sideOf = {};
+    // The client and OP.GG number the same game differently, and one player's list can have it from the one and
+    // his friend's from the other: the same length and the same start make it one game.
+    const ofOpgg = (id) => String(id).startsWith("opgg:"), known = [];
+    const gameKey = (g) => {
+      const same = known.find((k) => k.id === String(g.id) || (ofOpgg(k.id) !== ofOpgg(g.id) && k.d > 0 && Math.abs(k.d - Number(g.d)) <= 1 && Math.abs(k.t - Number(g.t)) <= 5 * 60000));
+      if (same) return same.id;
+      known.push({ id: String(g.id), d: Number(g.d), t: Number(g.t) });
+      return String(g.id);
+    };
     members.forEach((pu) => {
       sideOf[pu] = {};
-      gamesByPuuid[pu].filter((g) => !isArenaQueue(g.q)).forEach((g) => (sideOf[pu][String(g.id)] = g.tm));
+      gamesByPuuid[pu].filter((g) => !isArenaQueue(g.q)).forEach((g) => (sideOf[pu][gameKey(g)] = g.tm));
     });
     const pairs = [];
     for (let i = 0; i < members.length; i++) {
@@ -412,7 +421,7 @@ function handleScoutMessage(data) {
     SCOUT_STATE.data[p.puuid] = {
       games: p.games || [],
       platformId: p.platformId || null,
-      mastery: p.mastery || null,
+      mastery: p.mastery || (old && old.mastery) || null, // not every answer has it
       filtered: Number(p.filtered) || 0, // recent games there were, all of them customs, ARAM: Mayhem or Brawl
       // From OP.GG: this season's solo and flex record with losses, and last season's rank. An answer without
       // OP.GG (it was slow) keeps what came before.

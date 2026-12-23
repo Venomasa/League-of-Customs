@@ -209,13 +209,13 @@ function overlayRowFor(p) {
 }
 
 // ---------------------------------------------------------------------------
-// Damage types: Riot's own label for each champion, corrected by the items or keystone he took (enemyPlay)
+// Damage types: Riot's own label for each champion, corrected by the keystone he took (enemyPlay)
 // ---------------------------------------------------------------------------
 function overlayDamage(players) {
   const out = { p: 0, m: 0, x: 0 };
   players.forEach((p) => {
     const facts = Number(p.championId) > 0 ? championFacts(Number(p.championId)) : null;
-    const play = facts && typeof enemyPlay === "function" ? enemyPlay(p, facts) : facts;
+    const play = enemyPlay(p, facts);
     if (play) out[play.type]++;
   });
   return out.p + out.m + out.x ? out : null;
@@ -224,46 +224,43 @@ function overlayDamage(players) {
 // ---------------------------------------------------------------------------
 // Your build
 // ---------------------------------------------------------------------------
-// The order to buy in: the first core item, the boots, then the other core items. Each with the items
-// it is built from, so the next part to buy is in view. Static data from before the game.
 const overlayIsBoots = (id) => isBootsItem(id);
+const PATH_ITEMS = 4, PATH_CORE = 3; // without the boots; how many of the usual items always stay
 
-// The order to buy in: first core item, boots, the rest of the core. With enemy picks it follows them: the
-// boots most built against your lane opponent, and up to two items that answer their team (healing, tanks,
-// physical or magic damage) come in after the first item, from what your champion's players build.
+// The order to buy in: first core item, boots, the rest of the core, each with the items it is built from.
+// With enemy picks it follows them: the boots most built against your lane opponent, and after the core an item
+// that answers their team (healing, tanks, physical or magic damage), out of those built on your champion.
+// The first three core items always stay: OP.GG counts them as one build.
 // { steps: [{ icon, parts }], title } - title says what changed, empty when nothing did.
 function overlayBuildPath(b, enemies) {
-  const core = (b.core || []).slice(0, 4).map(Number).filter((n) => n > 0);
-  if (!core.length) return { steps: [], title: "" };
+  const items = (b.core || []).slice(0, PATH_ITEMS).map(Number).filter((n) => n > 0), why = [];
+  if (!items.length) return { steps: [], title: "" };
   let boots = b.boots && b.boots.length ? Number(b.boots[0]) : 0;
-  const items = core.slice(), why = [];
   const picked = (enemies || []).filter((p) => Number(p.championId) > 0);
   if (picked.length && typeof itemsAgainstLane === "function") {
     const lane = itemsAgainstLane(picked);
     const laneBoots = lane && lane.items.filter((i) => overlayIsBoots(i.id)).sort((x, y) => y.games - x.games)[0];
-    if (laneBoots && laneBoots.id !== boots) {
-      boots = laneBoots.id;
+    if (laneBoots && Number(laneBoots.id) !== boots) {
+      boots = Number(laneBoots.id);
       why.push(lolChampionName(lane.foe));
     }
-    let swaps = 0;
-    (typeof itemsForTeam === "function" ? itemsForTeam(picked) : []).forEach((f) => {
-      const note = { wounds: "heal", pen: "tank", armor: "AD", mr: "AP" }[f.need] || f.note;
-      if (overlayIsBoots(f.id)) {
-        if (!laneBoots && f.id !== boots) { boots = Number(f.id); why.push(note); }
-        return;
-      }
-      if (items.includes(Number(f.id)) || swaps >= 2) return;
-      items.splice(1 + swaps, 0, Number(f.id));
-      items.pop(); // the last of the usual items makes room
-      swaps++;
-      why.push(note);
+    const answers = [], needs = new Set();
+    itemsForTeam(picked).forEach((f) => {
+      const note = { wounds: "heal", pen: "tank", armor: "AD", mr: "AP" }[f.need] || f.note, id = Number(f.id);
+      if (needs.has(f.need)) return; // one item for each need
+      needs.add(f.need);
+      if (overlayIsBoots(id)) {
+        if (!laneBoots && id !== boots) { boots = id; why.push(note); }
+      } else if (!items.includes(id)) answers.push({ id, note });
     });
+    // They fill the places after the core; a fourth usual item makes room for the first of them.
+    const room = Math.min(2, PATH_ITEMS - Math.min(items.length, PATH_CORE));
+    const taken = answers.slice(0, room);
+    if (taken.length) items.splice(Math.min(items.length, PATH_ITEMS - taken.length), PATH_ITEMS, ...taken.map((x) => x.id));
+    taken.forEach((x) => why.push(x.note));
   }
   const order = boots > 0 ? [items[0], boots].concat(items.slice(1)) : items;
-  const steps = order.slice(0, 5).map((id) => ({
-    icon: lolItemIconUrl(id),
-    parts: (typeof lolItemParts === "function" ? lolItemParts(id) : []).slice(0, 3).map(lolItemIconUrl),
-  }));
+  const steps = order.map((id) => ({ icon: lolItemIconUrl(id), parts: lolItemParts(id).slice(0, 3).map(lolItemIconUrl) }));
   return { steps, title: why.length ? `Build path · vs ${Array.from(new Set(why)).join(", ")}` : "" };
 }
 
@@ -499,7 +496,7 @@ function overlayModel(view, data) {
     // picks are there: a row for each with what is known of the champion, nothing of the player.
     const lanes = typeof teamLanes === "function" ? teamLanes(enemies) : [];
     model.enemies = enemies.map((p, i) => (p.hiddenByGame || !p.puuid ? overlayEnemyPick(p, (lanes[i] || {}).lane, enemies) : model.enemies[i])).filter(Boolean);
-    model.allies.concat(model.enemies).forEach((r) => (r.spells = r.runes = [])); // the client shows them right next to it
+    model.allies.concat(model.enemies).forEach((r) => Object.assign(r, { spells: [], runes: [], average: "" })); // the client shows spells right next to it; CS is for the game
     // Without the third line a teammate's ranked record had no place at all in champion select.
     model.details = show("season");
     if (!model.details) rows.forEach((r) => (r.season = ""));
