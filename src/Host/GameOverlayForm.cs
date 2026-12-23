@@ -16,7 +16,8 @@ namespace LoLRandomizer
     //   champion select  next to the client: the build for your pick, damage of both teams
     //   in game          on top of the game: both teams and your build
     // Riot policy: only static data that was available before the game. No timers, no cooldowns, no live
-    // enemy information, nobody the game hides, and it never presses anything for the player.
+    // enemy information, nobody the game hides, and it never plays for the player. The one button, in
+    // champion select, imports the build the overlay shows (ImportPressed).
     // It is a normal window of its own: nothing is injected and the game's memory is not read.
     // It never takes the keyboard focus. Drag it by its title bar, fold it with the arrow, close it with the X.
     // In game only the title bar takes clicks (OverlayOptions.Mouse); they go through the rest.
@@ -87,6 +88,7 @@ namespace LoLRandomizer
         private Point? _clientPos;   // where the user dragged it, from the client's top left corner
         private Rectangle _target;   // the game or client window it belongs to
 
+        public Action ImportPressed;
         private bool _pressed, _dragging;
         private Point _dragStartCursor, _dragStartLocation;
 
@@ -293,7 +295,7 @@ namespace LoLRandomizer
         {
             base.OnMouseMove(e);
             var c = Cursor.Position;
-            bool onButton = _buttons.Fold.Contains(e.Location) || _buttons.Close.Contains(e.Location);
+            bool onButton = _buttons.Fold.Contains(e.Location) || _buttons.Close.Contains(e.Location) || (_view != "game" && _buttons.Import.Contains(e.Location));
             Cursor = !_dragging && onButton ? Cursors.Hand : _dragging || _moveMode || _buttons.Header.Contains(e.Location) ? Cursors.SizeAll : Cursors.Default;
             if (!_pressed) return;
             if (!_dragging && Math.Abs(c.X - _dragStartCursor.X) + Math.Abs(c.Y - _dragStartCursor.Y) < 5) return;
@@ -340,6 +342,7 @@ namespace LoLRandomizer
             Capture = false;
             if (dragged) KeepDraggedPosition();
             else if (_buttons.Close.Contains(e.Location)) { SetShown(false); return; }
+            else if (_view == "select" && _buttons.Import.Contains(e.Location)) { if (ImportPressed != null) ImportPressed(); return; }
             else if (_buttons.Fold.Contains(e.Location) || (_drawnCollapsed && _buttons.Header.Contains(e.Location)))
             {
                 if (_view == "game") _gameFolded = !_drawnCollapsed; else _collapsed = !_drawnCollapsed;

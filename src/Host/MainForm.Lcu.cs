@@ -565,8 +565,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                     }
                 }
 
-                // --- 1. RUNES (PERKS) INJECTION & SMART SINGLE-PAGE MANAGEMENT ---
-                bool runesSuccess = false;
+                // --- 1. RUNES: one page, see RunePages ---
                 // Sanitize champion name for LCU perk page name: alphanumeric and space only, no special symbols/punctuation
                 string cleanChamp = Regex.Replace(Regex.Replace(champName ?? "Custom", @"[^a-zA-Z0-9 ]", ""), @"\s+", " ").Trim();
                 if (string.IsNullOrWhiteSpace(cleanChamp)) cleanChamp = "Custom";
@@ -576,224 +575,29 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                     runePageName = runePageName.Substring(0, 25).Trim();
                 }
 
-                int targetPageId = -1;
-                string pagesJson = LcuRequest(lcuPort, lcuPass, "GET", "/lol-perks/v1/pages");
-                
-                if (!pagesJson.StartsWith("ERROR:"))
+                var runePage = RunePages.Import((method, path, body) => LcuRequest(lcuPort, lcuPass, method, path, body), new Dictionary<string, object>
                 {
-                    var pages = serializer.Deserialize<object>(pagesJson) as System.Collections.ArrayList;
-                    var locPageIds = new List<int>();
-                    var deletablePagesList = new List<Dictionary<string, object>>();
-                    int safeSwitchPageId = -1;
-                    int anyOtherPageId = -1;
-                    bool replacePageExistsInClient = false;
-
-                    if (pages != null)
+                    { "name", runePageName },
+                    { "primaryStyleId", primaryTreeId },
+                    { "subStyleId", secondaryTreeId },
+                    { "selectedPerkIds", selectedPerkIds },
+                    { "current", true }
+                }, replacePageId);
+                if (runePage.ToChoose != null)
+                {
+                    return serializer.Serialize(new
                     {
-                        foreach (var pObj in pages)
-                        {
-                            var pDict = pObj as Dictionary<string, object>;
-                            if (pDict != null)
-                            {
-                                string pName = pDict.ContainsKey("name") ? pDict["name"].ToString() : "";
-                                int pid = pDict.ContainsKey("id") ? Convert.ToInt32(pDict["id"]) : -1;
-                                bool isDel = pDict.ContainsKey("isDeletable") && Convert.ToBoolean(pDict["isDeletable"]);
-
-                                if (pid == replacePageId && replacePageId > 0)
-                                {
-                                    replacePageExistsInClient = true;
-                                }
-
-                                // Non-deletable Riot pre-made default pages (e.g. 50-54) are the safest to switch to
-                                if (!isDel && pid > 0 && safeSwitchPageId < 0)
-                                {
-                                    safeSwitchPageId = pid;
-                                }
-                                else if (pid > 0 && anyOtherPageId < 0)
-                                {
-                                    anyOtherPageId = pid;
-                                }
-
-                                bool isLoc = pName.StartsWith("LoC", StringComparison.OrdinalIgnoreCase) || 
-                                             pName.StartsWith("League of Customs", StringComparison.OrdinalIgnoreCase) ||
-                                             pName.IndexOf("League of Customs", StringComparison.OrdinalIgnoreCase) >= 0;
-
-                                if (isLoc && isDel)
-                                {
-                                    locPageIds.Add(pid);
-                                }
-                                else if (isDel)
-                                {
-                                    deletablePagesList.Add(new Dictionary<string, object>
-                                    {
-                                        { "id", pid },
-                                        { "name", pName },
-                                        { "primaryStyleId", pDict.ContainsKey("primaryStyleId") ? pDict["primaryStyleId"] : 0 },
-                                        { "subStyleId", pDict.ContainsKey("subStyleId") ? pDict["subStyleId"] : 0 },
-                                        { "current", pDict.ContainsKey("current") && Convert.ToBoolean(pDict["current"]) },
-                                        { "isActive", pDict.ContainsKey("isActive") && Convert.ToBoolean(pDict["isActive"]) }
-                                    });
-                                }
-                            }
-                        }
-                    }
-
-                    if (!replacePageExistsInClient)
-                    {
-                        replacePageId = 0;
-                    }
-
-                    // Helper to build clean perk payload (LCU accepts only valid settable fields)
-                    Func<Dictionary<string, object>> makePayload = () =>
-                    {
-                        return new Dictionary<string, object>
-                        {
-                            { "name", runePageName },
-                            { "primaryStyleId", primaryTreeId },
-                            { "subStyleId", secondaryTreeId },
-                            { "selectedPerkIds", selectedPerkIds },
-                            { "current", true }
-                        };
-                    };
-
-                    // Helper to safely switch away from a page before deleting it
-                    Action<int> switchAwayFrom = (pageToDel) =>
-                    {
-                        int targetSwitch = safeSwitchPageId;
-                        if (targetSwitch <= 0 || targetSwitch == pageToDel)
-                        {
-                            targetSwitch = (anyOtherPageId > 0 && anyOtherPageId != pageToDel) ? anyOtherPageId : -1;
-                        }
-                        if (targetSwitch > 0 && targetSwitch != pageToDel)
-                        {
-                            try { LcuRequest(lcuPort, lcuPass, "PUT", "/lol-perks/v1/currentpage", targetSwitch.ToString()); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                        }
-                    };
-
-                    // Case A: User explicitly picked a page to replace from modal or saved ID
-                    if (replacePageId > 0)
-                    {
-                        string putRes = LcuRequest(lcuPort, lcuPass, "PUT", "/lol-perks/v1/pages/" + replacePageId, serializer.Serialize(makePayload()));
-                        if (!putRes.StartsWith("ERROR:"))
-                        {
-                            targetPageId = replacePageId;
-                            runesSuccess = true;
-                        }
-                        else
-                        {
-                            // If PUT failed, safely switch away before deleting, then recreate
-                            switchAwayFrom(replacePageId);
-                            LcuRequest(lcuPort, lcuPass, "DELETE", "/lol-perks/v1/pages/" + replacePageId);
-                            string postRes = LcuRequest(lcuPort, lcuPass, "POST", "/lol-perks/v1/pages", serializer.Serialize(makePayload()));
-                            if (!postRes.StartsWith("ERROR:"))
-                            {
-                                var postObj = serializer.Deserialize<Dictionary<string, object>>(postRes);
-                                if (postObj != null && postObj.ContainsKey("id"))
-                                {
-                                    targetPageId = Convert.ToInt32(postObj["id"]);
-                                }
-                                runesSuccess = true;
-                            }
-                        }
-
-                        // Clean up any other leftover LoC pages
-                        for (int i = 0; i < locPageIds.Count; i++)
-                        {
-                            if (locPageIds[i] != targetPageId)
-                            {
-                                try 
-                                { 
-                                    switchAwayFrom(locPageIds[i]);
-                                    LcuRequest(lcuPort, lcuPass, "DELETE", "/lol-perks/v1/pages/" + locPageIds[i]); 
-                                } 
-                                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                            }
-                        }
-                    }
-                    // Case B: Reusing existing LoC page (guarantees strictly ONE LoC page)
-                    else if (locPageIds.Count > 0)
-                    {
-                        int mainLocId = locPageIds[0];
-                        string putRes = LcuRequest(lcuPort, lcuPass, "PUT", "/lol-perks/v1/pages/" + mainLocId, serializer.Serialize(makePayload()));
-                        if (!putRes.StartsWith("ERROR:"))
-                        {
-                            targetPageId = mainLocId;
-                            runesSuccess = true;
-                        }
-                        else
-                        {
-                            // If PUT failed, safely switch away before deleting
-                            switchAwayFrom(mainLocId);
-                            LcuRequest(lcuPort, lcuPass, "DELETE", "/lol-perks/v1/pages/" + mainLocId);
-                            string postRes = LcuRequest(lcuPort, lcuPass, "POST", "/lol-perks/v1/pages", serializer.Serialize(makePayload()));
-                            if (!postRes.StartsWith("ERROR:"))
-                            {
-                                var postObj = serializer.Deserialize<Dictionary<string, object>>(postRes);
-                                if (postObj != null && postObj.ContainsKey("id"))
-                                {
-                                    targetPageId = Convert.ToInt32(postObj["id"]);
-                                }
-                                runesSuccess = true;
-                            }
-                        }
-
-                        // Clean up any extra duplicate LoC pages if any were created previously
-                        for (int i = 1; i < locPageIds.Count; i++)
-                        {
-                            try 
-                            { 
-                                switchAwayFrom(locPageIds[i]);
-                                LcuRequest(lcuPort, lcuPass, "DELETE", "/lol-perks/v1/pages/" + locPageIds[i]); 
-                            } 
-                            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                        }
-                    }
-                    // Case C: No LoC page exists yet and no replacement chosen
-                    else
-                    {
-                        string postRes = LcuRequest(lcuPort, lcuPass, "POST", "/lol-perks/v1/pages", serializer.Serialize(makePayload()));
-                        if (!postRes.StartsWith("ERROR:"))
-                        {
-                            var postObj = serializer.Deserialize<Dictionary<string, object>>(postRes);
-                            if (postObj != null && postObj.ContainsKey("id"))
-                            {
-                                targetPageId = Convert.ToInt32(postObj["id"]);
-                            }
-                            runesSuccess = true;
-                        }
-                        else
-                        {
-                            // Slots are full! Prompt user with modal
-                            if (deletablePagesList.Count > 0)
-                            {
-                                return serializer.Serialize(new
-                                {
-                                    injectType = "solo-loadout",
-                                    success = false,
-                                    requiresPageSelection = true,
-                                    championName = champName,
-                                    pages = deletablePagesList,
-                                    message = "All rune page slots are full. Choose an existing page to replace."
-                                });
-                            }
-                            else
-                            {
-                                return serializer.Serialize(new
-                                {
-                                    injectType = "solo-loadout",
-                                    success = false,
-                                    error = "Rune pages are full and no custom pages could be found to replace."
-                                });
-                            }
-                        }
-                    }
-
-                    // Force activate the injected rune page in the client
-                    if (targetPageId > 0 && runesSuccess)
-                    {
-                        try { LcuRequest(lcuPort, lcuPass, "PUT", "/lol-perks/v1/currentpage", targetPageId.ToString()); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                    }
+                        injectType = "solo-loadout",
+                        success = false,
+                        requiresPageSelection = true,
+                        championName = champName,
+                        pages = runePage.ToChoose,
+                        message = "All rune page slots are full. Choose an existing page to replace."
+                    });
                 }
+                bool runesSuccess = runePage.Ok;
+                int targetPageId = runePage.Ok ? runePage.PageId : -1;
+                if (!runesSuccess) AppLog.Warn("runes", runePage.Error);
 
                 // --- 2. BUILD (ITEM SET) INJECTION & SINGLE SET GUARANTEE ---
                 bool itemSetSuccess = false;
@@ -1018,7 +822,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                     spellsInjected = spellsSuccess,
                     champHovered = champHovered,
                     inChampSelect = inChampSelect,
-                    message = runesSuccess ? ("Successfully injected " + champName + " loadout into League Client.") : ("Failed to inject rune page into League Client.")
+                    message = runesSuccess ? ("Successfully injected " + champName + " loadout into League Client.") : runePage.Error
                 });
             }
             catch (Exception ex)

@@ -213,6 +213,42 @@ namespace LoLRandomizer
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
+        // A page with a hundred new icons must not take the thread pool: everything else the page asks for
+        // waited until they were all saved. A few threads of their own work through the list, newest first.
+        private const int ImageSavers = 4, TrimAfter = 500;
+        private static readonly LinkedList<KeyValuePair<string, string>> _imagesToSave = new LinkedList<KeyValuePair<string, string>>();
+        private static readonly HashSet<string> _imagesQueued = new HashSet<string>();
+        private static int _imageSaversRunning, _imagesSaved;
+
+        private static void SaveImageLater(string uri, string localFile)
+        {
+            lock (_imagesToSave)
+            {
+                if (!_imagesQueued.Add(localFile)) return;
+                _imagesToSave.AddFirst(new KeyValuePair<string, string>(uri, localFile));
+                if (_imageSaversRunning >= ImageSavers) return;
+                _imageSaversRunning++;
+            }
+            new Thread(SaveImages) { IsBackground = true, Name = "image cache" }.Start();
+        }
+
+        private static void SaveImages()
+        {
+            while (true)
+            {
+                KeyValuePair<string, string> next;
+                lock (_imagesToSave)
+                {
+                    if (_imagesToSave.Count == 0) { _imageSaversRunning--; return; }
+                    next = _imagesToSave.First.Value;
+                    _imagesToSave.RemoveFirst();
+                }
+                try { CacheImageLocally(next.Key, next.Value); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                lock (_imagesToSave) _imagesQueued.Remove(next.Value);
+                if (Interlocked.Increment(ref _imagesSaved) % TrimAfter == 0) TrimImageCache(); // the app may run for days
+            }
+        }
+
         private void OnWebResourceRequested(object sender, CoreWebView2WebResourceRequestedEventArgs e)
         {
             try
@@ -266,10 +302,7 @@ namespace LoLRandomizer
                 }
 
                 // If not cached, queue background download so next time it's instant & offline
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    try { CacheImageLocally(uri, localFile); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                });
+                SaveImageLater(uri, localFile);
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }

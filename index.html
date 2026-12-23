@@ -3118,6 +3118,86 @@
       min-height: 360px;
     }
 
+    /* Tier list (tier_list.js) */
+    .wiki-views { display: inline-flex; border: 1px solid var(--gold-3); border-radius: 3px; overflow: hidden; }
+    .wiki-views button {
+      height: 36px;
+      padding: 0 14px;
+      background: #010a13;
+      border: 0;
+      color: #a09b8c;
+      font-family: 'Nunito Sans', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .wiki-views button + button { border-left: 1px solid var(--gold-3); }
+    .wiki-views button:hover { color: var(--gold-1); }
+    .wiki-views button.active { background: var(--gold-2); color: #010a13; }
+    .wiki-views button:focus-visible, .tier-table button:focus-visible, .tier-board button:focus-visible { outline: 2px solid var(--gold-1); outline-offset: -2px; }
+
+    .wiki-grid-container.is-tiers { display: block; }
+    .tier-note { margin: -8px 0 12px; color: #a09b8c; font-size: 0.78rem; }
+    .tier-note .is-old { color: #e8a55c; }
+    .tier-loading { margin-top: 12px; color: var(--gold-2); }
+
+    .tier-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 3px;
+      font-weight: 800;
+      font-size: 0.8rem;
+      color: #010a13;
+      background: #7d8794;
+    }
+    .tier-badge.tier-0 { background: #ff8a65; }
+    .tier-badge.tier-1 { background: #f0c75e; }
+    .tier-badge.tier-2 { background: #7fd6a3; }
+    .tier-badge.tier-3 { background: #7cc4ea; }
+    .tier-badge.tier-4 { background: #a9b3bf; }
+    .tier-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+    .tier-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 3px 2px 8px; border-radius: 3px; background: rgba(1, 10, 19, 0.75); color: #cdbe91; font-size: 0.76rem; font-weight: 700; }
+
+    .tier-board { display: grid; grid-template-columns: 52px repeat(5, minmax(0, 1fr)); border: 1px solid var(--gold-4); border-radius: 4px; background: rgba(1, 10, 19, 0.7); }
+    .tier-board > * { padding: 10px 8px; }
+    .tier-board-lane { display: flex; align-items: center; justify-content: center; gap: 6px; background: none; border: 0; color: var(--gold-1); font: 700 0.85rem 'Nunito Sans', sans-serif; cursor: pointer; }
+    .tier-board-lane:hover { color: var(--gold-2); text-decoration: underline; }
+    .tier-board-tier, .tier-board-cell { border-top: 1px solid rgba(120, 90, 40, 0.35); }
+    .tier-board-tier { text-align: center; }
+    .tier-board-cell { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; border-left: 1px solid rgba(120, 90, 40, 0.18); }
+    .tier-board-champ { padding: 0; width: 42px; height: 42px; border: 1px solid var(--gold-4); border-radius: 3px; background: #000; overflow: hidden; cursor: pointer; }
+    .tier-board-champ img { display: block; width: 100%; height: 100%; }
+    .tier-board-champ:hover { border-color: var(--gold-1); }
+
+    .tier-table-wrap { border: 1px solid var(--gold-4); border-radius: 4px; background: rgba(1, 10, 19, 0.7); }
+    .tier-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; color: #cdc8bb; font-variant-numeric: tabular-nums; }
+    .tier-table th { padding: 0; text-align: right; background: #0a1420; border-bottom: 1px solid var(--gold-4); }
+    .tier-table th button { width: 100%; padding: 10px 12px; background: none; border: 0; color: #a09b8c; font: 700 0.76rem 'Nunito Sans', sans-serif; text-align: inherit; cursor: pointer; white-space: nowrap; }
+    .tier-table th button:hover { color: var(--gold-1); }
+    .tier-table th:not([aria-sort="none"]) button { color: var(--gold-2); }
+    .tier-table th button { position: relative; }
+    .tier-arrow { position: absolute; margin-left: 3px; top: 50%; transform: translateY(-50%); font-size: 0.64rem; }
+    .tier-table td { padding: 5px 12px; text-align: right; border-top: 1px solid rgba(120, 90, 40, 0.18); white-space: nowrap; }
+    .tier-table .is-rank, .tier-table .is-name { text-align: left; }
+    .tier-table .is-tier { text-align: center; }
+    .tier-table td.is-rank { width: 84px; }
+    .tier-table td.is-rank b { display: inline-block; min-width: 22px; color: var(--gold-1); }
+    .tier-table td.is-games { color: #8f8a7d; }
+    .tier-table td.is-own span { color: #8f8a7d; }
+    .tier-table td.is-good { color: #7fd6a3; font-weight: 700; }
+    .tier-table td.is-bad { color: #f08a84; font-weight: 700; }
+    .tier-table tbody tr { cursor: pointer; }
+    .tier-table tbody tr:hover { background: rgba(200, 170, 110, 0.08); }
+    .tier-champ { vertical-align: middle; display: inline-flex; align-items: center; gap: 10px; padding: 0; background: none; border: 0; color: var(--gold-1); font: 700 0.86rem 'Nunito Sans', sans-serif; cursor: pointer; }
+    .tier-champ img { border: 1px solid var(--gold-4); border-radius: 3px; }
+    .tier-moved { margin-left: 6px; font-size: 0.7rem; font-weight: 700; }
+    .tier-moved.is-up { color: #7fd6a3; }
+    .tier-moved.is-down { color: #f08a84; }
+
     /* Champion Card */
     .wiki-champ-card {
       background: #010a13;
@@ -4785,7 +4865,7 @@
       background: rgba(1, 10, 19, 0.9);
       border: 1px solid var(--gold-3);
       font-family: 'Cinzel', serif;
-      font-size: 0.58rem;
+      font-size: 0.64rem;
       font-weight: 900;
       color: var(--gold-1);
       padding: 1px 4px;
@@ -7990,7 +8070,7 @@ button.lore-saga-btn:hover {
 
 .lore-archive-faction-tag {
   font-family: 'Cinzel', serif;
-  font-size: 0.62rem;
+  font-size: 0.69rem;
   font-weight: 800;
   color: var(--gold-2);
   background: rgba(200, 155, 60, 0.12);
@@ -8002,7 +8082,7 @@ button.lore-saga-btn:hover {
 }
 
 .lore-archive-role-tag {
-  font-size: 0.62rem;
+  font-size: 0.69rem;
   font-weight: 700;
   color: #70a1ff;
   background: rgba(67, 97, 238, 0.12);
@@ -10782,6 +10862,128 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 .mp-level { display: flex; align-items: center; gap: 5px; color: var(--gold-1); font-size: .9rem; }
 .mp-back:focus-visible, .mp-roles button:focus-visible, .mp-toggle:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 1px; }
 
+.wiki-offline-note {
+  margin: 0 0 14px;
+  color: var(--gold-2);
+  font-size: 0.85rem;
+}
+
+.wiki-empty-state .btn,
+.lore-reader-text .btn {
+  margin-top: 12px;
+}
+
+.lobby-empty-desc {
+  overflow-wrap: anywhere;
+}
+/* What the loaded games say (js/insights.js) */
+.ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+.ins-card { padding: 12px; background: var(--black-1); border: 1px solid var(--gold-3); border-radius: 4px; }
+.ins-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ins-card h4 { margin: 0; color: var(--gold-1); font: 700 .92rem 'Nunito Sans', sans-serif; }
+.ins-card p { margin: 2px 0 8px; color: #a9a493; font-size: .78rem; }
+.ins-empty { padding: 8px 0 4px; color: var(--grey-1); font-size: .82rem; }
+.ins-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; background: none; border: 0; border-top: 1px solid rgba(200, 155, 60, .13); color: var(--gold-1); font: 400 .86rem 'Nunito Sans', sans-serif; text-align: left; cursor: pointer; }
+.ins-row:hover, .ins-row:focus-visible { background: rgba(200, 155, 60, .1); }
+.ins-who, .ins-num { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.ins-who { flex: 1; }
+.ins-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-num { align-items: flex-end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ins-row small { overflow: hidden; color: #a9a493; font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Partners and professional games (js/champion_extras.js) */
+.cx-part + .cx-part { margin-top: 18px; }
+.cx-part h4 { margin: 0 0 8px; color: var(--gold-1); font: 700 .9rem 'Nunito Sans', sans-serif; }
+.cx-part h4 small { margin-left: 6px; color: #a9a493; font-weight: 400; font-size: .78rem; }
+.cx-part a { color: var(--gold-2); }
+.cx-note { color: var(--grey-1); font-size: .82rem; }
+.cx-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 10px; }
+.cx-lane { width: 62px; color: #a9a493; font-size: .82rem; }
+.cx-mate { display: flex; flex-direction: column; align-items: center; color: var(--gold-1); font-size: .84rem; line-height: 1.3; }
+.cx-mate img { margin-bottom: 3px; border: 1px solid var(--gold-4); border-radius: 4px; }
+.cx-mate small { color: #a9a493; font-size: .74rem; }
+.cx-pro { display: grid; grid-template-columns: minmax(130px, 1.2fr) 100px 100px minmax(200px, 1.4fr) minmax(130px, 1.1fr); align-items: center; gap: 6px 14px; padding: 8px 10px; border-left: 3px solid #3f8fd0; border-bottom: 1px solid rgba(200, 155, 60, .13); }
+.cx-pro.loss { border-left-color: #d9574a; }
+.cx-pro > span { min-width: 0; }
+.cx-who, .cx-score, .cx-when { display: flex; flex-direction: column; color: var(--gold-1); font-size: .86rem; line-height: 1.35; }
+.cx-pro small { color: #a9a493; font-size: .77rem; }
+.cx-icons { display: flex; flex-wrap: wrap; gap: 4px; }
+.cx-icons img { border-radius: 3px; }
+#buildImportPanel .cx-box { margin-top: 14px; }
+.cx-fold { margin-top: 12px; }
+.cx-fold summary { width: fit-content; padding: 4px 2px; color: var(--gold-1); font: 700 .86rem 'Nunito Sans', sans-serif; cursor: pointer; }
+.cx-fold summary:hover, .cx-fold summary:focus-visible { color: var(--gold-2); }
+@media (max-width: 900px) { .cx-pro { grid-template-columns: 1fr auto; } .cx-items, .cx-when { grid-column: 1 / -1; } }
+
+/* Replay button (js/replay.js) */
+.mh-replay { margin-left: auto; }
+.mh-replay + .mh-id { margin-left: 6px; }
+.mh-replay button { padding: 4px 12px; background: none; border: 1px solid transparent; border-radius: 2px; color: var(--grey-1); font: 600 .76rem 'Nunito Sans', sans-serif; white-space: nowrap; }
+.mh-replay button.can { border-color: var(--gold-4); color: var(--gold-1); cursor: pointer; }
+.mh-replay button.can:hover, .mh-replay button.can:focus-visible { border-color: var(--gold-2); color: var(--gold-2); }
+
+/* Kill map (js/match_timeline.js) */
+.km-bar { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0; }
+.km-pills { display: flex; }
+.km-pills button { padding: 5px 12px; background: none; border: 1px solid var(--gold-4); margin-left: -1px; color: #a9a493; font: 600 .8rem 'Nunito Sans', sans-serif; cursor: pointer; }
+.km-pills button.active { background: rgba(200, 155, 60, .18); color: var(--gold-1); }
+.km-body { display: flex; flex-wrap: wrap; gap: 20px; }
+.km-map { position: relative; flex: 0 1 460px; min-width: 260px; align-self: flex-start; }
+.km-map img { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--gold-4); filter: brightness(.72) saturate(.75); }
+.km-dot { display: inline-block; flex: none; width: 13px; height: 13px; border: 2px solid #05090f; border-radius: 50%; background: #46a6ee; }
+.km-dot.is-assist { background: #f0d9a0; border-radius: 2px; transform: rotate(45deg); width: 11px; height: 11px; }
+.km-dot.is-death { background: linear-gradient(45deg, transparent 38%, #ff6a5c 38% 62%, transparent 62%), linear-gradient(-45deg, transparent 38%, #ff6a5c 38% 62%, transparent 62%); border: 0; border-radius: 0; width: 15px; height: 15px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.km-map .km-dot { position: absolute; margin: -7px 0 0 -7px; }
+.km-map .km-dot:hover { z-index: 2; scale: 1.5; }
+.km-side { flex: 1 1 240px; min-width: 0; }
+.km-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 8px; color: var(--gold-1); font-size: .84rem; }
+.km-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.km-list { max-height: 420px; margin: 0; padding: 0; overflow-y: auto; list-style: none; color: var(--gold-1); font-size: .84rem; }
+.km-list li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid rgba(200, 155, 60, .1); }
+.km-list .km-dot { margin: 0 3px; }
+.km-list .is-kill .km-dot { margin: 0 2px; }
+.km-list .is-death .km-dot { margin: 0 1px; }
+.km-list li b { width: 42px; color: #a9a493; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Two players side by side (js/compare.js) */
+.loc-modal-card.cmp-card { max-width: 700px; }
+.cmp-form { display: flex; gap: 8px; padding: 16px 20px 8px; }
+.cmp-form input { flex: 1; min-width: 0; }
+.cmp-form input, .cmp-form select { padding: 8px 12px; background: var(--black-1); border: 1px solid var(--gold-4); border-radius: 2px; color: var(--gold-1); font: 400 .9rem 'Nunito Sans', sans-serif; }
+.cmp-saved { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px; }
+.cmp-saved button { padding: 4px 10px; background: none; border: 1px solid var(--gold-4); border-radius: 2px; color: #a9a493; font: 600 .8rem 'Nunito Sans', sans-serif; cursor: pointer; }
+.cmp-saved button:hover, .cmp-saved button:focus-visible { border-color: var(--gold-2); color: var(--gold-1); }
+.cmp-body { padding: 14px 20px 20px; overflow-y: auto; }
+.cmp-note { margin: 12px 0 0; color: #a9a493; font-size: .84rem; text-align: center; }
+.cmp-note.is-error { color: #f0897e; }
+.cmp-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-bottom: 12px; color: #a9a493; }
+.cmp-player { display: flex; flex-direction: column; align-items: center; min-width: 0; color: var(--gold-1); text-align: center; }
+.cmp-player img { width: 56px; height: 56px; margin-bottom: 6px; border: 2px solid var(--gold-3); border-radius: 50%; }
+.cmp-player b { max-width: 100%; overflow-wrap: anywhere; }
+.cmp-player small { color: #a9a493; font-size: .78rem; }
+.cmp-rows { display: grid; grid-template-columns: 1fr auto 1fr; }
+.cmp-rows > * { padding: 7px 10px; border-top: 1px solid rgba(200, 155, 60, .13); text-align: center; }
+.cmp-rows span { color: #a9a493; font-size: .82rem; }
+.cmp-rows b { color: var(--gold-1); font-weight: 600; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.cmp-rows b.is-better { color: #34d399; }
+.cmp-champs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(200, 155, 60, .13); color: #a9a493; font-size: .82rem; }
+.cmp-champs > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cmp-champ { display: flex; flex-direction: column; align-items: center; line-height: 1.3; }
+.cmp-champ b { font-size: .8rem; }
+.cmp-champ small { font-size: .74rem; }
+
+/* Narrow windows */
+.solo-toolbar-main { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+@media (max-width: 1180px) {
+  .action-toolbar.solo-toolbar { flex-wrap: wrap; gap: 12px; }
+  .solo-toolbar .solo-toolbar-main { display: contents; }
+  .lore-map-title { white-space: nowrap; }
+  .solo-champ-name { font-size: 1.02rem; letter-spacing: 0; }
+  .solo-champ-title { white-space: normal; }
+  .lore-map-badge { display: none; }
+  .ov-form-stats { grid-template-columns: repeat(5, minmax(0, auto)); }
+}
+
 </style>
 </head>
 <body>
@@ -11020,13 +11222,37 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             <span>About</span>
           </button>
-          <div class="settings-nav-version" id="modalFooterVersion">v0.8.6 <span class="v-patch">(LoL 26.24)</span></div>
+          <div class="settings-nav-version" id="modalFooterVersion">v0.8.7 <span class="v-patch">(LoL 26.24)</span></div>
         </nav>
 
         <div class="settings-body" id="settingsBody">
 
         <!-- GENERAL -->
         <section class="settings-tab-pane active" id="setTab_gameplay">
+          <h3 class="stg-heading">The app</h3>
+          <div class="stg-card">
+            <label class="stg-row is-toggle">
+              <span class="stg-text">
+                <span class="stg-label">Start with Windows</span>
+                <span class="stg-desc">Starts next to the clock, without opening the window.</span>
+              </span>
+              <span class="toggle-switch"><input type="checkbox" id="settingAutoStart" onchange="setAutoStart(this.checked)" /><span class="toggle-slider"></span></span>
+            </label>
+            <label class="stg-row is-toggle">
+              <span class="stg-text">
+                <span class="stg-label">Keep running when I close the window</span>
+                <span class="stg-desc">The app and the overlay stay ready next to the clock. Right-click the icon there to quit.</span>
+              </span>
+              <span class="toggle-switch"><input type="checkbox" id="settingCloseToTray" onchange="onSettingChange('closeToTray', this.checked)" checked /><span class="toggle-slider"></span></span>
+            </label>
+            <label class="stg-row is-toggle">
+              <span class="stg-text">
+                <span class="stg-label">Open the window when League opens</span>
+                <span class="stg-desc">Once each time the League client starts, never during a game.</span>
+              </span>
+              <span class="toggle-switch"><input type="checkbox" id="settingShowWithLeague" onchange="onSettingChange('showWithLeague', this.checked)" checked /><span class="toggle-slider"></span></span>
+            </label>
+          </div>
           <h3 class="stg-heading">Solo randomizer</h3>
           <div class="stg-card">
             <div class="stg-row">
@@ -11083,10 +11309,10 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             </label>
             <label class="stg-row is-toggle">
               <span class="stg-text">
-                <span class="stg-label">Import a build when I lock in</span>
-                <span class="stg-desc">Sets the best OP.GG runes, summoner spells and items for your lane. Flash stays on your key.</span>
+                <span class="stg-label">Import the build by itself when I lock in</span>
+                <span class="stg-desc">Off: press the import button on the overlay or in Current Lobby. It sets the OP.GG runes, summoner spells and items for your lane, on one rune page the app keeps for itself. Flash stays on your key.</span>
               </span>
-              <span class="toggle-switch"><input type="checkbox" id="settingAutoImportBuilds" onchange="onSettingChange('autoImportBuilds', this.checked)" checked /><span class="toggle-slider"></span></span>
+              <span class="toggle-switch"><input type="checkbox" id="settingAutoImportBuilds" onchange="onSettingChange('autoImportBuilds', this.checked)" /><span class="toggle-slider"></span></span>
             </label>
           </div>
         </section>
@@ -11241,7 +11467,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <img src="data:image/png;base64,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" width="48" height="48" alt="">
             <div class="stg-text">
               <span class="about-name">League of Customs</span>
-              <span class="stg-desc about-update-meta">v0.8.6</span>
+              <span class="stg-desc about-update-meta">v0.8.7</span>
               <span class="stg-desc" id="aboutUpdateStatus" role="status"></span>
             </div>
             <button type="button" class="stg-btn" id="btnCheckUpdate" onclick="onUpdateButton()">Check for updates</button>
@@ -11942,9 +12168,9 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 
         <div class="sub-page" id="subPageSolo">
 
-          <div class="action-toolbar" style="margin-bottom:18px;">
+          <div class="action-toolbar solo-toolbar" style="margin-bottom:18px;">
 
-            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div class="solo-toolbar-main">
 
               <button class="btn btn-primary solo-master-btn" id="btnSoloRollAll" onclick="animateAndRollSolo()">
 
@@ -12342,6 +12568,11 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 
                 <span id="profDefaultText">Set as Default Profile</span>
 
+              </button>
+
+              <button class="profile-dropdown-item" onclick="openCompare()">
+                <span style="display:inline-flex;color:var(--gold-2);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="7" cy="8" r="3.5"/><circle cx="17" cy="8" r="3.5"/><path d="M1.5 20v-1.5A4.5 4.5 0 0 1 6 14h2M22.5 20v-1.5A4.5 4.5 0 0 0 18 14h-2M12 12v9"/></svg></span>
+                <span>Compare with a player</span>
               </button>
 
               <a id="profOpggLink" class="profile-dropdown-item" href="#" target="_blank" onclick="openExternalUrl(event, this.href)">
@@ -12745,6 +12976,10 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
       <!-- Filter & Search Bar -->
       <div class="wiki-controls-card">
         <div class="wiki-search-row">
+          <div class="wiki-views" id="wikiChampViews" role="group" aria-label="View">
+            <button type="button" class="active" data-view="grid" aria-pressed="true" onclick="setWikiChampView('grid')">All champions</button>
+            <button type="button" data-view="tiers" aria-pressed="false" onclick="setWikiChampView('tiers')">Tier list</button>
+          </div>
           <div class="wiki-search-input-wrap">
             <svg class="wiki-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -12752,7 +12987,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <input type="text" id="wikiChampSearchInput" class="wiki-search-input" placeholder="Search champion by name, title, or alias..." oninput="onWikiChampSearch(this.value)" />
             <button class="wiki-search-clear" onclick="document.getElementById('wikiChampSearchInput').value='';onWikiChampSearch('');" title="Clear">✕</button>
           </div>
-          <div class="wiki-sort-wrap">
+          <div class="wiki-sort-wrap" id="wikiChampSortWrap">
             <span class="wiki-filter-label">SORT:</span>
             <select class="wiki-select" onchange="setWikiChampSort(this.value)">
               <option value="name">Name (A-Z)</option>
@@ -13110,6 +13345,23 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 
 <div id="toast" class="toast">Done</div>
 
+<!-- Two players side by side (js/compare.js) -->
+<div id="compareModal" class="loc-modal-overlay" onclick="if (event.target === this) closeCompare()">
+  <div class="loc-modal-card cmp-card" role="dialog" aria-labelledby="compareTitle">
+    <div class="loc-modal-header">
+      <div class="loc-modal-title-row"><span class="loc-modal-title" id="compareTitle">COMPARE PLAYERS</span></div>
+      <button class="loc-modal-close-btn" onclick="closeCompare()" title="Close" aria-label="Close">&times;</button>
+    </div>
+    <form class="cmp-form" onsubmit="event.preventDefault(); submitCompare()">
+      <input type="text" id="compareName" placeholder="Name#TAG" aria-label="Name and tag of the other player" autocomplete="off" spellcheck="false">
+      <select id="compareRegion" aria-label="Server"></select>
+      <button type="submit" class="btn btn-primary btn-sm">COMPARE</button>
+    </form>
+    <div class="cmp-saved" id="compareSaved"></div>
+    <div class="cmp-body" id="compareBody"></div>
+  </div>
+</div>
+
 <!-- Rune Page Replacement Modal -->
 
 <div id="runePageSelectModal" class="loc-modal-overlay" onclick="onRunePageOverlayClick(event)">
@@ -13144,7 +13396,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 
       <span style="display:block;margin-top:5px;color:rgba(200,170,110,0.9);font-size:0.75rem;">
 
-        Note: League of Customs will dedicate and reuse this single slot for all future rolls automatically.
+        You are asked only once: from then on the app keeps using this one page and leaves your others alone.
 
       </span>
 
@@ -14592,10 +14844,11 @@ if (typeof module !== "undefined" && module.exports) {
 // ============================================================================
 // League of Customs - App updates
 // The host downloads a new version in the background. It is installed by itself only
-// while the start screen is up; otherwise the user picks the moment (Restart now).
+// while the start screen is up, or while the window is hidden and League is closed;
+// otherwise the user picks the moment (Restart now).
 // ============================================================================
 
-const APP_UPDATE = { asked: false, later: "", ready: false };
+const APP_UPDATE = { asked: false, later: "", ready: false, tried: false, hidden: false };
 
 // The button in Settings > About
 function onUpdateButton() {
@@ -14617,6 +14870,14 @@ function checkForAppUpdate(asked = false) {
 function installAppUpdate() {
   if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage("install-update");
 }
+
+// The window went next to the clock, or came back.
+function handleAppHidden(hidden) {
+  APP_UPDATE.hidden = !!hidden;
+  if (APP_UPDATE.ready && !APP_UPDATE.tried && nobodyLooks()) installAppUpdate();
+}
+
+const nobodyLooks = () => APP_UPDATE.hidden && !window._lcuLive;
 
 function postponeAppUpdate(version) {
   APP_UPDATE.later = version;
@@ -14648,6 +14909,7 @@ function showUpdateWidget(w) {
 function handleAutoUpdateMessage(data) {
   const { status, version } = data;
   APP_UPDATE.ready = status === "ready";
+  APP_UPDATE.tried = !!data.tried;
   if (status === "downloading") {
     const text = `Downloading ${version}: ${data.progress}%`;
     showUpdateWidget({ text, progress: data.progress });
@@ -14655,13 +14917,16 @@ function handleAutoUpdateMessage(data) {
   } else if (status === "ready") {
     showUpdateStatus(`${version} is ready: restart the app to install it.`);
     // data.tried: this version was already started once and we are still on the old one.
-    if (!window._splashDismissed && !data.tried) return installAppUpdate();
+    if ((!window._splashDismissed || nobodyLooks()) && !data.tried) return installAppUpdate();
     if (APP_UPDATE.later !== version) showUpdateWidget({ text: `${version} is ready`, version });
   } else if (status === "installing") {
     const splash = document.getElementById("splashStatusText");
     if (splash) splash.textContent = `Installing ${version}...`;
     showUpdateWidget({ text: `Installing ${version}...`, progress: 100 });
     showUpdateStatus(`Installing ${version}...`, true);
+  } else if (status === "source") {
+    showUpdateWidget(null);
+    showUpdateStatus(`${version} is out. This copy runs in the folder of its source code, so it does not update itself.`);
   } else if (status === "up-to-date") {
     showUpdateWidget(null);
     showUpdateStatus("You have the latest version.");
@@ -14675,7 +14940,7 @@ function handleAutoUpdateMessage(data) {
 </script>
   <script>
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.6";
+const APP_VERSION = "v0.8.7";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -14780,8 +15045,14 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handlePostGameMessage === "function") handlePostGameMessage(data);
       } else if (data && data.scoutType) {
         if (typeof handleScoutMessage === "function") handleScoutMessage(data);
+      } else if (data && data.appHidden !== undefined) {
+        handleAppHidden(data.appHidden);
+      } else if (data && data.autoStart) {
+        handleAutoStart(data);
       } else if (data && data.overlayKeys) {
         if (typeof handleOverlayKeys === "function") handleOverlayKeys(data);
+      } else if (data && data.overlayAction) {
+        handleOverlayAction(data);
       } else if (data && data.overlayPreview) {
         if (typeof handleOverlayPreview === "function") handleOverlayPreview(data);
       } else if (data && data.buildType) {
@@ -14843,6 +15114,10 @@ if (window.chrome && window.chrome.webview) {
         handleStoredMatches(data);
       } else if (data && data.matchPlayersType) {
         handleMatchPlayers(data);
+      } else if (data && data.replayType) {
+        handleReplay(data);
+      } else if (data && data.compareType) {
+        handleCompare(data);
       } else if (data && data.matchTimelineType) {
         handleMatchTimeline(data);
       } else if (data && data.matchPageType) {
@@ -15276,6 +15551,7 @@ function openExternalLink(e, url) {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeAboutModal();
+    closeCompare();
 
     return;
   }
@@ -15835,6 +16111,7 @@ function dismissSplashScreen() {
 
 function handleLiveDataSyncResult(data) {
   if (!data) return;
+  if (typeof noteSyncAnswer === "function") noteSyncAnswer(!!(data.success && data.latestPatch));
   const statusEl = document.getElementById("splashStatusText");
   const barEl = document.getElementById("splashProgressBar");
 
@@ -16065,7 +16342,10 @@ const DEFAULT_SETTINGS = {
   autoCopyDiscord: false, // boolean
   rollAnimation: "normal", // "normal" | "instant"
   autoOpenLobbyIntel: true, // boolean: jump to Current Lobby when champ select / a game starts
-  autoImportBuilds: true, // boolean: import OP.GG runes/spells/items when the pick is locked in
+  autoImportBuilds: false, // boolean: import OP.GG runes/spells/items by itself when the pick is locked in
+  importByButton: true, // saved from v0.8.7 on; before that importing by itself was the default, not a choice
+  closeToTray: true, // boolean: closing the window keeps the app running next to the clock
+  showWithLeague: true, // boolean: then the window comes back when the League client opens
   overlayEnabled: true, // boolean: overlay in game (Ctrl+Shift+Z)
   overlaySelect: true, // boolean: overlay next to the client in champion select
   overlayLobby: true, // boolean: overlay next to the client in a lobby
@@ -16073,7 +16353,7 @@ const DEFAULT_SETTINGS = {
   overlaySize: 100, // percent, 70 to 140
   overlayOpacity: 100, // percent, 40 to 100
   overlayAutoHide: 0, // minutes in game before it hides itself, 0: never
-  overlayStays: true, // saved from v0.8.6 on; before that the 3 minutes were the default, not a choice
+  overlayStays: true, // saved from v0.8.7 on; before that the 3 minutes were the default, not a choice
   overlayMouse: true, // boolean: the title bar takes clicks in game
   overlayHideKey: "Ctrl+Shift+Z",
   overlayMoveKey: "Ctrl+Shift+X",
@@ -16086,6 +16366,7 @@ function loadAppSettings() {
     const saved = localStorage.getItem("loc_user_settings");
     if (saved) {
       const parsed = JSON.parse(saved);
+      if (!parsed.importByButton) delete parsed.autoImportBuilds;
       if (!parsed.overlayStays && parsed.overlayAutoHide === 3) delete parsed.overlayAutoHide;
       APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS, parsed);
     }
@@ -16134,9 +16415,17 @@ function applyAppSettings() {
     animNormal.checked = !animInstant.checked;
   }
 
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage("app-options:" + JSON.stringify({ closeToTray: APP_SETTINGS.closeToTray !== false, showWithLeague: APP_SETTINGS.showWithLeague !== false }));
+  }
+  const trayToggle = document.getElementById("settingCloseToTray");
+  if (trayToggle) trayToggle.checked = APP_SETTINGS.closeToTray !== false;
+  const leagueToggle = document.getElementById("settingShowWithLeague");
+  if (leagueToggle) leagueToggle.checked = APP_SETTINGS.showWithLeague !== false;
+
   if (typeof syncOverlaySettings === "function") syncOverlaySettings();
   const autoImportToggle = document.getElementById("settingAutoImportBuilds");
-  if (autoImportToggle) autoImportToggle.checked = APP_SETTINGS.autoImportBuilds !== false;
+  if (autoImportToggle) autoImportToggle.checked = !!APP_SETTINGS.autoImportBuilds;
   const autoOpenToggle = document.getElementById("settingAutoOpenLobby");
   if (autoOpenToggle) autoOpenToggle.checked = APP_SETTINGS.autoOpenLobbyIntel !== false;
 
@@ -16243,6 +16532,17 @@ function handleTestProxyResult(data) {
   }
 }
 
+// "Start with Windows" is kept by Windows itself: ask, and show what it says.
+function setAutoStart(on) {
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage("set-autostart:" + (on ? "1" : "0"));
+}
+
+function handleAutoStart(data) {
+  const toggle = document.getElementById("settingAutoStart");
+  if (toggle) toggle.checked = !!data.on;
+  if (data.error) showToast("Windows did not save this: " + data.error);
+}
+
 function onSettingChange(key, value) {
   APP_SETTINGS[key] = value;
   saveAppSettings();
@@ -16264,6 +16564,7 @@ function switchSettingsTab(tabName) {
   if (tabName === "cache" && typeof initCacheSettingsTab === "function") {
     initCacheSettingsTab();
   }
+  if (tabName === "gameplay" && window.chrome && window.chrome.webview) window.chrome.webview.postMessage("get-autostart");
   if (tabName === "overlay") {
     renderOverlaySettings();
     askOverlayKeys();
@@ -16669,7 +16970,11 @@ async function readFromLolClientForTeam() {
   }
 }
 
-function openRunePageSelectModal(pages, champName) {
+let _onRunePageChosen = () => {};
+
+// Every slot in the client is taken and none of them is the app's: the player says which one makes way.
+function openRunePageSelectModal(pages, champName, onChosen) {
+  _onRunePageChosen = onChosen;
   const modal = document.getElementById("runePageSelectModal");
 
   const list = document.getElementById("runePageListContainer");
@@ -16748,24 +17053,15 @@ function onRunePageOverlayClick(e) {
   }
 }
 
-function confirmReplaceRunePage(pageId, pageName) {
-  try {
-    localStorage.setItem("loc_dedicated_rune_page_id", pageId);
-  } catch (e) {}
+function confirmReplaceRunePage(pageId) {
   closeRunePageSelectModal();
-  injectSoloLoadoutToClient(pageId);
+  _onRunePageChosen(pageId);
 }
 
 function injectSoloLoadoutToClient(replacePageId = 0) {
   if (!soloState || !soloState.champ || !soloState.runes || !soloState.items) {
     showToast("Please roll a champion first!");
     return;
-  }
-  if (!replacePageId) {
-    try {
-      const saved = localStorage.getItem("loc_dedicated_rune_page_id");
-      if (saved) replacePageId = parseInt(saved, 10) || 0;
-    } catch (e) {}
   }
 
   const btn = document.getElementById("btnSoloInject");
@@ -16868,19 +17164,11 @@ function handleInjectResult(data) {
   }
 
   if (data && data.requiresPageSelection) {
-    try {
-      localStorage.removeItem("loc_dedicated_rune_page_id");
-    } catch (e) {}
-    openRunePageSelectModal(data.pages, data.championName);
+    openRunePageSelectModal(data.pages, data.championName, injectSoloLoadoutToClient);
     return;
   }
 
   if (data && data.success) {
-    if (data.pageId) {
-      try {
-        localStorage.setItem("loc_dedicated_rune_page_id", data.pageId);
-      } catch (e) {}
-    }
     let toastMsg = `Injected: League of Customs - ${data.championName}!`;
 
     if (data.champHovered) {
@@ -17781,9 +18069,11 @@ function parseOpggToolText(text) {
 // Mapping helpers
 // ---------------------------------------------------------------------------
 
-// DDragon id (MonkeyKing, AurelionSol, Kaisa) -> OP.GG key (MONKEY_KING, AURELION_SOL, KAISA)
+// The written name -> OP.GG key: Wukong WUKONG, Kog'Maw KOGMAW, Nunu & Willump NUNU_WILLUMP, Aurelion Sol AURELION_SOL.
+// Riot's ids (MonkeyKing, KogMaw, Nunu) only work for the build: the lane and partner tools refuse them.
 function opggChampionKey(champ) {
   if (!champ || !champ.id) return null;
+  if (champ.name) return String(champ.name).replace(/[^A-Za-z ]/g, "").trim().replace(/ +/g, "_").toUpperCase();
   return String(champ.id)
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .replace(/[^A-Za-z0-9_]/g, "")
@@ -17894,8 +18184,22 @@ function buildFromOpgg(root) {
 // ---------------------------------------------------------------------------
 // Flow: champ select events -> my selection -> OP.GG build -> (auto) import
 // ---------------------------------------------------------------------------
-function buildImportEnabled() {
-  return typeof APP_SETTINGS === "undefined" || APP_SETTINGS.autoImportBuilds !== false;
+// By the button; by itself on lock-in only when the player switched that on in Settings.
+function buildImportsItself() {
+  return typeof APP_SETTINGS !== "undefined" && APP_SETTINGS.autoImportBuilds === true;
+}
+
+// Where the import stands: "" (not imported), "busy", "ok", "fail", or "full" (no free rune page).
+function buildImportState() {
+  if (BUILD_STATE.importing) return "busy";
+  return BUILD_STATE.importedFor === buildStateKey() ? BUILD_STATE.importStatus || "" : "";
+}
+
+// "Runes, spells and items": what the client really took.
+function buildImportedText() {
+  const parts = BUILD_STATE.imported || [];
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] || "runes";
+  return text[0].toUpperCase() + text.slice(1);
 }
 
 // Called on every champ select change (throttled): ask the host what I'm playing.
@@ -17933,6 +18237,7 @@ function resetBuildState() {
   BUILD_STATE.build = null;
   BUILD_STATE.error = null;
   BUILD_STATE.importedFor = null;
+  BUILD_STATE.importStatus = "";
   BUILD_STATE.loading = false;
   BUILD_STATE.tries = 0;
   BUILD_STATE.lane = null;
@@ -18072,12 +18377,13 @@ function handleChampionBuild(data) {
 // Import automatically once the pick is locked in (hovering only shows the build).
 function maybeAutoImport() {
   if (!BUILD_STATE.build || !BUILD_STATE.locked || BUILD_STATE.importing) return;
-  if (!buildImportEnabled()) return;
+  if (!buildImportsItself()) return;
   if (BUILD_STATE.importedFor === buildStateKey()) return;
   importCurrentBuild(true);
 }
 
-function importCurrentBuild(isAuto) {
+// replacePageId: a rune page of the player's own that they chose to give up, when every slot is taken.
+function importCurrentBuild(isAuto, replacePageId = 0) {
   const b = BUILD_STATE.build;
   const champ = lolChampionById(BUILD_STATE.champId);
   if (!b || !champ) {
@@ -18110,12 +18416,8 @@ function importCurrentBuild(isAuto) {
     itemBlocks: blocks,
     setTitle: `LoC: ${champ.name} ${buildModeLabel()} (OP.GG)`,
     skipHover: true,
-    replacePageId: 0,
+    replacePageId,
   };
-  try {
-    const saved = localStorage.getItem("loc_dedicated_rune_page_id");
-    if (saved) payload.replacePageId = parseInt(saved, 10) || 0;
-  } catch (e) {}
 
   BUILD_STATE.importing = true;
   BUILD_STATE.importedFor = buildStateKey(); // set before the reply so events can't double-import
@@ -18135,15 +18437,17 @@ function handleBuildImportResult(data) {
   const champ = lolChampionById(BUILD_STATE.champId);
   const name = champ ? champ.name : "champion";
   if (data && data.success) {
-    const extras = [];
-    if (data.spellsInjected) extras.push("spells");
-    if (data.itemSetInjected) extras.push("item set");
-    if (typeof showToast === "function") {
-      showToast(`${name} runes${extras.length ? ", " + extras.join(", ") : ""} imported`);
-    }
+    BUILD_STATE.imported = ["runes", data.spellsInjected && "spells", data.itemSetInjected && "items"].filter(Boolean);
     BUILD_STATE.importStatus = "ok";
+    if (typeof showToast === "function") showToast(`${name}: ${buildImportedText().toLowerCase()} imported`);
+  } else if (data && data.requiresPageSelection) {
+    BUILD_STATE.importStatus = "full";
+    // Asked for with the button: the answer is in the app's window. By itself the app never comes up in front.
+    if (!BUILD_STATE.lastImportAuto) {
+      openRunePageSelectModal(data.pages, data.championName, (id) => importCurrentBuild(false, id));
+      window.chrome.webview.postMessage("show-window");
+    }
   } else {
-    BUILD_STATE.importedFor = null;
     BUILD_STATE.importStatus = "fail";
     if (typeof showToast === "function") showToast((data && (data.error || data.message)) || "Import failed");
   }
@@ -18155,6 +18459,8 @@ function handleBuildImportMessage(data) {
   if (data.buildType === "my-champ-select") handleMyChampSelect(data);
   else if (data.buildType === "champion-build") handleChampionBuild(data);
   else if (data.buildType === "lane-matchups") handleLaneMatchups(data);
+  else if (data.buildType === "tier-list") handleTierList(data);
+  else if (data.buildType === "synergies" || data.buildType === "pro-games") handleChampionExtra(data);
 }
 if (typeof window !== "undefined") {
   Object.assign(window, { handleBuildImportMessage, handleBuildImportResult, onBuildImportPhase, requestMyChampSelect });
@@ -18191,9 +18497,12 @@ function renderBuildPanel() {
   const b = BUILD_STATE.build;
 
   let status = "";
-  if (BUILD_STATE.importing) status = `<span class="bi-status busy">Importing...</span>`;
-  else if (BUILD_STATE.importedFor === buildStateKey() && BUILD_STATE.importStatus === "ok") status = `<span class="bi-status ok">Imported to client</span>`;
-  else if (!BUILD_STATE.locked) status = `<span class="bi-status">Hovering: imports when you lock in</span>`;
+  const state = buildImportState();
+  if (state === "busy") status = `<span class="bi-status busy">Importing...</span>`;
+  else if (state === "ok") status = `<span class="bi-status ok">${buildImportedText()} imported</span>`;
+  else if (state === "full") status = `<span class="bi-status">Your rune pages are full</span>`;
+  else if (state === "fail") status = `<span class="bi-status">The import failed</span>`;
+  else if (!BUILD_STATE.locked && buildImportsItself()) status = `<span class="bi-status">Imports when you lock in</span>`;
 
   const few = b && b.games < MIN_BUILD_GAMES;
   let body;
@@ -18237,7 +18546,8 @@ function renderBuildPanel() {
           ${b.situational.length ? `<div class="bi-label bi-label-sm">Situational</div><div class="bi-row">${b.situational.map(itemImg).join("")}</div>` : ""}
         </div>
       </div>
-      ${itemAdviceHtml(lobby.enemies)}`;
+      ${itemAdviceHtml(lobby.enemies)}
+      ${BUILD_STATE.locked ? championExtrasFold(champ.id, BUILD_STATE.mode === "aram" ? "aram" : BUILD_STATE.lane || BUILD_STATE.position) : ""}`;
   } else {
     body = `<div class="bi-empty">Pick a champion to see its build.</div>`;
   }
@@ -19771,17 +20081,12 @@ function overlayBuild(view = "select", players = {}) {
   const runes = b.runes || {};
   const rune = (id) => lolRuneIconUrl(lolRuneById(id));
   const letters = (list, max) => (list || []).slice(0, max).map((s) => String(s).toUpperCase().charAt(0));
-  const imported = BUILD_STATE.importedFor === buildStateKey() && BUILD_STATE.importStatus === "ok";
   const build = {
     champ: lolChampionName(BUILD_STATE.champId),
     icon: lolChampionIconUrl(BUILD_STATE.champId),
     role: buildModeLabel(),
     source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
-    status: imported ? "Runes, spells and items imported"
-      : BUILD_STATE.importing ? "Importing..."
-      : BUILD_STATE.locked ? (buildImportEnabled() ? "" : "Import it from Current Lobby")
-      : buildImportEnabled() ? "Imported when you lock in" : "",
-    done: imported,
+    ...overlayImport(),
     runes: (runes.primary || []).slice(0, 4).map(rune),
     tree: runes.secondaryTreeId ? rune(runes.secondaryTreeId) : "",
     second: (runes.secondary || []).slice(0, 2).map(rune),
@@ -19802,6 +20107,7 @@ function overlayBuild(view = "select", players = {}) {
   const clear = (...keys) => keys.forEach((k) => (build[k] = Array.isArray(build[k]) ? [] : ""));
   if (view === "game") {
     clear("runes", "tree", "second", "shards", "spells", "status"); // chosen already
+    build.press = false;
     if (!show("items")) clear("start");
   } else {
     if (!show("runes")) clear("runes", "tree", "second", "shards");
@@ -19822,6 +20128,27 @@ function overlayBuild(view = "select", players = {}) {
   // In game a champion's name alone is not worth a panel.
   const used = ["start", "core", "skills", "order", "good", "bad", "versus", "fits"].some((k) => (build[k] || []).length);
   return view === "game" && !used && !build.lane ? null : build;
+}
+
+// The bar under the champion: a button in champion select. status: its text, press: it can be pressed.
+function overlayImport() {
+  const state = buildImportState();
+  const parts = (BUILD_STATE.gameMode || {}).id === "ULTBOOK" ? "runes and items" : "runes, spells and items";
+  return {
+    status: {
+      busy: "Importing...",
+      ok: `${buildImportedText()} imported`,
+      full: "Rune pages are full: choose one",
+      fail: "Import failed, press to try again",
+    }[state] || `Import ${parts}`,
+    press: state !== "busy",
+    done: state === "ok",
+  };
+}
+
+// The overlay's button was pressed.
+function handleOverlayAction(data) {
+  if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
 }
 
 // Neutral labels: every finished item has a high win rate, so the numbers only compare with each other.
@@ -19985,7 +20312,7 @@ function syncOverlaySettings() {
   if (typeof scheduleLobbyRefresh === "function" && overlayNeedsLobby()) scheduleLobbyRefresh(300);
 }
 
-if (typeof window !== "undefined") Object.assign(window, { pushOverlayModel, syncOverlaySettings });
+if (typeof window !== "undefined") Object.assign(window, { pushOverlayModel, syncOverlaySettings, handleOverlayAction });
 
 </script>
   <script>
@@ -37747,7 +38074,8 @@ function handleUniverseStory(data) {
   const el = document.getElementById('loreStoryText');
   if (!el) return;
   if (data.universeStoryType !== 'story' || !data.story || !data.story.story) {
-    el.innerHTML = `<p class="lore-story-loading">${escapeHtml(data.error || 'Could not load this story.')}</p>`;
+    el.innerHTML = `<p class="lore-story-loading">${escapeHtml(data.error || 'Could not load this story.')}</p>
+      <button type="button" class="btn btn-primary" onclick="openLoreStory('${escapeHtml(data.slug)}')">TRY AGAIN</button>`;
     return;
   }
   const sections = data.story.story['story-sections'] || [];
@@ -38171,7 +38499,7 @@ function renderInteractiveMap() {
         <div class="lore-map-title-row">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gold-2)" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
           <span class="lore-map-title">MAP OF RUNETERRA</span>
-          <span class="lore-map-badge">DRAG TO MOVE &bull; SCROLL TO ZOOM</span>
+          <span class="lore-map-badge">DRAG, SCROLL TO ZOOM</span>
         </div>
 
         <div class="lore-map-controls">
@@ -41809,7 +42137,7 @@ function renderSoloChallenge() {
 
         <div>
 
-          <div style="font-size:.56rem;color:var(--gold-2);font-family:'Cinzel',serif;font-weight:700;line-height:1.1;letter-spacing:.5px;">SPELL ${idx + 1}</div>
+          <div style="font-size:.68rem;color:var(--gold-2);font-family:'Cinzel',serif;font-weight:700;line-height:1.1;letter-spacing:.5px;">SPELL ${idx + 1}</div>
 
           <div class="solo-spell-name">${escapeHtml(s.name)}</div>
 
@@ -42307,6 +42635,7 @@ function renderProfileStats() {
       ${playstyle}
       ${kpis}
       ${roles}
+      ${insightsHtml(s, puuid)}
       <div class="stats-section-heading"><span>Champions</span><small>Win rates under 5 games are grey: too few to judge.</small></div>
       <div class="stats-champs-table-wrap">
         <table class="stats-champs-table">
@@ -42316,6 +42645,539 @@ function renderProfileStats() {
       </div>
     </div>`;
   refreshLoadMoreButtons();
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - What the loaded games say (Profile > Stats)
+// Champions that go well or badly, champions worth a ban, and the people a player wins with.
+// A few games prove little, so every rate is weighed with OP.GG's win rate of that champion
+// for the order; the numbers shown are always the real ones, with their games.
+// ============================================================================
+
+const SUIT_MIN_GAMES = 4;
+const BAN_MIN_GAMES = 3;
+const PARTNER_MIN_GAMES = 3;
+const MASTERY_KNOWN = 20000; // points from which a champion counts as known
+
+// OP.GG's row of a champion on a lane, else on the lane it is played most.
+function tierRowOf(id, lane) {
+  const lanes = TIER_LIST.lanes;
+  if (!lanes) return null;
+  const on = (l) => (lanes[l] || []).find((c) => c.id === Number(id));
+  return on(lane) || TIER_LANES.map(([l]) => on(l)).filter(Boolean).sort((a, b) => b.games - a.games)[0] || null;
+}
+
+// wins of games, as if there had been `weight` more games at `usual` percent.
+const weighedRate = (wins, games, usual, weight) => ((wins + (weight * usual) / 100) / (games + weight)) * 100;
+const insightLane = (m) => (normalizeStatsRole(m.position) || "").toLowerCase();
+
+// games: real games, newest first. -> { good, bad, next }, each a list of champions.
+function championsThatSuit(games, mastery) {
+  const by = {}, lanePlayed = {}, seen = new Set();
+  games.filter(isRiftMatch).forEach((m) => {
+    const lane = insightLane(m), id = Number(m.championId);
+    seen.add(id);
+    if (!lane || !id) return;
+    lanePlayed[lane] = (lanePlayed[lane] || 0) + 1;
+    const c = (by[id + lane] = by[id + lane] || { id, name: m.championName, lane, games: 0, wins: 0 });
+    c.games++;
+    if (m.win === true) c.wins++;
+  });
+  const list = Object.values(by).filter((c) => c.games >= SUIT_MIN_GAMES);
+  list.forEach((c) => {
+    c.rate = Math.round((c.wins / c.games) * 100);
+    c.meta = tierRowOf(c.id, c.lane);
+    c.usual = c.meta ? c.meta.rate : 50;
+    c.weighed = weighedRate(c.wins, c.games, c.usual, 10);
+  });
+  const good = list.filter((c) => c.weighed >= 51.5 && c.rate >= c.usual).sort((a, b) => b.weighed - a.weighed).slice(0, 5);
+  const bad = list.filter((c) => c.weighed <= 47.5 && c.rate < c.usual).sort((a, b) => a.weighed - b.weighed).slice(0, 5);
+
+  // Known champions that are strong right now on the lane played most, without games on them lately.
+  const main = Object.keys(lanePlayed).sort((a, b) => lanePlayed[b] - lanePlayed[a])[0];
+  const known = new Map((mastery || []).filter((c) => c.points >= MASTERY_KNOWN).map((c) => [Number(c.id || c.championId), c.points]));
+  const next = main && TIER_LIST.lanes
+    ? TIER_LIST.lanes[main].filter((c) => c.tier <= 2 && known.has(c.id) && !seen.has(c.id)).slice(0, 5).map((c) => ({ id: c.id, name: c.name, lane: main, meta: c, points: known.get(c.id) }))
+    : [];
+  return { good, bad, next };
+}
+
+// Enemies a ban would help against most: lost against, strong on this patch and picked often.
+function banIdeas(games, puuid) {
+  const by = {};
+  let counted = 0;
+  games.filter(isRiftMatch).forEach((m) => {
+    const parts = Array.isArray(m.participants) ? m.participants : [];
+    const me = matchOwnRow(m, puuid);
+    if (!me) return;
+    counted++;
+    parts.filter((p) => p.teamId !== me.teamId && Number(p.championId) > 0).forEach((p) => {
+      const id = Number(p.championId);
+      const c = (by[id] = by[id] || { id, games: 0, losses: 0, lanes: {} });
+      const lane = (normalizeStatsRole(p.position || p.role) || "").toLowerCase();
+      c.games++;
+      if (m.win !== true) c.losses++;
+      if (lane) c.lanes[lane] = (c.lanes[lane] || 0) + 1;
+    });
+  });
+  const list = Object.values(by).filter((c) => c.games >= BAN_MIN_GAMES && c.losses / c.games > 0.5).map((c) => {
+    c.lane = Object.keys(c.lanes).sort((a, b) => c.lanes[b] - c.lanes[a])[0] || "";
+    c.meta = tierRowOf(c.id, c.lane);
+    c.name = c.meta ? c.meta.name : lolChampionName(c.id);
+    const lost = weighedRate(c.losses, c.games, c.meta ? c.meta.rate : 50, 20);
+    c.value = (lost - 50) * (c.meta ? Math.max(1, c.meta.pick) : 1);
+    return c;
+  });
+  return { games: counted, list: list.filter((c) => c.value > 0).sort((a, b) => b.value - a.value || b.losses - a.losses).slice(0, 5) };
+}
+
+// The player's own row among the participants of a game.
+function matchOwnRow(m, puuid) {
+  const parts = Array.isArray(m.participants) ? m.participants : [];
+  return (
+    parts.find((p) => puuid && p.puuid === puuid) ||
+    parts.find((p) => Number(p.championId) === Number(m.championId) && (p.kills || 0) === (m.kills || 0) && (p.deaths || 0) === (m.deaths || 0)) ||
+    null
+  );
+}
+
+// Team mates met again and again. The client and Riot's API give an account different ids, so the name counts too.
+function bestPartners(games, puuid) {
+  const people = [], byId = new Map();
+  let counted = 0;
+  games.forEach((m) => {
+    if (m.queue === "Arena") return; // its teams are not told apart
+    const me = matchOwnRow(m, puuid);
+    if (!me) return;
+    counted++;
+    m.participants.filter((p) => p !== me && p.teamId === me.teamId).forEach((p) => {
+      const name = p.gameName || p.riotIdGameName || p.summonerName || "", tag = p.tagLine || p.riotIdTagline || "";
+      const keys = [p.puuid, name && tag ? `${name}#${tag}`.toLowerCase() : ""].filter((k) => k && !/^0+(-0+)*$/.test(k));
+      if (!name || !keys.length) return;
+      let who = keys.map((k) => byId.get(k)).find(Boolean);
+      if (!who) people.push((who = { name, tag, games: 0, wins: 0, champs: {} })); // newest first: the current name
+      keys.forEach((k) => byId.set(k, who));
+      who.games++;
+      if (m.win === true) who.wins++;
+      who.champs[p.championId] = (who.champs[p.championId] || 0) + 1;
+    });
+  });
+  const list = people.filter((p) => p.games >= PARTNER_MIN_GAMES);
+  list.forEach((p) => {
+    p.rate = Math.round((p.wins / p.games) * 100);
+    p.champ = Number(Object.keys(p.champs).sort((a, b) => p.champs[b] - p.champs[a])[0]) || 0;
+  });
+  return { games: counted, list: list.sort((a, b) => safeRate(b.wins, b.games) - safeRate(a.wins, a.games)).slice(0, 5) };
+}
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+const insightLaneName = (lane) => (TIER_LANES.find((l) => l[0] === lane) || ["", ""])[1];
+const insightTier = (c) => (c.meta ? `<span class="ins-tier" title="OP.GG on this patch: ${tierPercent(c.meta.rate, 1)} win rate, picked in ${tierPercent(c.meta.pick)} of games">${tierBadge(c.meta.tier)}</span>` : "");
+
+function insightRowHtml(c, big, small) {
+  return `
+    <button type="button" class="ins-row" onclick="openInsightChampion(${c.id})" title="Open ${escapeHtml(c.name)}">
+      ${statsChampIconHtml(c.name, c.id, 34)}
+      <span class="ins-who"><b>${escapeHtml(c.name)}</b><small>${insightLaneName(c.lane)}</small></span>
+      <span class="ins-num"><b>${big}</b><small>${small}</small></span>
+      ${insightTier(c)}
+    </button>`;
+}
+
+function openInsightChampion(id) {
+  const champ = lolChampionById(id);
+  if (!champ) return;
+  switchAppTab("wiki");
+  switchWikiSubTab("champions");
+  openChampionWikiModal(champ.id);
+}
+
+function insightCardHtml(title, sub, rows, empty) {
+  return `<section class="ins-card"><h4>${title}</h4><p>${sub}</p>${rows || `<div class="ins-empty">${empty}</div>`}</section>`;
+}
+
+function insightsHtml(s, puuid) {
+  requestTierList();
+  const suit = championsThatSuit(s.games, profileMastery && profileMastery.list);
+  const bans = banIdeas(s.games, puuid);
+  const partners = bestPartners(s.games, puuid);
+  const rated = (c) => insightRowHtml(c, winRateHtml(c), plural(c.games, "game"));
+  const cards = [];
+
+  if (s.games.some(isRiftMatch)) {
+    const few = s.champions.some((c) => c.riftGames >= SUIT_MIN_GAMES) ? "None stands out so far." : `Shows up from ${SUIT_MIN_GAMES} games on a champion.`;
+    cards.push(insightCardHtml("Champions that work", "Winning more than usual for the champion", suit.good.map(rated).join(""), few));
+    cards.push(insightCardHtml("Champions that cost games", "Winning less than usual for the champion", suit.bad.map(rated).join(""), few));
+    if (suit.next.length) {
+      cards.push(insightCardHtml("Strong now, and known", "High on this patch, with mastery, but not in these games",
+        suit.next.map((c) => insightRowHtml(c, tierPercent(c.meta.rate, 1), `${Math.round(c.points / 1000)}k mastery`)).join("")));
+    }
+    cards.push(insightCardHtml("Ban ideas", "Often lost to, strong on this patch and picked a lot",
+      bans.list.map((c) => insightRowHtml(c, `<span class="wr-bad">${c.losses} of ${c.games}</span>`, "lost")).join(""),
+      bans.games ? `Shows up from ${BAN_MIN_GAMES} games against the same champion.` : "These games do not say who was in them."));
+  }
+  if (partners.games) {
+    cards.push(insightCardHtml("Win rate with friends", `Team mates in ${PARTNER_MIN_GAMES} games or more, best first`,
+      partners.list.map((p) => `
+        <button type="button" class="ins-row" data-name="${escapeHtml(p.name)}" data-tag="${escapeHtml(p.tag)}" onclick="openInsightPartner(this)" title="Open the profile of ${escapeHtml(p.name)}#${escapeHtml(p.tag)}">
+          ${statsChampIconHtml(lolChampionName(p.champ), p.champ, 34)}
+          <span class="ins-who"><b>${escapeHtml(p.name)}</b><small>mostly ${escapeHtml(lolChampionName(p.champ))}</small></span>
+          <span class="ins-num"><b>${winRateHtml(p)}</b><small>${plural(p.games, "game")}</small></span>
+        </button>`).join(""),
+      "Nobody was on this team that often."));
+  }
+  if (!cards.length) return "";
+  const source = TIER_LIST.lanes ? "Tiers and usual win rates by OP.GG, ranked from Emerald up." : "";
+  return `<div class="stats-section-heading"><span>What these games say</span><small>${source}</small></div><div class="ins-grid">${cards.join("")}</div>`;
+}
+
+function openInsightPartner(el) {
+  loadFavoriteProfile(el.dataset.name, el.dataset.tag, (currentProfileData && currentProfileData.region) || "");
+}
+
+// The tier list or the mastery came after the page was drawn.
+function refreshInsights() {
+  if (currentProfileSubTab === "stats" && currentProfileData) renderProfileStats();
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Partners and professional games of a champion
+// Shown on the champion's page in the Wiki and under the build in Current Lobby.
+// Partners are OP.GG's numbers; professional games come from Leaguepedia (CC BY-SA).
+// ============================================================================
+
+const SYNERGY_MIN_GAMES = 100;
+const SYNERGY_LANES = { top: ["jungle"], jungle: ["mid", "support"], mid: ["jungle"], adc: ["support"], support: ["adc"] };
+const EXTRAS = {}; // "synergy AHRI mid jungle" or "pro Ahri" -> { status: "loading" | "ready" | "failed", list, at, stale }
+const EXTRAS_RETRY = 60000;
+
+function requestExtra(key, message) {
+  const e = EXTRAS[key];
+  if (e && (e.status !== "failed" || Date.now() - e.askedAt < EXTRAS_RETRY)) return e;
+  if (!(window.chrome && window.chrome.webview)) return null;
+  window.chrome.webview.postMessage(message);
+  return (EXTRAS[key] = { status: "loading", askedAt: Date.now() });
+}
+
+function handleChampionExtra(data) {
+  const pro = data.buildType === "pro-games";
+  const key = pro ? `pro ${data.key}` : `synergy ${data.champion} ${data.lane} ${data.partner}`;
+  let list = null;
+  try {
+    if (data.ok) list = pro ? parseProGames(data.text) : parseSynergies(data.text);
+  } catch (e) {
+    console.warn("Champion extras:", e);
+  }
+  EXTRAS[key] = { status: list ? "ready" : "failed", list: list || [], at: Number(data.at) || 0, stale: !!data.stale, askedAt: Date.now() };
+  document.querySelectorAll("[data-champion-extras]").forEach((el) => (el.innerHTML = championExtrasHtml(el.dataset.championExtras, el.dataset.lane)));
+}
+
+// ---------------------------------------------------------------------------
+// Partners
+// ---------------------------------------------------------------------------
+function parseSynergies(text) {
+  const rows = ((parseOpggToolText(text) || {}).data || {}).synergies || [];
+  return rows
+    .filter((r) => r.synergy_champion_id > 0 && r.play >= SYNERGY_MIN_GAMES && r.win * 2 > r.play && lolChampionById(r.synergy_champion_id))
+    .map((r) => ({ id: r.synergy_champion_id, games: r.play, rate: (r.win / r.play) * 100, low: safeRate(r.win, r.play) }))
+    .sort((a, b) => b.low - a.low)
+    .slice(0, 6);
+}
+
+function synergiesHtml(champ, lane) {
+  const key = opggChampionKey(champ);
+  return (SYNERGY_LANES[lane] || []).map((partner) => {
+    const e = requestExtra(`synergy ${key} ${lane} ${partner}`, "get-synergies:" + JSON.stringify({ champion: key, lane, partner, patch: LOL_DATA.version || "" }));
+    if (!e || (e.status === "ready" && !e.list.length)) return "";
+    const body = e.status === "loading" ? `<span class="cx-note">Loading...</span>`
+      : e.status === "failed" ? `<span class="cx-note">OP.GG does not answer right now.</span>`
+      : e.list.map((c) => `
+        <span class="cx-mate" title="${escapeHtml(champ.name)} with ${escapeHtml(lolChampionName(c.id))}: ${c.rate.toFixed(1)}% of ${c.games.toLocaleString("en-US")} games won">
+          <img src="${lolChampionIconUrl(c.id)}" alt="${escapeHtml(lolChampionName(c.id))}" width="38" height="38"><b>${c.rate.toFixed(0)}%</b><small>${c.games.toLocaleString("en-US")} games</small></span>`).join("");
+    return `<div class="cx-line"><span class="cx-lane">${POSITION_LABELS[partner]}</span>${body}</div>`;
+  }).join("");
+}
+
+// ---------------------------------------------------------------------------
+// Professional games
+// ---------------------------------------------------------------------------
+const plainName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const withoutNote = (s) => String(s || "").replace(/\s*\([^)]*\)\s*$/, ""); // "Viper (Park Do-hyeon)"
+
+// Leaguepedia writes names, the app's pictures go by number.
+function lolByName(kind, name) {
+  const want = plainName(name);
+  const lists = {
+    rune: () => (LOL_DATA.runes || []).flatMap((t) => [...(t.keystones || []), ...(t.slots || []).flat()]),
+    spell: () => LOL_DATA.spells || [],
+    // The full list has components too. Special modes repeat an item under a higher number.
+    item: () => [...(LOL_DATA.items || []), ...(LOL_DATA.boots || []), ...Object.entries(WIKI_STATE.allItems || {}).map(([id, i]) => ({ id: Number(id), name: i.name })).sort((a, b) => a.id - b.id)],
+  };
+  return want ? lists[kind]().find((x) => plainName(x.name) === want) || null : null;
+}
+
+function parseProGames(text) {
+  const rows = (JSON.parse(text).cargoquery || []).map((r) => r.title);
+  return rows.map((r) => ({
+    player: withoutNote(r.player), team: withoutNote(r.team), versus: withoutNote(r.versus), win: r.win === "Yes",
+    kda: `${r.k} / ${r.d} / ${r.a}`, date: Date.parse(String(r.date).replace(" ", "T") + "Z"), event: r.event || "", patch: r.patch || "", role: r.role || "",
+    runes: String(r.runes || "").split(","), tree: r.tree || "", spells: String(r.spells || "").split(","),
+    // What was left at the end: wards and potions are not part of a build.
+    items: String(r.items || "").split(";").filter((n) => n && !/ward|potion|elixir|biscuit/i.test(n)),
+  }));
+}
+
+function proGamesHtml(champ) {
+  const e = requestExtra(`pro ${champ.id}`, "get-pro-games:" + JSON.stringify({ name: champ.name, key: champ.id }));
+  if (!e) return "";
+  if (e.status === "loading") return `<span class="cx-note">Loading...</span>`;
+  if (e.status === "failed") return `<span class="cx-note">Leaguepedia does not answer right now.</span>`;
+  if (!e.list.length) return `<span class="cx-note">Nobody played ${escapeHtml(champ.name)} in the top leagues within a year.</span>`;
+  const icon = (kind, name, url) => {
+    const x = lolByName(kind, name);
+    return x ? `<img src="${url(x)}" alt="${escapeHtml(x.name)}" title="${escapeHtml(x.name)}"${kind === "item" ? ` data-item-tip="${x.id}"` : ""} width="28" height="28" loading="lazy">` : "";
+  };
+  return e.list.map((g) => `
+    <div class="cx-pro ${g.win ? "win" : "loss"}">
+      <span class="cx-who"><b>${escapeHtml(g.player)}</b><small>${escapeHtml(g.team)} against ${escapeHtml(g.versus)}</small></span>
+      <span class="cx-score"><b>${g.kda}</b><small>${g.win ? "Won" : "Lost"}, ${escapeHtml(g.role)}</small></span>
+      <span class="cx-icons">${icon("rune", g.runes[0], lolRuneIconUrl)}${g.spells.map((n) => icon("spell", n, (x) => lolSpellIconUrl(x.key || x.id))).join("")}</span>
+      <span class="cx-icons cx-items">${g.items.map((n) => icon("item", n, (x) => lolItemIconUrl(x.id))).join("") || `<small class="cx-note">Items not recorded</small>`}</span>
+      <span class="cx-when"><b>${escapeHtml(g.event)}</b><small>${isNaN(g.date) ? "" : new Date(g.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, patch ${escapeHtml(g.patch)}</small></span>
+    </div>`).join("");
+}
+
+// ---------------------------------------------------------------------------
+// slug: Data Dragon id. lane: "" on the champion's page, which takes its usual one.
+function championExtrasHtml(slug, lane) {
+  const champ = (LOL_DATA.champions || []).find((c) => c.id === slug);
+  if (!champ) return "";
+  const on = lane === "aram" ? "" : lane || lcuToOpggPosition("", champ);
+  const mates = on ? synergiesHtml(champ, on) : "";
+  const pro = proGamesHtml(champ);
+  return `
+    ${mates ? `<div class="cx-part"><h4>Plays well with <small>${POSITION_LABELS[on]}, win rate together, OP.GG</small></h4>${mates}</div>` : ""}
+    ${pro ? `<div class="cx-part"><h4>Professional games <small>Latest in the top leagues, from <a href="https://lol.fandom.com" onclick="openExternalUrl(event, this.href)">Leaguepedia</a> (CC BY-SA)</small></h4>${pro}</div>` : ""}`;
+}
+
+const championExtrasBox = (slug, lane) => `<div class="cx-box" data-champion-extras="${slug}" data-lane="${lane || ""}">${championExtrasHtml(slug, lane)}</div>`;
+
+// In Current Lobby the teams come first: the same box, folded, and asked for when it is opened.
+let championExtrasOpen = false;
+function championExtrasFold(slug, lane) {
+  return `<details class="cx-fold" ${championExtrasOpen ? "open" : ""} ontoggle="toggleChampionExtras(this, '${slug}', '${lane || ""}')">
+    <summary>${lane === "aram" ? "Professional games" : "Partners and professional games"}</summary>${championExtrasOpen ? championExtrasBox(slug, lane) : ""}</details>`;
+}
+function toggleChampionExtras(el, slug, lane) {
+  championExtrasOpen = el.open;
+  if (el.open && !el.querySelector(".cx-box")) el.insertAdjacentHTML("beforeend", championExtrasBox(slug, lane));
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Two players side by side (Profile > menu > Compare)
+// Both are judged by the same number of their latest Summoner's Rift games, counted
+// by the same code as the Stats tab. The profile on screen stays open behind it.
+// ============================================================================
+
+const COMPARE = { asked: "", other: null, error: "", loading: false };
+const COMPARE_MIN_GAMES = 5;
+
+function openCompare() {
+  if (!currentProfileData) return;
+  Object.assign(COMPARE, { asked: "", other: null, error: "", loading: false });
+  const region = document.getElementById("compareRegion");
+  region.innerHTML = document.getElementById("profRegionSelect").innerHTML;
+  region.value = String(currentProfileData.region || "eune").toLowerCase();
+  document.getElementById("compareName").value = "";
+  document.getElementById("compareModal").style.display = "flex";
+  document.getElementById("profDropdownMenu").style.display = "none";
+  drawCompare();
+  document.getElementById("compareName").focus();
+}
+
+function closeCompare() {
+  document.getElementById("compareModal").style.display = "none";
+  COMPARE.asked = "";
+}
+
+const samePlayer = (a, b) => ["gameName", "tagLine", "region"].every((k) => String(a[k] || "").toLowerCase() === String(b[k] || "").toLowerCase());
+
+function submitCompare() {
+  const text = document.getElementById("compareName").value.trim();
+  const cut = text.lastIndexOf("#");
+  if (cut < 1 || !text.slice(cut + 1).trim() || text.includes("|")) {
+    COMPARE.error = "Write the name with its tag, like Name#EUW.";
+    return drawCompare();
+  }
+  compareWith(text.slice(0, cut).trim(), text.slice(cut + 1).trim(), document.getElementById("compareRegion").value);
+}
+
+function compareWith(name, tag, region) {
+  const player = { gameName: name, tagLine: tag, region };
+  Object.assign(COMPARE, { other: null, error: "", loading: false });
+  if (samePlayer(player, currentProfileData)) {
+    COMPARE.error = "That is the player already open.";
+    return drawCompare();
+  }
+  if (!(window.chrome && window.chrome.webview)) COMPARE.error = "Players can only be loaded in the desktop app.";
+  else {
+    COMPARE.loading = true;
+    COMPARE.asked = `${name}|${tag}|${region}`;
+    window.chrome.webview.postMessage("get-compare-profile:" + COMPARE.asked);
+  }
+  drawCompare();
+}
+
+function handleCompare(data) {
+  if (data.asked !== COMPARE.asked) return; // closed, or somebody else by now
+  COMPARE.loading = false;
+  const p = data.profile;
+  if (!p || p.error || !p.gameName) COMPARE.error = (p && p.error) || "This player could not be loaded.";
+  else COMPARE.other = Object.assign(p, { matches: (p.matches || []).map(fillMatchChampionNames).filter((m) => m && !isCustomMatch(m)) });
+  drawCompare();
+}
+
+// Games of both: ids of one source are the same for everybody in the game.
+function compareTogether(a, b) {
+  const theirs = new Map(b.map((m) => [m.gameId, m]));
+  const both = a.filter((m) => m.gameId && theirs.has(m.gameId) && !isRemakeMatch(m) && m.queue !== "Arena");
+  const team = both.filter((m) => m.win === theirs.get(m.gameId).win);
+  return { team: team.length, wins: team.filter((m) => m.win === true).length, against: both.length - team.length, beat: both.filter((m) => m.win === true && theirs.get(m.gameId).win !== true).length };
+}
+
+// a, b: { profile, matches }. -> rows [label, text A, text B, 1 when A is better, -1 when B, 0]
+function compareModel(a, b) {
+  const rift = (list) => summarizeMatches(list, "").games.filter(isRiftMatch);
+  const ga = rift(a.matches), gb = rift(b.matches);
+  const n = Math.min(ga.length, gb.length, 50);
+  const sa = summarizeMatches(ga.slice(0, n), a.profile.puuid), sb = summarizeMatches(gb.slice(0, n), b.profile.puuid);
+  const better = (x, y) => (x === null || y === null || isNaN(x) || isNaN(y) || x === y ? 0 : x > y ? 1 : -1);
+  const rows = [];
+  const rank = (p, q) => {
+    const label = rankLabel(p[q + "Tier"], p[q + "Division"]);
+    const order = label ? rankPoints(p[q + "Tier"], p[q + "Division"], p[q + "LP"]) : -1;
+    return { text: label ? `${label}, ${Number(p[q + "LP"]) || 0} LP` : "Unranked", order };
+  };
+  [["Ranked Solo/Duo", "solo"], ["Ranked Flex", "flex"]].forEach(([label, q]) => {
+    const x = rank(a.profile, q), y = rank(b.profile, q);
+    if (x.order >= 0 || y.order >= 0) rows.push([label, x.text, y.text, better(x.order, y.order)]);
+  });
+  if (n >= COMPARE_MIN_GAMES) {
+    const add = (label, of, text) => {
+      const x = of(sa), y = of(sb);
+      if (x === null && y === null) return;
+      rows.push([label, x === null ? "-" : text(x), y === null ? "-" : text(y), better(x, y)]);
+    };
+    const perMin = (key) => (s) => (s.total.riftMinutes ? s.total[key] / s.total.riftMinutes : null);
+    const one = (v) => v.toFixed(1);
+    add("Win rate", (s) => tallyWinRate(s.total), (v) => v + "%");
+    add("KDA", (s) => (s.total.kills + s.total.assists) / Math.max(1, s.total.deaths), (v) => v.toFixed(2));
+    add("Kill participation", (s) => s.killParticipation, (v) => v + "%");
+    add("Damage / min", perMin("riftDamage"), (v) => Math.round(v).toLocaleString("en-US"));
+    add("CS / min", (s) => tallyCsPerMin(s.total), one);
+    add("Control wards per game", (s) => s.total.controlWards / n, one);
+    const deaths = [sa, sb].map((s) => s.total.deaths / n);
+    rows.push(["Deaths per game", one(deaths[0]), one(deaths[1]), better(deaths[1], deaths[0])]);
+  }
+  return { n, rows, champs: [sa.champions.slice(0, 5), sb.champions.slice(0, 5)], together: compareTogether(a.matches, b.matches) };
+}
+
+function drawCompare() {
+  const box = document.getElementById("compareBody");
+  const me = currentProfileData;
+  if (!box || !me) return;
+  const saved = getFavoriteProfiles().concat(_lcuMe ? [{ name: _lcuMe.gameName, tag: _lcuMe.tagLine, region: _lcuMe.region }] : [])
+    .filter((f, i, all) => f.name && !samePlayer({ gameName: f.name, tagLine: f.tag, region: f.region }, me) && all.findIndex((x) => x.name === f.name && x.tag === f.tag) === i);
+  document.getElementById("compareSaved").innerHTML = saved.slice(0, 8).map((f) => `
+    <button type="button" data-name="${escapeHtml(f.name)}" data-tag="${escapeHtml(f.tag)}" data-region="${escapeHtml(String(f.region || "eune").toLowerCase())}" onclick="compareWith(this.dataset.name, this.dataset.tag, this.dataset.region)">${escapeHtml(f.name)}</button>`).join("");
+  if (COMPARE.loading) return void (box.innerHTML = `<p class="cmp-note">Loading the player...</p>`);
+  if (COMPARE.error) return void (box.innerHTML = `<p class="cmp-note is-error">${escapeHtml(COMPARE.error)}</p>`);
+  if (!COMPARE.other) return void (box.innerHTML = `<p class="cmp-note">Write a player's name and tag${saved.length ? ", or choose one of the saved" : ""}.</p>`);
+
+  const c = compareModel({ profile: me, matches: allLoadedMatches }, { profile: COMPARE.other, matches: COMPARE.other.matches });
+  const head = (p) => `<div class="cmp-player"><img src="${escapeHtml(p.iconUrl || "")}" alt="" onerror="this.style.visibility='hidden'"><b>${escapeHtml(p.gameName)}</b><small>#${escapeHtml(p.tagLine)}${p.level ? `, level ${p.level}` : ""}</small></div>`;
+  const champs = (list) => list.map((x) => `<span class="cmp-champ" title="${escapeHtml(x.name)}">${statsChampIconHtml(x.name, x.id, 34)}<b>${winRateHtml(x)}</b><small>${x.games}</small></span>`).join("");
+  const t = c.together;
+  const met = [t.team ? `${plural(t.team, "game")} in the same team, ${t.wins} won` : "", t.against ? `${plural(t.against, "game")} against each other, ${escapeHtml(me.gameName)} won ${t.beat}` : ""].filter(Boolean).join(". ");
+  box.innerHTML = `
+    <div class="cmp-head">${head(me)}<span>vs</span>${head(COMPARE.other)}</div>
+    <div class="cmp-rows">${c.rows.map(([label, x, y, who]) => `<b class="${who > 0 ? "is-better" : ""}">${x}</b><span>${label}</span><b class="${who < 0 ? "is-better" : ""}">${y}</b>`).join("")}</div>
+    ${c.n >= COMPARE_MIN_GAMES ? `<div class="cmp-champs"><div>${champs(c.champs[0])}</div><span>Most played</span><div>${champs(c.champs[1])}</div></div>` : ""}
+    <p class="cmp-note">${c.n >= COMPARE_MIN_GAMES ? `The last ${c.n} Summoner's Rift games of each.` : `Fewer than ${COMPARE_MIN_GAMES} Summoner's Rift games of one of them are loaded, so only the ranks are compared.`}${met ? ` ${met}.` : ""}</p>`;
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Replays (button in the details of a game)
+// The League client has them, downloads them and plays them; the app only asks it to.
+// Riot keeps replays of the current patch, and only on the server the game was played on.
+// ============================================================================
+
+const REPLAYS = {}; // gameId -> { state, progress, asked }
+const REPLAY_MAX_DAYS = 30;
+const REPLAY_TEXT = {
+  download: ["Download replay", "download"], retryDownload: ["Download replay", "download"], watch: ["Watch replay", "watch"],
+  checking: ["Checking the replay..."], found: ["Checking the replay..."],
+  incompatible: ["Replay is from an older patch"], missingOrExpired: ["No replay any more"], lost: ["No replay any more"], unsupported: ["No replay for this mode"],
+  error: ["Replay failed, try again", "state"],
+};
+
+function askReplay(gameId, action) {
+  const r = (REPLAYS[gameId] = REPLAYS[gameId] || { state: "checking", progress: 0 });
+  r.asked = Date.now();
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(`replay:${action}|${gameId}`);
+}
+
+function replayButtonHtml(m) {
+  if (!isRiotMatchId(m.gameId) || Date.now() - matchTimeMs(m) > REPLAY_MAX_DAYS * 864e5) return "";
+  return `<span class="mh-replay" data-replay="${m.gameId}">${replayInnerHtml(m.gameId)}</span>`;
+}
+
+function replayInnerHtml(id) {
+  if (!_lcuMe) return `<button type="button" disabled title="The League client downloads and plays replays">Replay: open the League client</button>`;
+  if (matchRegion(id) !== _lcuMe.region) return ""; // another server
+  const r = REPLAYS[id];
+  // Also when the client was closed the last time.
+  if (!r || (r.state === "client" && Date.now() - r.asked > 10000)) askReplay(id, "state");
+  const { state, progress } = REPLAYS[id];
+  if (state === "downloading") return `<button type="button" disabled>Downloading ${Math.min(100, progress || 0)}%</button>`;
+  const [text, action] = REPLAY_TEXT[state] || REPLAY_TEXT.checking;
+  return `<button type="button" ${action ? `class="can" onclick="pressReplay('${id}', '${action}')"` : "disabled"}>${text}</button>`;
+}
+
+function pressReplay(id, action) {
+  if (action === "download") REPLAYS[id] = { state: "downloading", progress: 0 };
+  if (action === "watch") showToast("The League client opens the replay");
+  askReplay(id, action);
+  drawReplayButton(id);
+}
+
+function drawReplayButton(id) {
+  document.querySelectorAll(`[data-replay="${id}"]`).forEach((el) => (el.innerHTML = replayInnerHtml(id)));
+}
+
+function handleReplay(data) {
+  const id = data.gameId;
+  if (!REPLAYS[id]) return;
+  Object.assign(REPLAYS[id], { state: data.state, progress: Number(data.progress) || 0 });
+  drawReplayButton(id);
+  // Ask again while something is going on, also when the game was closed on the page: then once it is opened.
+  if (["checking", "found", "downloading"].includes(data.state)) {
+    clearTimeout(REPLAYS[id].timer);
+    REPLAYS[id].timer = setTimeout(() => {
+      if (document.querySelector(`[data-replay="${id}"]`)) askReplay(id, "state");
+      else delete REPLAYS[id];
+    }, 1200);
+  }
 }
 
 </script>
@@ -42449,6 +43311,7 @@ function handleMasteryResult(data) {
   profileMastery = { list: normalizeMastery(data.champions || data.mastery || data.masteries), error: data.error || "" };
   renderProfileOverview();
   renderMasteryPage();
+  refreshInsights();
 }
 
 // "GOLD", 2 -> "Gold II". Master and above have no divisions.
@@ -42900,7 +43763,7 @@ const MATCH_VIEW = {
   queue: "ALL", // STATS_QUEUES id
   champ: "", // champion name
   openKey: "", // matchKey() of the open game
-  tab: "board", // what the open game shows: "board", "score" or "time"
+  tab: "board", // what the open game shows: "board", "score", "time" or "map"
   details: {}, // matchKey -> { status: "loading" | "ready" | "failed", data }
   find: null, // a search by match ID: { id, status: "loading" | "found" | "failed", match }
   asked: "", // the last game asked for: an error answer does not say which game it is about
@@ -43369,19 +44232,19 @@ function matchBodyHtml(m) {
   const runes = matchRunesHtml(me || matchOwner(m));
   const top = facts || runes ? `<div class="mh-top"><div class="mh-facts">${facts}</div>${matchRatingHtml(m, players)}${runes}</div>` : "";
   const full = entry.status === "ready" && m.queue !== "Arena";
-  const tabs = full ? [["board", "Scoreboard"], rated ? ["score", "Why these scores"] : null, isRiotMatchId(m.gameId) ? ["time", "Timeline"] : null].filter(Boolean) : [];
+  const tabs = full ? [["board", "Scoreboard"], rated ? ["score", "Why these scores"] : null, isRiotMatchId(m.gameId) ? ["time", "Timeline"] : null, isRiotMatchId(m.gameId) && KILL_MAPS[m.map || (isRiftMatch(m) ? "Summoner's Rift" : "")] ? ["map", "Kill map"] : null].filter(Boolean) : [];
   const tab = tabs.some((t) => t[0] === MATCH_VIEW.tab) ? MATCH_VIEW.tab : "board";
   const idButton = matchIdButton(m);
   const tabBar = tabs.length > 1 ? `<div class="mh-tabs" role="tablist">${tabs.map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === tab}" class="${id === tab ? "active" : ""}" onclick="setMatchTab('${id}')">${label}</button>`).join("")}</div>` : "";
-  const bar = tabBar || idButton ? `<div class="mh-bar">${tabBar}${idButton}</div>` : "";
-  const content = tab === "score" ? matchScoreBreakdownHtml(m, players) : tab === "time" ? `<div class="mh-timeline">${matchTimelineHtml(m, players)}</div>` : teams;
+  const bar = tabBar || idButton ? `<div class="mh-bar">${tabBar}${replayButtonHtml(m)}${idButton}</div>` : "";
+  const content = tab === "score" ? matchScoreBreakdownHtml(m, players) : tab === "time" || tab === "map" ? `<div class="mh-timeline">${tab === "map" ? killMapHtml(m, players) : matchTimelineHtml(m, players)}</div>` : teams;
   return `${top}${note}${bar}${content}`;
 }
 
 function setMatchTab(tab, again) {
   MATCH_VIEW.tab = tab;
   const m = matchByKey(MATCH_VIEW.openKey);
-  if (tab === "time" && m && (again || !TIMELINES[m.gameId])) requestMatchTimeline(m);
+  if ((tab === "time" || tab === "map") && m && (again || !TIMELINES[m.gameId])) requestMatchTimeline(m);
   refreshMatchBody(MATCH_VIEW.openKey);
 }
 
@@ -43879,7 +44742,7 @@ function handleMatchTimeline(data) {
   if (!entry) return;
   const ok = Array.isArray(data.frames) && data.frames.length > 1;
   Object.assign(entry, { status: ok ? "ready" : "failed", frames: ok ? data.frames : null });
-  if (MATCH_VIEW.tab === "time") refreshMatchBody(data.gameId);
+  if (MATCH_VIEW.tab === "time" || MATCH_VIEW.tab === "map") refreshMatchBody(data.gameId);
 }
 
 const clockText = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
@@ -44010,10 +44873,92 @@ function timelineHover(e, el) {
   tip.textContent = `${signedNumber(gold)} gold at ${clockText(at)}`;
 }
 
-function matchTimelineHtml(m, players) {
+// What to say while there is no timeline, or "".
+function timelineWaitHtml(m) {
   const entry = TIMELINES[m.gameId];
   if (!entry || entry.status === "loading") return `<p class="mh-note">Loading the timeline...</p>`;
-  if (entry.status === "failed") return `<p class="mh-note">The timeline of this game could not be loaded. It works while the League client is open on the same server. <button type="button" onclick="setMatchTab('time', true)">Try again</button></p>`;
+  if (entry.status === "failed") return `<p class="mh-note">The timeline of this game could not be loaded. It works while the League client is open on the same server. <button type="button" onclick="setMatchTab('${MATCH_VIEW.tab}', true)">Try again</button></p>`;
+  return "";
+}
+
+// ---------------------------------------------------------------------------
+// Kill map: where and when you killed, helped and died
+// ---------------------------------------------------------------------------
+// Riot's map pictures and the corners of the game world they show.
+const KILL_MAPS = {
+  "Summoner's Rift": { id: 11, x: [-120, 14870], y: [-120, 14980] },
+  "Howling Abyss": { id: 12, x: [-28, 12849], y: [-19, 12858] },
+};
+const KILL_MAP = { who: "me", from: 0, to: 0 }; // to: minute, 0 is the end
+const KILL_PHASES = [["All", 0, 0], ["0 to 14 min", 0, 14], ["14 to 25 min", 14, 25], ["After 25 min", 25, 0]];
+
+// who: "me", or "team" for every kill. -> [{ t, x, y, kind: "kill" | "assist" | "death", killer, victim }], x and y in percent.
+function killMapModel(frames, players, map, who) {
+  const byId = new Map(players.map((p, i) => [p.pid || i + 1, p]));
+  const me = players.find((p) => p.isMe);
+  const place = (v, [from, to]) => Math.max(0, Math.min(100, ((v - from) / (to - from)) * 100));
+  const out = [];
+  frames.forEach((f) => (f.events || []).forEach((e) => {
+    const at = e.position;
+    if (e.type !== "CHAMPION_KILL" || !at || typeof at.x !== "number") return;
+    const victim = byId.get(e.victimId), killer = byId.get(e.killerId) || null; // no killer: a tower or minions
+    if (!victim || !me) return;
+    let kind = "";
+    if (who === "team") kind = victim.teamId === me.teamId ? "death" : "kill";
+    else if (victim === me) kind = "death";
+    else if (killer === me) kind = "kill";
+    else if ((e.assistingParticipantIds || []).some((id) => byId.get(id) === me)) kind = "assist";
+    if (kind) out.push({ t: e.timestamp, x: place(at.x, map.x), y: 100 - place(at.y, map.y), kind, killer, victim });
+  }));
+  return out.sort((a, b) => a.t - b.t);
+}
+
+function setKillMap(change) {
+  Object.assign(KILL_MAP, change);
+  refreshMatchBody(MATCH_VIEW.openKey);
+}
+
+function killMapHtml(m, players) {
+  const wait = timelineWaitHtml(m);
+  if (wait) return wait;
+  const map = KILL_MAPS[m.map] || KILL_MAPS["Summoner's Rift"];
+  const { frames } = TIMELINES[m.gameId];
+  const all = killMapModel(frames, players, map, KILL_MAP.who);
+  if (!killMapModel(frames, players, map, "team").length) {
+    return `<p class="mh-note">${players.some((p) => p.k) ? "This timeline came without the places of the kills. They are there while the League client is open on the same server." : "Nobody was killed in this game."}</p>`;
+  }
+  const end = frames[frames.length - 1].timestamp / 60000;
+  const phases = KILL_PHASES.filter(([, from]) => from < end);
+  const now = phases.find(([, from, to]) => from === KILL_MAP.from && to === KILL_MAP.to) || phases[0];
+  const shown = all.filter((k) => k.t >= now[1] * 60000 && (!now[2] || k.t < now[2] * 60000));
+  const mine = KILL_MAP.who === "me";
+  const words = { kill: mine ? "Kills" : "Enemy deaths", assist: "Assists", death: mine ? "Deaths" : "Deaths of your team" };
+  const text = (k) => `${clockText(k.t)}: ${k.killer ? k.killer.champion : "A tower or minions"} killed ${k.victim.champion}`;
+  const pill = (on, click, label) => `<button type="button" class="${on ? "active" : ""}" aria-pressed="${on}" onclick="setKillMap(${click})">${label}</button>`;
+  const dots = shown.map((k) => `<i class="km-dot is-${k.kind}" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%" title="${escapeHtml(text(k))}"></i>`).join("");
+  const list = shown.map((k) => {
+    const other = mine && k.kind === "kill" ? k.victim : mine && k.kind === "death" ? k.killer : k.victim;
+    const what = { kill: mine ? "killed" : "enemy died:", assist: "helped kill", death: mine ? "died to" : "team lost" }[k.kind];
+    return `<li class="is-${k.kind}"><b>${clockText(k.t)}</b><i class="km-dot is-${k.kind}"></i><span>${what} ${escapeHtml(other ? other.champion : "a tower or minions")}</span></li>`;
+  }).join("");
+  return `
+    <div class="km-bar">
+      <div class="km-pills">${pill(mine, "{who:'me'}", "You")}${pill(!mine, "{who:'team'}", "Both teams")}</div>
+      <div class="km-pills">${phases.map((p) => pill(p === now, `{from:${p[1]},to:${p[2]}}`, p[0])).join("")}</div>
+    </div>
+    <div class="km-body">
+      <div class="km-map"><img src="${DDRAGON_CDN}/${lolDdragonVersion()}/img/map/map${map.id}.png" alt="Map of ${escapeHtml(m.map || "Summoner's Rift")}">${dots}</div>
+      <div class="km-side">
+        <div class="km-legend">${["kill", "assist", "death"].filter((k) => mine || k !== "assist").map((k) => `<span><i class="km-dot is-${k}"></i>${words[k]} <b>${shown.filter((x) => x.kind === k).length}</b></span>`).join("")}</div>
+        ${list ? `<ol class="km-list">${list}</ol>` : `<p class="mh-note">Nothing in this part of the game.</p>`}
+      </div>
+    </div>`;
+}
+
+function matchTimelineHtml(m, players) {
+  const wait = timelineWaitHtml(m);
+  if (wait) return wait;
+  const entry = TIMELINES[m.gameId];
   const model = matchTimelineModel(entry.frames, players, isRiftMatch(m));
   const num = (v) => `<td class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${signedNumber(v)}</td>`;
   const foe = model.foe;
@@ -44592,6 +45537,17 @@ function onProfileSearchKey(e) {
   if (e.key === "Escape") setProfileSearchOpen(false);
 }
 
+let _failedSearch = ""; // what was searched for when the last search failed
+
+function profileInputs() {
+  return ["profNameInput", "profTagInput", "profRegionSelect"].map((id) => document.getElementById(id)?.value || "").join("|");
+}
+
+// Back online: searches again, unless something else was typed meanwhile.
+function retryFailedProfile() {
+  if (_failedSearch && _failedSearch === profileInputs()) searchProfile(false, true);
+}
+
 function handleProfileResult(data, fromCache = false) {
   const btn = document.getElementById("profSearchBtn");
 
@@ -44617,10 +45573,12 @@ function handleProfileResult(data, fromCache = false) {
     setProfileSearchOpen(true);
 
     showToast(data.error);
+    _failedSearch = profileInputs();
 
     return;
   }
 
+  if (!fromCache) _failedSearch = "";
   if (!fromCache) recordRankHistory(data);
   if (!fromCache && data.gameName && data.tagLine && data.region) {
     const cacheKey = `${data.region.toLowerCase()}:${data.gameName.toLowerCase()}#${data.tagLine.toLowerCase()}`;
@@ -47367,6 +48325,262 @@ function runeCardHtml(rune, iconUrl, fallbackIcon) {
 
 </script>
   <script>
+// ============================================================================
+// League of Customs - Champion tier list (Wiki > Champions > Tier list)
+// OP.GG's own list for ranked Solo/Duo from Emerald up, on the live patch. The app
+// adds nothing to the ranking: tiers, places and numbers are theirs, the "You" column
+// is your record on that lane. The host keeps the last list, so it also opens offline.
+// ============================================================================
+
+const TIER_LIST = { lanes: null, at: 0, stale: false, loading: false, error: "", patch: "", askedAt: 0, sort: "rank", down: false };
+const TIER_LANES = [["top", "Top"], ["jungle", "Jungle"], ["mid", "Mid"], ["adc", "ADC"], ["support", "Support"]];
+const TIER_NAMES = ["S+", "S", "A", "B", "C", "D"]; // OP.GG counts 0 to 5
+const TIER_MAX_AGE = 6 * 3600 * 1000;
+
+const tierPlainName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// The tool's answer as { top: [{ id, name, rank, moved, tier, games, rate, pick, ban, kda }], ... } or null.
+function parseTierList(text) {
+  const positions = ((parseOpggToolText(text) || {}).data || {}).positions || {};
+  const byName = {};
+  LOL_DATA.champions.forEach((c) => (byName[tierPlainName(c.name)] = byName[tierPlainName(c.id)] = c));
+  const out = {};
+  let rows = 0;
+  TIER_LANES.forEach(([lane]) => {
+    out[lane] = (positions[lane] || []).map((p) => {
+      const c = byName[tierPlainName(p.champion)];
+      const tier = Number(p.tier);
+      if (!c || !(p.play > 0) || !(tier >= 0 && tier <= 5)) return null;
+      return {
+        id: Number(c.key), slug: c.id, name: c.name, rank: Number(p.rank), tier, games: p.play, rate: (p.win / p.play) * 100,
+        moved: p.rank_prev_patch > 0 ? p.rank_prev_patch - p.rank : null, // places up since the patch before
+        pick: p.pick_rate * 100, ban: p.ban_rate * 100, kda: p.kda,
+      };
+    }).filter(Boolean).sort((a, b) => a.rank - b.rank);
+    rows += out[lane].length;
+  });
+  return rows ? out : null;
+}
+
+function requestTierList() {
+  const patch = LOL_DATA.version || "";
+  const fresh = TIER_LIST.lanes && !TIER_LIST.stale && TIER_LIST.patch === patch && Date.now() - TIER_LIST.at < TIER_MAX_AGE;
+  if (fresh || TIER_LIST.loading) return;
+  if (!(window.chrome && window.chrome.webview)) {
+    TIER_LIST.error = "The tier list is only available in the desktop app.";
+    return;
+  }
+  if (Date.now() - TIER_LIST.askedAt < 20000) return; // it just failed, and typing in the search draws the page again
+  TIER_LIST.askedAt = Date.now();
+  TIER_LIST.loading = true;
+  TIER_LIST.error = "";
+  TIER_LIST.patch = patch;
+  window.chrome.webview.postMessage("get-tier-list:" + patch);
+}
+
+function retryTierList() {
+  TIER_LIST.askedAt = 0;
+  requestTierList();
+  drawTierList();
+}
+
+function handleTierList(data) {
+  TIER_LIST.loading = false;
+  let lanes = null;
+  try {
+    if (data.ok) lanes = parseTierList(data.text);
+  } catch (e) {
+    console.error("Tier list:", e);
+  }
+  if (lanes) Object.assign(TIER_LIST, { lanes, at: Number(data.at) || Date.now(), stale: !!data.stale, error: "" });
+  else TIER_LIST.error = data.error || "OP.GG sent a list the app could not read.";
+  drawTierList();
+  const chips = document.getElementById("wikiTierChips");
+  if (chips) chips.innerHTML = tierChipsHtml(chips.dataset.champ);
+  refreshInsights();
+}
+
+function drawTierList() {
+  if (WIKI_STATE.champView === "tiers") filterAndRenderChampions();
+}
+
+function setWikiChampView(view) {
+  WIKI_STATE.champView = view;
+  document.querySelectorAll("#wikiChampViews button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === view);
+    b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  });
+  filterAndRenderChampions();
+}
+
+function sortTierList(key) {
+  // Rank, name and tier start with the best, numbers with the highest.
+  TIER_LIST.down = TIER_LIST.sort === key ? !TIER_LIST.down : !["rank", "name", "tier"].includes(key);
+  TIER_LIST.sort = key;
+  drawTierList();
+}
+
+// Your own games of champion on lane: { games, rate }, or null.
+function tierOwnRecords(lane) {
+  const own = {};
+  if (typeof currentProfileData === "undefined" || !currentProfileData || !ownsProfile(currentProfileData)) return null;
+  (allLoadedMatches || []).forEach((m) => {
+    if (isRemakeMatch(m) || isBotMatch(m) || !isRiftMatch(m) || (normalizeStatsRole(m.position) || "").toLowerCase() !== lane) return;
+    const r = (own[Number(m.championId)] = own[Number(m.championId)] || { games: 0, wins: 0 });
+    r.games++;
+    if (m.win === true) r.wins++;
+  });
+  Object.values(own).forEach((r) => (r.rate = Math.round((r.wins / r.games) * 100)));
+  return Object.keys(own).length ? own : null;
+}
+
+const tierBadge = (tier) => `<span class="tier-badge tier-${tier}">${TIER_NAMES[tier]}</span>`;
+const tierPercent = (n, digits = 0) => n.toFixed(digits) + "%";
+const tierIcon = (c, size) => `<img src="https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/champion/${c.slug}.png" width="${size}" height="${size}" alt="" loading="lazy" onerror="this.onerror=null;this.src=lolChampionIconUrl(${c.id})">`;
+
+function tierAge(at) {
+  const min = Math.max(0, Math.round((Date.now() - at) / 60000));
+  if (min < 2) return "just now";
+  if (min < 60) return `${min} minutes ago`;
+  const h = Math.round(min / 60);
+  if (h < 48) return h === 1 ? "an hour ago" : `${h} hours ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+
+function tierNoteHtml() {
+  const old = TIER_LIST.stale ? ' <span class="is-old">OP.GG does not answer right now, this is the last list.</span>' : "";
+  return `<p class="tier-note">Ranked Solo/Duo from Emerald up, all regions, live patch. Tiers and numbers by OP.GG, updated ${tierAge(TIER_LIST.at)}.${old}</p>`;
+}
+
+// Every lane at once: a row for each tier.
+function tierBoardHtml(lanes) {
+  const head = TIER_LANES.map(([lane, label]) => `
+    <button type="button" class="tier-board-lane" onclick="setWikiChampLaneFilter('${label}')" title="All numbers for ${label}">
+      <img src="assets/icons/${WIKI_LANE_ICONS[lane].file}" width="18" height="18" alt="" onerror="this.style.visibility='hidden'">${label}
+    </button>`).join("");
+  const rows = TIER_NAMES.map((name, tier) => {
+    const cells = TIER_LANES.map(([lane]) => lanes[lane].filter((c) => c.tier === tier));
+    if (!cells.some((c) => c.length)) return "";
+    return `<div class="tier-board-tier">${tierBadge(tier)}</div>` + cells.map((list) => `<div class="tier-board-cell">${list.map((c) => `
+      <button type="button" class="tier-board-champ" onclick="openChampionWikiModal('${c.slug}')" title="${escapeHtml(c.name)}: ${tierPercent(c.rate, 1)} win rate, ${tierPercent(c.pick)} picked, ${tierPercent(c.ban)} banned" aria-label="${escapeHtml(c.name)}">${tierIcon(c, 40)}</button>`).join("")}</div>`).join("");
+  }).join("");
+  return `<div class="tier-board"><div></div>${head}${rows}</div>`;
+}
+
+const TIER_COLUMNS = [
+  ["rank", "#", "Place on this lane"], ["name", "Champion", ""], ["tier", "Tier", "OP.GG's tier"], ["rate", "Win rate", ""],
+  ["pick", "Picked", "Share of games"], ["ban", "Banned", "Share of games"], ["kda", "KDA", ""], ["games", "Games", "Games counted"],
+];
+
+function tierMovedHtml(moved) {
+  if (!moved) return "";
+  return `<span class="tier-moved ${moved > 0 ? "is-up" : "is-down"}" title="${Math.abs(moved)} place${Math.abs(moved) === 1 ? "" : "s"} ${moved > 0 ? "up" : "down"} since the last patch">${moved > 0 ? "▲" : "▼"}${Math.abs(moved)}</span>`;
+}
+
+function tierTableHtml(list, lane) {
+  const { sort, down } = TIER_LIST;
+  const own = tierOwnRecords(lane);
+  const value = (c) => (sort === "own" ? (own && own[c.id] ? own[c.id].games : 0) : c[sort]);
+  const rows = list.slice().sort((a, b) => {
+    const by = sort === "name" ? a.name.localeCompare(b.name) : value(a) - value(b);
+    return (down ? -by : by) || a.rank - b.rank;
+  });
+  const columns = own ? TIER_COLUMNS.concat([["own", "You", "Your win rate and games on this lane, from the games loaded in your profile"]]) : TIER_COLUMNS;
+  const head = columns.map(([key, label, hint]) => `
+    <th class="is-${key}" aria-sort="${sort === key ? (down ? "descending" : "ascending") : "none"}"><button type="button" onclick="sortTierList('${key}')"${hint ? ` title="${hint}"` : ""}>${label}<span class="tier-arrow">${sort === key ? (down ? "▼" : "▲") : ""}</span></button></th>`).join("");
+  const body = rows.map((c) => {
+    const mine = own && own[c.id];
+    const tone = c.rate >= 51.5 ? "is-good" : c.rate < 48.5 ? "is-bad" : "";
+    return `
+      <tr onclick="openChampionWikiModal('${c.slug}')">
+        <td class="is-rank"><b>${c.rank}</b>${tierMovedHtml(c.moved)}</td>
+        <td class="is-name"><button type="button" class="tier-champ">${tierIcon(c, 34)}<span>${escapeHtml(c.name)}</span></button></td>
+        <td class="is-tier">${tierBadge(c.tier)}</td>
+        <td class="is-rate ${tone}">${tierPercent(c.rate, 1)}</td>
+        <td>${tierPercent(c.pick)}</td><td>${tierPercent(c.ban)}</td><td>${Number(c.kda).toFixed(2)}</td><td class="is-games">${c.games.toLocaleString("en-US")}</td>
+        ${own ? `<td class="is-own">${mine ? `<b>${mine.rate}%</b> <span>${mine.games} game${mine.games === 1 ? "" : "s"}</span>` : ""}</td>` : ""}
+      </tr>`;
+  }).join("");
+  return `<div class="tier-table-wrap"><table class="tier-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// Draws into the champions page, with its search, class and lane filters. shown: the slugs that pass search and class.
+function renderTierList(container, shown) {
+  requestTierList();
+  const badge = document.getElementById("wikiChampCountBadge");
+  if (!TIER_LIST.lanes) {
+    if (badge) badge.innerText = "Tier list";
+    container.innerHTML = TIER_LIST.error
+      ? `<div class="wiki-empty-state"><div class="wiki-empty-title">The tier list did not load</div><div class="wiki-empty-sub">${escapeHtml(TIER_LIST.error)}</div><button type="button" class="btn btn-primary" onclick="retryTierList()">TRY AGAIN</button></div>`
+      : '<div class="wiki-modal-loading"><div class="wiki-hex-spinner"></div><div class="tier-loading">Loading the tier list...</div></div>';
+    return;
+  }
+  const lanes = {};
+  TIER_LANES.forEach(([lane]) => (lanes[lane] = TIER_LIST.lanes[lane].filter((c) => shown.has(c.slug))));
+  const lane = (WIKI_STATE.champFilters.lane || "all").toLowerCase();
+  const count = lane === "all" ? new Set(Object.values(lanes).flatMap((l) => l.map((c) => c.id))).size : lanes[lane].length;
+  if (badge) badge.innerText = `${count} Champion${count === 1 ? "" : "s"}`;
+  const body = !count
+    ? '<div class="wiki-empty-state"><div class="wiki-empty-title">No champion found</div><div class="wiki-empty-sub">Nobody here matches, or the champion is played too rarely on this lane.</div></div>'
+    : lane === "all" ? tierBoardHtml(lanes) : tierTableHtml(lanes[lane], lane);
+  container.innerHTML = tierNoteHtml() + body;
+}
+
+// The champion's page: its tier on every lane it is ranked on.
+function tierChipsHtml(slug) {
+  if (!TIER_LIST.lanes) return "";
+  return TIER_LANES.map(([lane, label]) => {
+    const c = TIER_LIST.lanes[lane].find((x) => x.slug === slug);
+    return c ? `<span class="tier-chip" title="OP.GG, ranked from Emerald up: place ${c.rank} of ${TIER_LIST.lanes[lane].length} on this lane, ${tierPercent(c.rate, 1)} win rate">${label} ${tierBadge(c.tier)}</span>` : "";
+  }).join("");
+}
+
+</script>
+  <script>
+// ===================================================================
+// LEAGUE OF CUSTOMS - BACK ONLINE
+// The app often starts before the network does (with Windows, or after sleep).
+// The game data is asked for again until it arrives, then whatever failed meanwhile is loaded.
+// ===================================================================
+
+const RECONNECT = { lost: false, timer: null, tries: 0 };
+const RECONNECT_WAITS_S = [5, 10, 20, 40, 60, 120, 300];
+
+// Called with every answer to "sync-live-data".
+function noteSyncAnswer(ok) {
+  clearTimeout(RECONNECT.timer);
+  if (!ok) {
+    RECONNECT.lost = true;
+    const wait = RECONNECT_WAITS_S[Math.min(RECONNECT.tries++, RECONNECT_WAITS_S.length - 1)];
+    RECONNECT.timer = setTimeout(askForGameData, wait * 1000);
+    return;
+  }
+  RECONNECT.tries = 0;
+  if (!RECONNECT.lost) return;
+  RECONNECT.lost = false;
+  loadWhatFailed();
+}
+
+function askForGameData() {
+  clearTimeout(RECONNECT.timer);
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage("sync-live-data:" + LOL_DATA.version);
+}
+
+// The wiki sees by itself that it holds offline data (syncWikiToNewPatch).
+function loadWhatFailed() {
+  if (!_patchesList.length) loadPatchNotesList(true);
+  if (TIER_LIST.error) retryTierList();
+  checkForAppUpdate();
+  retryFailedProfile();
+}
+
+window.addEventListener("online", () => {
+  if (RECONNECT.lost) askForGameData();
+  else checkPeriodicBackgroundUpdates();
+});
+
+</script>
+  <script>
 /**
  * League of Customs - Hextech Wiki Controller
  * Comprehensive encyclopedic browser for Champions, Items, and Runes.
@@ -47374,6 +48588,7 @@ function runeCardHtml(rune, iconUrl, fallbackIcon) {
 
 const WIKI_STATE = {
   currentSubTab: 'champions',
+  champView: 'grid', // 'grid' | 'tiers' (tier_list.js)
   patch: (typeof LOL_DATA !== 'undefined' && LOL_DATA.version) ? LOL_DATA.version : '16.20.1',
   champions: [],
   championsMap: {},
@@ -47401,6 +48616,7 @@ const WIKI_STATE = {
   activeRunePathId: 8000, // Default to Precision
   activeChampModalId: null,
   activeItemModalId: null,
+  offline: false, // something on show is the short built-in data, because Riot's could not be loaded
   initialized: false
 };
 
@@ -47467,7 +48683,8 @@ function initWiki() {
 
 function syncWikiToNewPatch(newPatch) {
   if (!newPatch) return;
-  if (WIKI_STATE.patch === newPatch && WIKI_STATE.champions.length > 0) return;
+  if (WIKI_STATE.patch === newPatch && WIKI_STATE.champions.length > 0 && !WIKI_STATE.offline) return;
+  WIKI_STATE.offline = false;
   console.log(`Wiki: Upgrading armory database from ${WIKI_STATE.patch} to ${newPatch}`);
   WIKI_STATE.patch = newPatch;
   WIKI_STATE.champions = [];
@@ -47563,6 +48780,7 @@ function loadWikiChampionsDirect() {
 }
 
 function loadChampionsFromOfflineData() {
+  WIKI_STATE.offline = true;
   if (typeof LOL_DATA !== 'undefined' && LOL_DATA.champions) {
     const mockMap = {};
     LOL_DATA.champions.forEach(c => {
@@ -47600,6 +48818,7 @@ function loadWikiItemsDirect() {
 // Without Riot's file there are no prices, stats or effects to show, so none are made up.
 function loadItemsFromOfflineData() {
   WIKI_STATE.itemsFailed = true;
+  WIKI_STATE.offline = true;
   renderLolShop();
 }
 
@@ -47624,6 +48843,7 @@ function loadWikiRunesDirect() {
     })
     .catch(() => {
       if (typeof LOL_DATA !== 'undefined' && LOL_DATA.runes) {
+        WIKI_STATE.offline = true;
         processRunesData(LOL_DATA.runes);
       }
     });
@@ -47710,6 +48930,10 @@ function filterAndRenderChampions() {
   const role = WIKI_STATE.champFilters.role || 'all';
   const lane = WIKI_STATE.champFilters.lane || 'all';
   const sort = WIKI_STATE.champFilters.sort || 'name';
+  const tiers = WIKI_STATE.champView === 'tiers';
+  container.classList.toggle('is-tiers', tiers);
+  const sortWrap = document.getElementById('wikiChampSortWrap');
+  if (sortWrap) sortWrap.style.display = tiers ? 'none' : '';
 
   let filtered = WIKI_STATE.champions.filter(c => {
     if (q) {
@@ -47722,12 +48946,14 @@ function filterAndRenderChampions() {
       const tags = c.tags || [];
       if (!tags.some(t => t.toLowerCase() === role.toLowerCase())) return false;
     }
-    if (lane !== 'all') {
+    if (lane !== 'all' && !tiers) {
       const lanes = c.lanes || [];
       if (!lanes.some(l => l.toLowerCase() === lane.toLowerCase())) return false;
     }
     return true;
   });
+
+  if (tiers) return renderTierList(container, new Set(filtered.map(c => c.id)));
 
   if (sort === 'name_desc') {
     filtered.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
@@ -47971,6 +49197,23 @@ function renderChampionDetailOffline(basic) {
   `;
 }
 
+// The saved texts hold both forms of a value that flips on the wiki, "[ a ][ b ]", and ranges as "5 : 30".
+// They are written like the current ones: "a (or b)", "5 – 30".
+function tidySavedText(text) {
+  return String(text || '')
+    .replace(/\s*\[\s*([^\[\]]+?)\s*\]\s*\[\s*([^\[\]]+?)\s*\]\s*/g, ' $1 (or $2) ')
+    .replace(/(\d%?) : (\d[\d.]*%?)(?= \(based| maximum)/g, '$1 – $2')
+    .replace(/\) ([.,;])/g, ')$1')
+    .trim();
+}
+
+function tidySavedSkills(champSkills) {
+  if (champSkills.tidy) return;
+  Object.defineProperty(champSkills, 'tidy', { value: true });
+  Object.values(champSkills).forEach((forms) => (Array.isArray(forms) ? forms : []).forEach((form) =>
+    (form.effects || []).forEach((e) => (e.desc = tidySavedText(e.desc)))));
+}
+
 function getChampionSkillsData(champKey, slotKey) {
   const live = champKey ? liveWikiData('champion', champKey) : null;
   if (live) return slotKey ? live[slotKey] || null : live;
@@ -47986,6 +49229,7 @@ function getChampionSkillsData(champKey, slotKey) {
     }
   }
   if (!champSkills) return null;
+  tidySavedSkills(champSkills);
   if (!slotKey) return champSkills;
   return champSkills[slotKey] || null;
 }
@@ -48105,6 +49349,7 @@ function renderChampionDetailModal(c) {
   const body = document.getElementById('wikiChampDetailContent');
   if (!body) return;
   requestLiveWiki('champion', c.id, c.name);
+  requestTierList();
 
   const splashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${c.id}_0.jpg`;
   const iconUrl = `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/champion/${c.id}.png`;
@@ -48197,6 +49442,7 @@ function renderChampionDetailModal(c) {
             <div class="wiki-hero-badges-group" title="Roles">${heroRolesHtml}</div>
             ${heroLanesHtml ? `<div class="wiki-hero-badges-group" title="Lanes">${heroLanesHtml}</div>` : ''}
             <span class="wiki-partype-tag">${c.partype || 'Mana'}</span>
+            <span class="tier-chips" id="wikiTierChips" data-champ="${c.id}">${tierChipsHtml(c.id)}</span>
           </div>
         </div>
       </div>
@@ -48259,6 +49505,12 @@ function renderChampionDetailModal(c) {
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Partners and professional games -->
+      <div class="wiki-section-box">
+        <div class="wiki-section-box-title">IN PLAY</div>
+        ${championExtrasBox(c.id)}
       </div>
 
       <!-- Lore Blurb -->
@@ -49265,7 +50517,9 @@ function renderRunesPath(pathId) {
     ? path.icon
     : (path.icon ? iconBase + path.icon : localRuneIcon);
 
+  const namesOnly = keystones.length > 0 && keystones.every((r) => !r.longDesc && !r.shortDesc);
   container.innerHTML = `
+    ${namesOnly ? '<p class="wiki-offline-note">What each rune does comes from Riot, and could not be loaded. It appears here once you are online.</p>' : ''}
     <!-- Keystones Section -->
     <div class="wiki-section-box">
       <div class="wiki-section-box-title">KEYSTONES</div>

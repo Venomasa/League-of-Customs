@@ -64,7 +64,7 @@ const lies = fx.matchDetails(); lies.participants.forEach((p) => (p.timeline = {
 assert.deepStrictEqual(m.mergeGameSources(null, lies).players.map((p) => p.role), inf.players.map((p) => p.role));
 // Right after a game there is only the end screen: it becomes a row of the match history, and the game itself replaces it.
 {
-  const c = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "profile_stats.js", "profile_overview.js", "match_find.js", "match_timeline.js", "match_image.js", "match_rating.js", "profile_matches.js", "profile.js", "post_game.js"]);
+  const c = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "tier_list.js", "matchups.js", "insights.js", "champion_extras.js", "replay.js", "compare.js", "profile_stats.js", "profile_overview.js", "match_find.js", "match_timeline.js", "match_image.js", "match_rating.js", "profile_matches.js", "profile.js", "post_game.js"]);
   const vm = require("vm"), run = (code) => vm.runInContext(code, c);
   c.fx = { eog: fx.eogBlock(), game: fx.matchDetails(), me };
   run(`var sent = [], drawn = 0; window.chrome = { webview: { postMessage: (x) => sent.push(x) } };

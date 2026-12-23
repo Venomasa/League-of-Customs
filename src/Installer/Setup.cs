@@ -14,8 +14,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Venomasa")]
 [assembly: AssemblyProduct("League of Customs")]
 [assembly: AssemblyCopyright("Copyright © Venomasa 2026")]
-[assembly: AssemblyVersion("0.8.6.0")]
-[assembly: AssemblyFileVersion("0.8.6.0")]
+[assembly: AssemblyVersion("0.8.7.0")]
+[assembly: AssemblyFileVersion("0.8.7.0")]
 
 namespace LeagueOfCustoms.Installer
 {
@@ -69,6 +69,50 @@ namespace LeagueOfCustoms.Installer
             Application.Run(new SetupForm());
         }
 
+        // The folder of the source code: the files packed here would replace newer work.
+        internal static void RefuseSourceFolder(string dir)
+        {
+            string git = Path.Combine(dir, ".git");
+            if (Directory.Exists(git) || File.Exists(git)) throw new InvalidOperationException("This folder holds the source code. Choose another one.");
+        }
+
+        // Writes the packed files, and a list of them: uninstalling removes what is on it and nothing else.
+        internal static void ExtractPayload(string targetDir, Action<double, string> progress)
+        {
+            string list = Path.Combine(targetDir, "installed_files.txt");
+            var names = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase) { "installed_files.txt" };
+            try { if (File.Exists(list)) names.UnionWith(File.ReadAllLines(list)); } catch { }
+
+            string tempZip = Path.Combine(Path.GetTempPath(), "LoC_Payload_" + Guid.NewGuid().ToString("N") + ".zip");
+            try
+            {
+                using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
+                {
+                    if (res == null) throw new Exception("Embedded payload not found in setup executable.");
+                    using (var fs = new FileStream(tempZip, FileMode.Create, FileAccess.Write)) res.CopyTo(fs);
+                }
+                using (var archive = ZipFile.OpenRead(tempZip))
+                {
+                    int count = 0;
+                    foreach (var entry in archive.Entries)
+                    {
+                        count++;
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                        string name = entry.FullName.Replace('/', '\\'), file = Path.Combine(targetDir, name);
+                        Directory.CreateDirectory(Path.GetDirectoryName(file));
+                        entry.ExtractToFile(file, true);
+                        names.Add(name);
+                        if (progress != null) progress(count / (double)archive.Entries.Count, entry.Name);
+                    }
+                }
+            }
+            finally
+            {
+                try { File.Delete(tempZip); } catch { }
+            }
+            File.WriteAllLines(list, names);
+        }
+
         private static void PerformSilentInstall(string targetDir)
         {
             // 1. Resolve target directory if not specified
@@ -94,6 +138,8 @@ namespace LeagueOfCustoms.Installer
                 targetDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "LeagueOfCustoms");
             }
 
+            RefuseSourceFolder(targetDir);
+
             // 2. Kill existing LeagueOfCustoms processes
             for (int k = 0; k < 10; k++)
             {
@@ -109,33 +155,7 @@ namespace LeagueOfCustoms.Installer
             Directory.CreateDirectory(targetDir);
 
             // 3. Extract embedded payload.zip
-            var asm = Assembly.GetExecutingAssembly();
-            string tempZip = Path.Combine(Path.GetTempPath(), "LoC_Payload_" + Guid.NewGuid().ToString("N") + ".zip");
-            using (var res = asm.GetManifestResourceStream("payload.zip"))
-            {
-                if (res == null) return;
-                using (var fs = new FileStream(tempZip, FileMode.Create, FileAccess.Write))
-                {
-                    res.CopyTo(fs);
-                }
-            }
-
-            using (var archive = ZipFile.OpenRead(tempZip))
-            {
-                foreach (var entry in archive.Entries)
-                {
-                    if (string.IsNullOrEmpty(entry.Name))
-                    {
-                        Directory.CreateDirectory(Path.Combine(targetDir, entry.FullName));
-                        continue;
-                    }
-                    string destFile = Path.Combine(targetDir, entry.FullName);
-                    string destDir = Path.GetDirectoryName(destFile);
-                    if (!Directory.Exists(destDir)) Directory.CreateDirectory(destDir);
-                    entry.ExtractToFile(destFile, true);
-                }
-            }
-            try { File.Delete(tempZip); } catch { }
+            ExtractPayload(targetDir, null);
 
             // 4. Update shortcuts
             string exePath = Path.Combine(targetDir, "LeagueOfCustoms.exe");
@@ -186,7 +206,7 @@ namespace LeagueOfCustoms.Installer
 
         public SetupForm()
         {
-            this.Text = "League of Customs v0.8.6 Setup";
+            this.Text = "League of Customs v0.8.7 Setup";
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -252,7 +272,7 @@ namespace LeagueOfCustoms.Installer
 
             Label lblSub = new Label
             {
-                Text = "v0.8.6 \u2014 Custom Game Companion & Team Randomizer",
+                Text = "v0.8.7 \u2014 Custom Game Companion & Team Randomizer",
                 Font = new Font("Segoe UI", 8.75f, FontStyle.Regular),
                 ForeColor = Color.FromArgb(160, 155, 140),
                 Location = new Point(90, 44),
@@ -298,9 +318,9 @@ namespace LeagueOfCustoms.Installer
 
             if (isUpgrade)
             {
-                this.Text = "League of Customs v0.8.6 Update";
+                this.Text = "League of Customs v0.8.7 Update";
                 lblTitle.Text = "UPDATE LEAGUE OF CUSTOMS";
-                lblSub.Text = string.Format("Upgrade existing installation{0} to v0.8.6", string.IsNullOrEmpty(existingVer) ? "" : " (v" + existingVer + ")");
+                lblSub.Text = string.Format("Upgrade existing installation{0} to v0.8.7", string.IsNullOrEmpty(existingVer) ? "" : " (v" + existingVer + ")");
             }
 
             // Install Location Group
@@ -422,7 +442,7 @@ namespace LeagueOfCustoms.Installer
             // Progress Bar & Status
             _lblStatus = new Label
             {
-                Text = isUpgrade ? "Existing installation detected. Click 'Update' to upgrade to v0.8.6." : "Ready to install. Click 'Install' to begin.",
+                Text = isUpgrade ? "Existing installation detected. Click 'Update' to upgrade to v0.8.7." : "Ready to install. Click 'Install' to begin.",
                 Location = new Point(30, 328),
                 AutoSize = true,
                 ForeColor = Color.FromArgb(160, 155, 140)
@@ -524,6 +544,8 @@ namespace LeagueOfCustoms.Installer
             {
                 try
                 {
+                    Program.RefuseSourceFolder(targetDir);
+
                     // 1. Close running instances
                     foreach (var p in Process.GetProcessesByName("LeagueOfCustoms"))
                     {
@@ -534,44 +556,7 @@ namespace LeagueOfCustoms.Installer
                     Directory.CreateDirectory(targetDir);
 
                     // 2. Extract embedded payload
-                    var asm = Assembly.GetExecutingAssembly();
-                    string tempZip = Path.Combine(Path.GetTempPath(), "LoC_Payload_" + Guid.NewGuid().ToString("N") + ".zip");
-                    using (var res = asm.GetManifestResourceStream("payload.zip"))
-                    {
-                        if (res == null) throw new Exception("Embedded payload not found in setup executable.");
-                        using (var fs = new FileStream(tempZip, FileMode.Create, FileAccess.Write))
-                        {
-                            res.CopyTo(fs);
-                        }
-                    }
-
-                    // Extract zip entries (overwriting existing)
-                    using (var archive = ZipFile.OpenRead(tempZip))
-                    {
-                        int count = 0;
-                        int total = archive.Entries.Count;
-                        foreach (var entry in archive.Entries)
-                        {
-                            if (string.IsNullOrEmpty(entry.Name))
-                            {
-                                // Directory entry
-                                string dir = Path.Combine(targetDir, entry.FullName);
-                                Directory.CreateDirectory(dir);
-                                continue;
-                            }
-
-                            string destFile = Path.Combine(targetDir, entry.FullName);
-                            string destDir = Path.GetDirectoryName(destFile);
-                            if (!Directory.Exists(destDir)) Directory.CreateDirectory(destDir);
-
-                            entry.ExtractToFile(destFile, true);
-                            count++;
-                            int progress = 30 + (int)((count / (float)total) * 45);
-                            UpdateStatus(progress, "Extracting: " + entry.Name);
-                        }
-                    }
-
-                    try { File.Delete(tempZip); } catch { }
+                    Program.ExtractPayload(targetDir, (part, name) => UpdateStatus(30 + (int)(part * 45), "Extracting: " + name));
 
                     // 3. Create shortcuts
                     UpdateStatus(80, "Creating shortcuts...");
@@ -675,7 +660,7 @@ namespace LeagueOfCustoms.Installer
                     if (key != null)
                     {
                         key.SetValue("DisplayName", "League of Customs");
-                        key.SetValue("DisplayVersion", "0.8.6");
+                        key.SetValue("DisplayVersion", "0.8.7");
                         key.SetValue("Publisher", "Venomasa");
                         string finalIcon = File.Exists(iconPath) ? iconPath : (exePath + ",0");
                         key.SetValue("DisplayIcon", finalIcon);

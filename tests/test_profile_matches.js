@@ -7,7 +7,7 @@ const { loadScripts } = require("./helpers/browser_sandbox");
 const sent = [];
 const chrome = { webview: { postMessage: (m) => sent.push(String(m)), addEventListener() {} } };
 const ctx = loadScripts(
-  ["lol_data.js", "lol_assets.js", "current_lobby.js", "post_game.js", "profile_stats.js", "profile_overview.js", "mastery_page.js", "rank_history.js", "profile_matches.js", "match_find.js", "match_rating.js", "match_timeline.js", "match_image.js", "profile.js"],
+  ["lol_data.js", "lol_assets.js", "current_lobby.js", "post_game.js", "tier_list.js", "matchups.js", "insights.js", "champion_extras.js", "replay.js", "compare.js", "profile_stats.js", "profile_overview.js", "mastery_page.js", "rank_history.js", "profile_matches.js", "match_find.js", "match_rating.js", "match_timeline.js", "match_image.js", "profile.js"],
   { globals: { chrome } },
 );
 const run = (code) => vm.runInContext(code, ctx);

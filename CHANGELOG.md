@@ -2,6 +2,46 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.8.7] — 2026-12-23
+
+### Import with a button
+- **Champion select has an Import button on the overlay.** It sets runes, summoner spells and items for the champion you hover or locked in, and says what the client took. Importing by itself when you lock in is now a choice in Settings, League client, and off until you switch it on.
+- **One rune page.** The app changes the same page for every import instead of making a new one each time until the client was full. Pages older versions left behind are removed at the first import; your own are never touched.
+- If every slot holds a page of yours, the app asks once which one it may use. Before, the import only failed.
+
+### New
+- **Profile, Stats:** champions that work and champions that cost games (weighed with the usual win rate on this patch), strong champions you already know, ban ideas, and the friends you win with.
+- **Compare with a player** in the menu of a profile: ranks, numbers and champions side by side, over the same number of games, and the games you played together.
+- **Kill map** in the details of a game: where and when you killed, helped and died, for you or both teams, by part of the game. It needs the League client open on the same server, or the newest version of the data server.
+- **Download replay / Watch replay** in the details of a game, through the League client.
+- **Champion pages and the build in Current Lobby** show who the champion plays well with (OP.GG) and its latest games in the top professional leagues with runes, spells and items (Leaguepedia).
+
+### Runs in the background
+- **Closing the window keeps the app next to the clock**, so the overlay and Current Lobby are ready. Click the icon to open it, right-click it to quit.
+- **The window opens by itself when the League client opens**, once per start of the client and never during a game.
+- **Start with Windows** (off until you switch it on): starts next to the clock, without a window.
+- All three are in Settings, General. Opening the app a second time shows the one that is already running.
+- While hidden with League closed, a new version installs by itself.
+
+### Tier list
+- **Wiki, Champions, Tier list:** the best champions of every lane from OP.GG (ranked, Emerald and above), with win, pick and ban rates, the change since the last patch, and your own results on them. It updates by itself, and right away with a new patch.
+- The champion page shows the tier in each lane.
+
+### Fixed
+- **Uninstalling removes only the files of the app.** Before, it deleted the whole folder the app was in, with anything else you kept there.
+- Lane matchups and items against the opponent work for Wukong, Kog'Maw, Nunu & Willump, Rek'Sai and Renata Glasc, and against them. OP.GG refused the names the app sent.
+- Small windows: the buttons of the solo randomizer, the numbers on the profile overview and the title of the Runeterra map no longer break into odd lines, and champion names fit.
+- Current Lobby no longer shows a file path while the League client closes or starts.
+- Neither the updater nor the installer writes over a folder that holds the source code.
+- The first start could stop answering for up to 8 seconds while pictures were being saved.
+- Started without internet, the app loads the game data, patch notes, tier list and your profile by itself once it is back online.
+- "Download again" in Settings no longer deletes the saved game data before Riot answers.
+- Several quick changes in Settings could save in the wrong order, and an older one came back after a restart.
+- If the page of the app crashes it reloads by itself.
+- Runes say why their text is missing without internet, and stories have a "Try again" button.
+- Ability texts shown while the current ones load, or without internet, no longer contain stray brackets.
+- Very small text in the solo randomizer and in Lore is larger.
+
 ## [v0.8.6] — 2026-12-23
 
 ### Overlay

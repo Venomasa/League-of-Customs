@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.6";
+const APP_VERSION = "v0.8.7";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -104,8 +104,14 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handlePostGameMessage === "function") handlePostGameMessage(data);
       } else if (data && data.scoutType) {
         if (typeof handleScoutMessage === "function") handleScoutMessage(data);
+      } else if (data && data.appHidden !== undefined) {
+        handleAppHidden(data.appHidden);
+      } else if (data && data.autoStart) {
+        handleAutoStart(data);
       } else if (data && data.overlayKeys) {
         if (typeof handleOverlayKeys === "function") handleOverlayKeys(data);
+      } else if (data && data.overlayAction) {
+        handleOverlayAction(data);
       } else if (data && data.overlayPreview) {
         if (typeof handleOverlayPreview === "function") handleOverlayPreview(data);
       } else if (data && data.buildType) {
@@ -167,6 +173,10 @@ if (window.chrome && window.chrome.webview) {
         handleStoredMatches(data);
       } else if (data && data.matchPlayersType) {
         handleMatchPlayers(data);
+      } else if (data && data.replayType) {
+        handleReplay(data);
+      } else if (data && data.compareType) {
+        handleCompare(data);
       } else if (data && data.matchTimelineType) {
         handleMatchTimeline(data);
       } else if (data && data.matchPageType) {
@@ -600,6 +610,7 @@ function openExternalLink(e, url) {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeAboutModal();
+    closeCompare();
 
     return;
   }
@@ -1159,6 +1170,7 @@ function dismissSplashScreen() {
 
 function handleLiveDataSyncResult(data) {
   if (!data) return;
+  if (typeof noteSyncAnswer === "function") noteSyncAnswer(!!(data.success && data.latestPatch));
   const statusEl = document.getElementById("splashStatusText");
   const barEl = document.getElementById("splashProgressBar");
 
@@ -1389,7 +1401,10 @@ const DEFAULT_SETTINGS = {
   autoCopyDiscord: false, // boolean
   rollAnimation: "normal", // "normal" | "instant"
   autoOpenLobbyIntel: true, // boolean: jump to Current Lobby when champ select / a game starts
-  autoImportBuilds: true, // boolean: import OP.GG runes/spells/items when the pick is locked in
+  autoImportBuilds: false, // boolean: import OP.GG runes/spells/items by itself when the pick is locked in
+  importByButton: true, // saved from v0.8.7 on; before that importing by itself was the default, not a choice
+  closeToTray: true, // boolean: closing the window keeps the app running next to the clock
+  showWithLeague: true, // boolean: then the window comes back when the League client opens
   overlayEnabled: true, // boolean: overlay in game (Ctrl+Shift+Z)
   overlaySelect: true, // boolean: overlay next to the client in champion select
   overlayLobby: true, // boolean: overlay next to the client in a lobby
@@ -1397,7 +1412,7 @@ const DEFAULT_SETTINGS = {
   overlaySize: 100, // percent, 70 to 140
   overlayOpacity: 100, // percent, 40 to 100
   overlayAutoHide: 0, // minutes in game before it hides itself, 0: never
-  overlayStays: true, // saved from v0.8.6 on; before that the 3 minutes were the default, not a choice
+  overlayStays: true, // saved from v0.8.7 on; before that the 3 minutes were the default, not a choice
   overlayMouse: true, // boolean: the title bar takes clicks in game
   overlayHideKey: "Ctrl+Shift+Z",
   overlayMoveKey: "Ctrl+Shift+X",
@@ -1410,6 +1425,7 @@ function loadAppSettings() {
     const saved = localStorage.getItem("loc_user_settings");
     if (saved) {
       const parsed = JSON.parse(saved);
+      if (!parsed.importByButton) delete parsed.autoImportBuilds;
       if (!parsed.overlayStays && parsed.overlayAutoHide === 3) delete parsed.overlayAutoHide;
       APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS, parsed);
     }
@@ -1458,9 +1474,17 @@ function applyAppSettings() {
     animNormal.checked = !animInstant.checked;
   }
 
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage("app-options:" + JSON.stringify({ closeToTray: APP_SETTINGS.closeToTray !== false, showWithLeague: APP_SETTINGS.showWithLeague !== false }));
+  }
+  const trayToggle = document.getElementById("settingCloseToTray");
+  if (trayToggle) trayToggle.checked = APP_SETTINGS.closeToTray !== false;
+  const leagueToggle = document.getElementById("settingShowWithLeague");
+  if (leagueToggle) leagueToggle.checked = APP_SETTINGS.showWithLeague !== false;
+
   if (typeof syncOverlaySettings === "function") syncOverlaySettings();
   const autoImportToggle = document.getElementById("settingAutoImportBuilds");
-  if (autoImportToggle) autoImportToggle.checked = APP_SETTINGS.autoImportBuilds !== false;
+  if (autoImportToggle) autoImportToggle.checked = !!APP_SETTINGS.autoImportBuilds;
   const autoOpenToggle = document.getElementById("settingAutoOpenLobby");
   if (autoOpenToggle) autoOpenToggle.checked = APP_SETTINGS.autoOpenLobbyIntel !== false;
 
@@ -1567,6 +1591,17 @@ function handleTestProxyResult(data) {
   }
 }
 
+// "Start with Windows" is kept by Windows itself: ask, and show what it says.
+function setAutoStart(on) {
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage("set-autostart:" + (on ? "1" : "0"));
+}
+
+function handleAutoStart(data) {
+  const toggle = document.getElementById("settingAutoStart");
+  if (toggle) toggle.checked = !!data.on;
+  if (data.error) showToast("Windows did not save this: " + data.error);
+}
+
 function onSettingChange(key, value) {
   APP_SETTINGS[key] = value;
   saveAppSettings();
@@ -1588,6 +1623,7 @@ function switchSettingsTab(tabName) {
   if (tabName === "cache" && typeof initCacheSettingsTab === "function") {
     initCacheSettingsTab();
   }
+  if (tabName === "gameplay" && window.chrome && window.chrome.webview) window.chrome.webview.postMessage("get-autostart");
   if (tabName === "overlay") {
     renderOverlaySettings();
     askOverlayKeys();

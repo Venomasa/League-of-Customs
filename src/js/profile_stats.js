@@ -434,6 +434,7 @@ function renderProfileStats() {
       ${playstyle}
       ${kpis}
       ${roles}
+      ${insightsHtml(s, puuid)}
       <div class="stats-section-heading"><span>Champions</span><small>Win rates under 5 games are grey: too few to judge.</small></div>
       <div class="stats-champs-table-wrap">
         <table class="stats-champs-table">

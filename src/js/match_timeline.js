@@ -19,7 +19,7 @@ function handleMatchTimeline(data) {
   if (!entry) return;
   const ok = Array.isArray(data.frames) && data.frames.length > 1;
   Object.assign(entry, { status: ok ? "ready" : "failed", frames: ok ? data.frames : null });
-  if (MATCH_VIEW.tab === "time") refreshMatchBody(data.gameId);
+  if (MATCH_VIEW.tab === "time" || MATCH_VIEW.tab === "map") refreshMatchBody(data.gameId);
 }
 
 const clockText = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
@@ -150,10 +150,92 @@ function timelineHover(e, el) {
   tip.textContent = `${signedNumber(gold)} gold at ${clockText(at)}`;
 }
 
-function matchTimelineHtml(m, players) {
+// What to say while there is no timeline, or "".
+function timelineWaitHtml(m) {
   const entry = TIMELINES[m.gameId];
   if (!entry || entry.status === "loading") return `<p class="mh-note">Loading the timeline...</p>`;
-  if (entry.status === "failed") return `<p class="mh-note">The timeline of this game could not be loaded. It works while the League client is open on the same server. <button type="button" onclick="setMatchTab('time', true)">Try again</button></p>`;
+  if (entry.status === "failed") return `<p class="mh-note">The timeline of this game could not be loaded. It works while the League client is open on the same server. <button type="button" onclick="setMatchTab('${MATCH_VIEW.tab}', true)">Try again</button></p>`;
+  return "";
+}
+
+// ---------------------------------------------------------------------------
+// Kill map: where and when you killed, helped and died
+// ---------------------------------------------------------------------------
+// Riot's map pictures and the corners of the game world they show.
+const KILL_MAPS = {
+  "Summoner's Rift": { id: 11, x: [-120, 14870], y: [-120, 14980] },
+  "Howling Abyss": { id: 12, x: [-28, 12849], y: [-19, 12858] },
+};
+const KILL_MAP = { who: "me", from: 0, to: 0 }; // to: minute, 0 is the end
+const KILL_PHASES = [["All", 0, 0], ["0 to 14 min", 0, 14], ["14 to 25 min", 14, 25], ["After 25 min", 25, 0]];
+
+// who: "me", or "team" for every kill. -> [{ t, x, y, kind: "kill" | "assist" | "death", killer, victim }], x and y in percent.
+function killMapModel(frames, players, map, who) {
+  const byId = new Map(players.map((p, i) => [p.pid || i + 1, p]));
+  const me = players.find((p) => p.isMe);
+  const place = (v, [from, to]) => Math.max(0, Math.min(100, ((v - from) / (to - from)) * 100));
+  const out = [];
+  frames.forEach((f) => (f.events || []).forEach((e) => {
+    const at = e.position;
+    if (e.type !== "CHAMPION_KILL" || !at || typeof at.x !== "number") return;
+    const victim = byId.get(e.victimId), killer = byId.get(e.killerId) || null; // no killer: a tower or minions
+    if (!victim || !me) return;
+    let kind = "";
+    if (who === "team") kind = victim.teamId === me.teamId ? "death" : "kill";
+    else if (victim === me) kind = "death";
+    else if (killer === me) kind = "kill";
+    else if ((e.assistingParticipantIds || []).some((id) => byId.get(id) === me)) kind = "assist";
+    if (kind) out.push({ t: e.timestamp, x: place(at.x, map.x), y: 100 - place(at.y, map.y), kind, killer, victim });
+  }));
+  return out.sort((a, b) => a.t - b.t);
+}
+
+function setKillMap(change) {
+  Object.assign(KILL_MAP, change);
+  refreshMatchBody(MATCH_VIEW.openKey);
+}
+
+function killMapHtml(m, players) {
+  const wait = timelineWaitHtml(m);
+  if (wait) return wait;
+  const map = KILL_MAPS[m.map] || KILL_MAPS["Summoner's Rift"];
+  const { frames } = TIMELINES[m.gameId];
+  const all = killMapModel(frames, players, map, KILL_MAP.who);
+  if (!killMapModel(frames, players, map, "team").length) {
+    return `<p class="mh-note">${players.some((p) => p.k) ? "This timeline came without the places of the kills. They are there while the League client is open on the same server." : "Nobody was killed in this game."}</p>`;
+  }
+  const end = frames[frames.length - 1].timestamp / 60000;
+  const phases = KILL_PHASES.filter(([, from]) => from < end);
+  const now = phases.find(([, from, to]) => from === KILL_MAP.from && to === KILL_MAP.to) || phases[0];
+  const shown = all.filter((k) => k.t >= now[1] * 60000 && (!now[2] || k.t < now[2] * 60000));
+  const mine = KILL_MAP.who === "me";
+  const words = { kill: mine ? "Kills" : "Enemy deaths", assist: "Assists", death: mine ? "Deaths" : "Deaths of your team" };
+  const text = (k) => `${clockText(k.t)}: ${k.killer ? k.killer.champion : "A tower or minions"} killed ${k.victim.champion}`;
+  const pill = (on, click, label) => `<button type="button" class="${on ? "active" : ""}" aria-pressed="${on}" onclick="setKillMap(${click})">${label}</button>`;
+  const dots = shown.map((k) => `<i class="km-dot is-${k.kind}" style="left:${k.x.toFixed(1)}%;top:${k.y.toFixed(1)}%" title="${escapeHtml(text(k))}"></i>`).join("");
+  const list = shown.map((k) => {
+    const other = mine && k.kind === "kill" ? k.victim : mine && k.kind === "death" ? k.killer : k.victim;
+    const what = { kill: mine ? "killed" : "enemy died:", assist: "helped kill", death: mine ? "died to" : "team lost" }[k.kind];
+    return `<li class="is-${k.kind}"><b>${clockText(k.t)}</b><i class="km-dot is-${k.kind}"></i><span>${what} ${escapeHtml(other ? other.champion : "a tower or minions")}</span></li>`;
+  }).join("");
+  return `
+    <div class="km-bar">
+      <div class="km-pills">${pill(mine, "{who:'me'}", "You")}${pill(!mine, "{who:'team'}", "Both teams")}</div>
+      <div class="km-pills">${phases.map((p) => pill(p === now, `{from:${p[1]},to:${p[2]}}`, p[0])).join("")}</div>
+    </div>
+    <div class="km-body">
+      <div class="km-map"><img src="${DDRAGON_CDN}/${lolDdragonVersion()}/img/map/map${map.id}.png" alt="Map of ${escapeHtml(m.map || "Summoner's Rift")}">${dots}</div>
+      <div class="km-side">
+        <div class="km-legend">${["kill", "assist", "death"].filter((k) => mine || k !== "assist").map((k) => `<span><i class="km-dot is-${k}"></i>${words[k]} <b>${shown.filter((x) => x.kind === k).length}</b></span>`).join("")}</div>
+        ${list ? `<ol class="km-list">${list}</ol>` : `<p class="mh-note">Nothing in this part of the game.</p>`}
+      </div>
+    </div>`;
+}
+
+function matchTimelineHtml(m, players) {
+  const wait = timelineWaitHtml(m);
+  if (wait) return wait;
+  const entry = TIMELINES[m.gameId];
   const model = matchTimelineModel(entry.frames, players, isRiftMatch(m));
   const num = (v) => `<td class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${signedNumber(v)}</td>`;
   const foe = model.foe;

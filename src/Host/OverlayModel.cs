@@ -36,7 +36,7 @@ namespace LoLRandomizer
     internal class OverlayBuild
     {
         public string Champ = "", Icon = "", Role = "", Source = "", Status = "", Tree = "", Boots = "";
-        public bool Done;
+        public bool Done, Press;    // Status is a button (Press), what it does is done
         public List<string> Runes = new List<string>(), Second = new List<string>(), Shards = new List<string>();
         public List<string> Spells = new List<string>(), Start = new List<string>(), Core = new List<string>(), Options = new List<string>();
         public List<string> Skills = new List<string>(), Order = new List<string>();
@@ -88,7 +88,7 @@ namespace LoLRandomizer
             {
                 m.Build = new OverlayBuild {
                     Champ = Str(b, "champ", 18), Icon = Str(b, "icon", 300), Role = Str(b, "role", 12), Source = Str(b, "source", 50),
-                    Status = Str(b, "status", 60), Done = Flag(b, "done"), Tree = Str(b, "tree", 300), Boots = Str(b, "boots", 300),
+                    Status = Str(b, "status", 60), Done = Flag(b, "done"), Press = Flag(b, "press"), Tree = Str(b, "tree", 300), Boots = Str(b, "boots", 300),
                     Runes = Strings(b, "runes", 4, 300), Second = Strings(b, "second", 2, 300), Shards = Strings(b, "shards", 3, 300),
                     Spells = Strings(b, "spells", 2, 300), Start = Strings(b, "start", 3, 300), Core = Strings(b, "core", 4, 300),
                     Options = Strings(b, "options", 5, 300), Skills = Strings(b, "skills", 3, 1), Order = Strings(b, "order", 18, 1),

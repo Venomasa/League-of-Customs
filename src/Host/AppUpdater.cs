@@ -72,6 +72,13 @@ namespace LoLRandomizer
                 return;
             }
 
+            // The installer writes its own copy of src over this one: work that is not published yet would be gone.
+            if (IsSourceFolder(AppDomain.CurrentDomain.BaseDirectory))
+            {
+                Post("source", tag);
+                return;
+            }
+
             string url, digest;
             long size;
             if (!FindInstaller(release, out url, out size, out digest))
@@ -135,6 +142,12 @@ namespace LoLRandomizer
             AppLog.Warn("update", problem);
             Post("error", tag, problem);
             return false;
+        }
+
+        public static bool IsSourceFolder(string dir)
+        {
+            string git = Path.Combine(dir, ".git");
+            return Directory.Exists(git) || File.Exists(git); // a file in a worktree
         }
 
         // Without this, an install that fails would run again at every start.

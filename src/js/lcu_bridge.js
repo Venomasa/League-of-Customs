@@ -208,7 +208,11 @@ async function readFromLolClientForTeam() {
   }
 }
 
-function openRunePageSelectModal(pages, champName) {
+let _onRunePageChosen = () => {};
+
+// Every slot in the client is taken and none of them is the app's: the player says which one makes way.
+function openRunePageSelectModal(pages, champName, onChosen) {
+  _onRunePageChosen = onChosen;
   const modal = document.getElementById("runePageSelectModal");
 
   const list = document.getElementById("runePageListContainer");
@@ -287,24 +291,15 @@ function onRunePageOverlayClick(e) {
   }
 }
 
-function confirmReplaceRunePage(pageId, pageName) {
-  try {
-    localStorage.setItem("loc_dedicated_rune_page_id", pageId);
-  } catch (e) {}
+function confirmReplaceRunePage(pageId) {
   closeRunePageSelectModal();
-  injectSoloLoadoutToClient(pageId);
+  _onRunePageChosen(pageId);
 }
 
 function injectSoloLoadoutToClient(replacePageId = 0) {
   if (!soloState || !soloState.champ || !soloState.runes || !soloState.items) {
     showToast("Please roll a champion first!");
     return;
-  }
-  if (!replacePageId) {
-    try {
-      const saved = localStorage.getItem("loc_dedicated_rune_page_id");
-      if (saved) replacePageId = parseInt(saved, 10) || 0;
-    } catch (e) {}
   }
 
   const btn = document.getElementById("btnSoloInject");
@@ -407,19 +402,11 @@ function handleInjectResult(data) {
   }
 
   if (data && data.requiresPageSelection) {
-    try {
-      localStorage.removeItem("loc_dedicated_rune_page_id");
-    } catch (e) {}
-    openRunePageSelectModal(data.pages, data.championName);
+    openRunePageSelectModal(data.pages, data.championName, injectSoloLoadoutToClient);
     return;
   }
 
   if (data && data.success) {
-    if (data.pageId) {
-      try {
-        localStorage.setItem("loc_dedicated_rune_page_id", data.pageId);
-      } catch (e) {}
-    }
     let toastMsg = `Injected: League of Customs - ${data.championName}!`;
 
     if (data.champHovered) {

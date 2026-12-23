@@ -138,9 +138,11 @@ function parseOpggToolText(text) {
 // Mapping helpers
 // ---------------------------------------------------------------------------
 
-// DDragon id (MonkeyKing, AurelionSol, Kaisa) -> OP.GG key (MONKEY_KING, AURELION_SOL, KAISA)
+// The written name -> OP.GG key: Wukong WUKONG, Kog'Maw KOGMAW, Nunu & Willump NUNU_WILLUMP, Aurelion Sol AURELION_SOL.
+// Riot's ids (MonkeyKing, KogMaw, Nunu) only work for the build: the lane and partner tools refuse them.
 function opggChampionKey(champ) {
   if (!champ || !champ.id) return null;
+  if (champ.name) return String(champ.name).replace(/[^A-Za-z ]/g, "").trim().replace(/ +/g, "_").toUpperCase();
   return String(champ.id)
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .replace(/[^A-Za-z0-9_]/g, "")
@@ -251,8 +253,22 @@ function buildFromOpgg(root) {
 // ---------------------------------------------------------------------------
 // Flow: champ select events -> my selection -> OP.GG build -> (auto) import
 // ---------------------------------------------------------------------------
-function buildImportEnabled() {
-  return typeof APP_SETTINGS === "undefined" || APP_SETTINGS.autoImportBuilds !== false;
+// By the button; by itself on lock-in only when the player switched that on in Settings.
+function buildImportsItself() {
+  return typeof APP_SETTINGS !== "undefined" && APP_SETTINGS.autoImportBuilds === true;
+}
+
+// Where the import stands: "" (not imported), "busy", "ok", "fail", or "full" (no free rune page).
+function buildImportState() {
+  if (BUILD_STATE.importing) return "busy";
+  return BUILD_STATE.importedFor === buildStateKey() ? BUILD_STATE.importStatus || "" : "";
+}
+
+// "Runes, spells and items": what the client really took.
+function buildImportedText() {
+  const parts = BUILD_STATE.imported || [];
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] || "runes";
+  return text[0].toUpperCase() + text.slice(1);
 }
 
 // Called on every champ select change (throttled): ask the host what I'm playing.
@@ -290,6 +306,7 @@ function resetBuildState() {
   BUILD_STATE.build = null;
   BUILD_STATE.error = null;
   BUILD_STATE.importedFor = null;
+  BUILD_STATE.importStatus = "";
   BUILD_STATE.loading = false;
   BUILD_STATE.tries = 0;
   BUILD_STATE.lane = null;
@@ -429,12 +446,13 @@ function handleChampionBuild(data) {
 // Import automatically once the pick is locked in (hovering only shows the build).
 function maybeAutoImport() {
   if (!BUILD_STATE.build || !BUILD_STATE.locked || BUILD_STATE.importing) return;
-  if (!buildImportEnabled()) return;
+  if (!buildImportsItself()) return;
   if (BUILD_STATE.importedFor === buildStateKey()) return;
   importCurrentBuild(true);
 }
 
-function importCurrentBuild(isAuto) {
+// replacePageId: a rune page of the player's own that they chose to give up, when every slot is taken.
+function importCurrentBuild(isAuto, replacePageId = 0) {
   const b = BUILD_STATE.build;
   const champ = lolChampionById(BUILD_STATE.champId);
   if (!b || !champ) {
@@ -467,12 +485,8 @@ function importCurrentBuild(isAuto) {
     itemBlocks: blocks,
     setTitle: `LoC: ${champ.name} ${buildModeLabel()} (OP.GG)`,
     skipHover: true,
-    replacePageId: 0,
+    replacePageId,
   };
-  try {
-    const saved = localStorage.getItem("loc_dedicated_rune_page_id");
-    if (saved) payload.replacePageId = parseInt(saved, 10) || 0;
-  } catch (e) {}
 
   BUILD_STATE.importing = true;
   BUILD_STATE.importedFor = buildStateKey(); // set before the reply so events can't double-import
@@ -492,15 +506,17 @@ function handleBuildImportResult(data) {
   const champ = lolChampionById(BUILD_STATE.champId);
   const name = champ ? champ.name : "champion";
   if (data && data.success) {
-    const extras = [];
-    if (data.spellsInjected) extras.push("spells");
-    if (data.itemSetInjected) extras.push("item set");
-    if (typeof showToast === "function") {
-      showToast(`${name} runes${extras.length ? ", " + extras.join(", ") : ""} imported`);
-    }
+    BUILD_STATE.imported = ["runes", data.spellsInjected && "spells", data.itemSetInjected && "items"].filter(Boolean);
     BUILD_STATE.importStatus = "ok";
+    if (typeof showToast === "function") showToast(`${name}: ${buildImportedText().toLowerCase()} imported`);
+  } else if (data && data.requiresPageSelection) {
+    BUILD_STATE.importStatus = "full";
+    // Asked for with the button: the answer is in the app's window. By itself the app never comes up in front.
+    if (!BUILD_STATE.lastImportAuto) {
+      openRunePageSelectModal(data.pages, data.championName, (id) => importCurrentBuild(false, id));
+      window.chrome.webview.postMessage("show-window");
+    }
   } else {
-    BUILD_STATE.importedFor = null;
     BUILD_STATE.importStatus = "fail";
     if (typeof showToast === "function") showToast((data && (data.error || data.message)) || "Import failed");
   }
@@ -512,6 +528,8 @@ function handleBuildImportMessage(data) {
   if (data.buildType === "my-champ-select") handleMyChampSelect(data);
   else if (data.buildType === "champion-build") handleChampionBuild(data);
   else if (data.buildType === "lane-matchups") handleLaneMatchups(data);
+  else if (data.buildType === "tier-list") handleTierList(data);
+  else if (data.buildType === "synergies" || data.buildType === "pro-games") handleChampionExtra(data);
 }
 if (typeof window !== "undefined") {
   Object.assign(window, { handleBuildImportMessage, handleBuildImportResult, onBuildImportPhase, requestMyChampSelect });
@@ -548,9 +566,12 @@ function renderBuildPanel() {
   const b = BUILD_STATE.build;
 
   let status = "";
-  if (BUILD_STATE.importing) status = `<span class="bi-status busy">Importing...</span>`;
-  else if (BUILD_STATE.importedFor === buildStateKey() && BUILD_STATE.importStatus === "ok") status = `<span class="bi-status ok">Imported to client</span>`;
-  else if (!BUILD_STATE.locked) status = `<span class="bi-status">Hovering: imports when you lock in</span>`;
+  const state = buildImportState();
+  if (state === "busy") status = `<span class="bi-status busy">Importing...</span>`;
+  else if (state === "ok") status = `<span class="bi-status ok">${buildImportedText()} imported</span>`;
+  else if (state === "full") status = `<span class="bi-status">Your rune pages are full</span>`;
+  else if (state === "fail") status = `<span class="bi-status">The import failed</span>`;
+  else if (!BUILD_STATE.locked && buildImportsItself()) status = `<span class="bi-status">Imports when you lock in</span>`;
 
   const few = b && b.games < MIN_BUILD_GAMES;
   let body;
@@ -594,7 +615,8 @@ function renderBuildPanel() {
           ${b.situational.length ? `<div class="bi-label bi-label-sm">Situational</div><div class="bi-row">${b.situational.map(itemImg).join("")}</div>` : ""}
         </div>
       </div>
-      ${itemAdviceHtml(lobby.enemies)}`;
+      ${itemAdviceHtml(lobby.enemies)}
+      ${BUILD_STATE.locked ? championExtrasFold(champ.id, BUILD_STATE.mode === "aram" ? "aram" : BUILD_STATE.lane || BUILD_STATE.position) : ""}`;
   } else {
     body = `<div class="bi-empty">Pick a champion to see its build.</div>`;
   }

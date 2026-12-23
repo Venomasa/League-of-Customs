@@ -238,7 +238,7 @@ export default {
       return jsonResponse({
         status: "ok",
         service: "League of Customs Riot Proxy",
-        version: "1.6.0",
+        version: "1.7.0",
         matchIds: true,
         questItems: true,
         remakes: true,
@@ -833,6 +833,7 @@ async function handleMatchDetail(url, env, ctx) {
 }
 
 const TIMELINE_EVENTS = {
+  CHAMPION_KILL: ["killerId", "victimId", "assistingParticipantIds", "position"],
   ITEM_PURCHASED: ["participantId", "itemId"],
   ITEM_UNDO: ["participantId", "beforeId", "afterId"],
   SKILL_LEVEL_UP: ["participantId", "skillSlot", "levelUpType"],

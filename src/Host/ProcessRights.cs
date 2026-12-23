@@ -21,7 +21,7 @@ namespace LoLRandomizer
 
         private const uint QueryLimited = 0x1000, TokenQuery = 0x8;
         private const int AccessDenied = 5, IntegrityLevel = 25, High = 0x3000;
-        private const string RestartArg = "--restarted";
+        public const string RestartArg = "--restarted";
 
         private static readonly Lazy<bool> _elevated = new Lazy<bool>(() => LevelOf(Process.GetCurrentProcess().Id) >= High);
         public static bool Elevated { get { return _elevated.Value; } }
@@ -84,7 +84,7 @@ namespace LoLRandomizer
         {
             try
             {
-                using (Process.Start(new ProcessStartInfo(Application.ExecutablePath, RestartArg + " " + string.Join(" ", waitFor)) { UseShellExecute = true, Verb = "runas", WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory })) { }
+                using (Process.Start(new ProcessStartInfo(Application.ExecutablePath, RestartArg + " " + string.Join(" ", waitFor) + (Environment.CommandLine.Contains(AutoStart.BackgroundArg) && waitFor.Length == 0 ? " " + AutoStart.BackgroundArg : "")) { UseShellExecute = true, Verb = "runas", WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory })) { }
                 return true;
             }
             catch (Win32Exception ex)

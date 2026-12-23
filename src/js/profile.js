@@ -166,6 +166,17 @@ function onProfileSearchKey(e) {
   if (e.key === "Escape") setProfileSearchOpen(false);
 }
 
+let _failedSearch = ""; // what was searched for when the last search failed
+
+function profileInputs() {
+  return ["profNameInput", "profTagInput", "profRegionSelect"].map((id) => document.getElementById(id)?.value || "").join("|");
+}
+
+// Back online: searches again, unless something else was typed meanwhile.
+function retryFailedProfile() {
+  if (_failedSearch && _failedSearch === profileInputs()) searchProfile(false, true);
+}
+
 function handleProfileResult(data, fromCache = false) {
   const btn = document.getElementById("profSearchBtn");
 
@@ -191,10 +202,12 @@ function handleProfileResult(data, fromCache = false) {
     setProfileSearchOpen(true);
 
     showToast(data.error);
+    _failedSearch = profileInputs();
 
     return;
   }
 
+  if (!fromCache) _failedSearch = "";
   if (!fromCache) recordRankHistory(data);
   if (!fromCache && data.gameName && data.tagLine && data.region) {
     const cacheKey = `${data.region.toLowerCase()}:${data.gameName.toLowerCase()}#${data.tagLine.toLowerCase()}`;

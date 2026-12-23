@@ -486,7 +486,8 @@ function handleUniverseStory(data) {
   const el = document.getElementById('loreStoryText');
   if (!el) return;
   if (data.universeStoryType !== 'story' || !data.story || !data.story.story) {
-    el.innerHTML = `<p class="lore-story-loading">${escapeHtml(data.error || 'Could not load this story.')}</p>`;
+    el.innerHTML = `<p class="lore-story-loading">${escapeHtml(data.error || 'Could not load this story.')}</p>
+      <button type="button" class="btn btn-primary" onclick="openLoreStory('${escapeHtml(data.slug)}')">TRY AGAIN</button>`;
     return;
   }
   const sections = data.story.story['story-sections'] || [];
@@ -910,7 +911,7 @@ function renderInteractiveMap() {
         <div class="lore-map-title-row">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gold-2)" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
           <span class="lore-map-title">MAP OF RUNETERRA</span>
-          <span class="lore-map-badge">DRAG TO MOVE &bull; SCROLL TO ZOOM</span>
+          <span class="lore-map-badge">DRAG, SCROLL TO ZOOM</span>
         </div>
 
         <div class="lore-map-controls">

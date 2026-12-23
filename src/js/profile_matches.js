@@ -12,7 +12,7 @@ const MATCH_VIEW = {
   queue: "ALL", // STATS_QUEUES id
   champ: "", // champion name
   openKey: "", // matchKey() of the open game
-  tab: "board", // what the open game shows: "board", "score" or "time"
+  tab: "board", // what the open game shows: "board", "score", "time" or "map"
   details: {}, // matchKey -> { status: "loading" | "ready" | "failed", data }
   find: null, // a search by match ID: { id, status: "loading" | "found" | "failed", match }
   asked: "", // the last game asked for: an error answer does not say which game it is about
@@ -481,19 +481,19 @@ function matchBodyHtml(m) {
   const runes = matchRunesHtml(me || matchOwner(m));
   const top = facts || runes ? `<div class="mh-top"><div class="mh-facts">${facts}</div>${matchRatingHtml(m, players)}${runes}</div>` : "";
   const full = entry.status === "ready" && m.queue !== "Arena";
-  const tabs = full ? [["board", "Scoreboard"], rated ? ["score", "Why these scores"] : null, isRiotMatchId(m.gameId) ? ["time", "Timeline"] : null].filter(Boolean) : [];
+  const tabs = full ? [["board", "Scoreboard"], rated ? ["score", "Why these scores"] : null, isRiotMatchId(m.gameId) ? ["time", "Timeline"] : null, isRiotMatchId(m.gameId) && KILL_MAPS[m.map || (isRiftMatch(m) ? "Summoner's Rift" : "")] ? ["map", "Kill map"] : null].filter(Boolean) : [];
   const tab = tabs.some((t) => t[0] === MATCH_VIEW.tab) ? MATCH_VIEW.tab : "board";
   const idButton = matchIdButton(m);
   const tabBar = tabs.length > 1 ? `<div class="mh-tabs" role="tablist">${tabs.map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === tab}" class="${id === tab ? "active" : ""}" onclick="setMatchTab('${id}')">${label}</button>`).join("")}</div>` : "";
-  const bar = tabBar || idButton ? `<div class="mh-bar">${tabBar}${idButton}</div>` : "";
-  const content = tab === "score" ? matchScoreBreakdownHtml(m, players) : tab === "time" ? `<div class="mh-timeline">${matchTimelineHtml(m, players)}</div>` : teams;
+  const bar = tabBar || idButton ? `<div class="mh-bar">${tabBar}${replayButtonHtml(m)}${idButton}</div>` : "";
+  const content = tab === "score" ? matchScoreBreakdownHtml(m, players) : tab === "time" || tab === "map" ? `<div class="mh-timeline">${tab === "map" ? killMapHtml(m, players) : matchTimelineHtml(m, players)}</div>` : teams;
   return `${top}${note}${bar}${content}`;
 }
 
 function setMatchTab(tab, again) {
   MATCH_VIEW.tab = tab;
   const m = matchByKey(MATCH_VIEW.openKey);
-  if (tab === "time" && m && (again || !TIMELINES[m.gameId])) requestMatchTimeline(m);
+  if ((tab === "time" || tab === "map") && m && (again || !TIMELINES[m.gameId])) requestMatchTimeline(m);
   refreshMatchBody(MATCH_VIEW.openKey);
 }
 

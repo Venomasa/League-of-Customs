@@ -51,9 +51,9 @@ assert.ok(ids.ratings && m.participants.every((p) => typeof p.visionScore === "n
 // The timeline is cut down to what the app shows.
 const riotFetchStub = globalThis.fetch;
 globalThis.fetch = async () => new Response(JSON.stringify({ info: { frames: [{ timestamp: 60000, participantFrames: { 1: { totalGold: 500, xp: 10, minionsKilled: 1, championStats: {} } },
-  events: [{ type: "ITEM_PURCHASED", participantId: 1, itemId: 1055, timestamp: 1000, extra: 1 }, { type: "WARD_PLACED" }] }] } }), { status: 200 });
+  events: [{ type: "ITEM_PURCHASED", participantId: 1, itemId: 1055, timestamp: 1000, extra: 1 }, { type: "WARD_PLACED" }, { type: "CHAMPION_KILL", timestamp: 2000, killerId: 1, victimId: 6, position: { x: 5, y: 9 }, bounty: 300, victimDamageReceived: [] }] }] } }), { status: 200 });
 const tl = await get("/api/match-timeline?region=eune&matchId=EUN1_1234567");
-assert.deepStrictEqual(tl.frames, [{ timestamp: 60000, participantFrames: { 1: { totalGold: 500, minionsKilled: 1, xp: 10 } }, events: [{ type: "ITEM_PURCHASED", timestamp: 1000, participantId: 1, itemId: 1055 }] }]);
+assert.deepStrictEqual(tl.frames, [{ timestamp: 60000, participantFrames: { 1: { totalGold: 500, minionsKilled: 1, xp: 10 } }, events: [{ type: "ITEM_PURCHASED", timestamp: 1000, participantId: 1, itemId: 1055 }, { type: "CHAMPION_KILL", timestamp: 2000, killerId: 1, victimId: 6, position: { x: 5, y: 9 } }] }]);
 globalThis.fetch = riotFetchStub;
 
 // Every champion for the mastery page, without the fields nobody reads.

@@ -7,8 +7,8 @@ using System.Drawing.Text;
 
 namespace LoLRandomizer
 {
-    // Where the title bar and its buttons are, in pixels of the picture.
-    internal struct OverlayButtons { public Rectangle Header, Fold, Close; }
+    // Where the title bar and the buttons are, in pixels of the picture. Import: empty when there is none.
+    internal struct OverlayButtons { public Rectangle Header, Fold, Close, Import; }
 
     // Draws the overlay into a bitmap with real transparency. Sizes are for a 1080p game or a 1280x720 client;
     // the window scales them. Knows nothing about windows, so it can be tested by saving the picture.
@@ -35,6 +35,7 @@ namespace LoLRandomizer
         private static readonly StringFormat Tight = MakeFormat(false), TightEllipsis = MakeFormat(true);
 
         private Graphics _g;
+        private RectangleF _import; // the import button, at scale 1
 
         private static Font Px(string family, float size) { return new Font(family, size, FontStyle.Regular, GraphicsUnit.Pixel); }
 
@@ -66,6 +67,7 @@ namespace LoLRandomizer
         public Bitmap Render(OverlayModel m, float scale, bool collapsed, bool moving, string hint, out OverlayButtons buttons)
         {
             bool game = m.View == "game";
+            _import = RectangleF.Empty;
             var full = Measure(m, collapsed);
             int width = full.Width, height = full.Height;
             int s = ShadowSize(scale);
@@ -87,7 +89,8 @@ namespace LoLRandomizer
             buttons = new OverlayButtons {
                 Header = new Rectangle(s, s, (int)(width * scale), bh),
                 Fold = new Rectangle(s + (int)((width - 58) * scale), s, bw, bh),
-                Close = new Rectangle(s + (int)((width - 30) * scale), s, bw, bh)
+                Close = new Rectangle(s + (int)((width - 30) * scale), s, bw, bh),
+                Import = _import.IsEmpty || collapsed ? Rectangle.Empty : new Rectangle(s + (int)(_import.X * scale), s + (int)(_import.Y * scale), (int)(_import.Width * scale), (int)(_import.Height * scale))
             };
             return bmp;
         }
@@ -394,6 +397,7 @@ namespace LoLRandomizer
             if (b.Role.Length > 0) Write(b.Role, _body, Muted, Pad + 52 + Width(b.Champ, _name) + 7, y + 4);
             WriteIn(b.Source, _small, Muted, Pad + 52, y + 22, w - Pad * 2 - 52);
             y += 50;
+            if (b.Status.Length > 0) y = ImportBar(b, y, w);
             if (b.Mine.Length > 0)
             {
                 float mx = Pad;
@@ -427,14 +431,20 @@ namespace LoLRandomizer
             if (b.Skills.Count > 0) { MaxOrder(b.Skills, Pad, y); y += 28; }
             if (b.Order.Count >= 6) y = Levels(b.Order, Pad, y, w - Pad * 2);
             y = Matchups(b, y, w);
-            if (b.Status.Length > 0)
-            {
-                Fill(b.Done ? Color.FromArgb(30, Green) : Color.FromArgb(16, 255, 255, 255), Pad, y, w - Pad * 2, 24, 4);
-                WriteIn(b.Status, _body, b.Done ? Green : Muted, Pad + 9, y + 4, w - Pad * 2 - 18);
-                y += 32;
-            }
             Line(Pad, y, w - Pad, Color.FromArgb(24, 255, 255, 255));
             return y + 6;
+        }
+
+        // The import button; once it is done it says so in green, and can still be pressed.
+        private int ImportBar(OverlayBuild b, int y, int w)
+        {
+            const int h = 30;
+            bool gold = b.Press && !b.Done;
+            Fill(b.Done ? Color.FromArgb(34, Green) : gold ? Gold : Color.FromArgb(20, 255, 255, 255), Pad, y, w - Pad * 2, h, 4);
+            float tw = Math.Min(Width(b.Status, _strong), w - Pad * 2 - 16);
+            WriteIn(b.Status, _strong, b.Done ? Green : gold ? Color.FromArgb(16, 20, 26) : Muted, (w - tw) / 2, y + 7, tw + 2);
+            if (b.Press) _import = new RectangleF(Pad, y, w - Pad * 2, h);
+            return y + h + 9;
         }
 
         private int GameBuild(OverlayBuild b, int y, int w)

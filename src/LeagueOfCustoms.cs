@@ -24,8 +24,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("0.8.6.0")]
-[assembly: AssemblyFileVersion("0.8.6.0")]
+[assembly: AssemblyVersion("0.8.7.0")]
+[assembly: AssemblyFileVersion("0.8.7.0")]
 
 namespace LoLRandomizer
 {
@@ -63,13 +63,18 @@ namespace LoLRandomizer
         private static string _latestVerifiedLeaguePatch = "16.20.1";
         private const int FALLBACK_HTTP_PORT = 9137;
         private static readonly object _userDataLock = new object();
+        private static int _userDataSaves;
         private LcuEventSocket _lcuEvents;
         private GameOverlayForm _overlay;
 
         // UI thread only.
         private GameOverlayForm EnsureOverlay()
         {
-            if (_overlay == null || _overlay.IsDisposed) _overlay = new GameOverlayForm();
+            if (_overlay == null || _overlay.IsDisposed)
+            {
+                _overlay = new GameOverlayForm();
+                _overlay.ImportPressed = delegate { PostToWeb("{\"overlayAction\":\"import\"}"); };
+            }
             return _overlay;
         }
 
@@ -182,6 +187,10 @@ namespace LoLRandomizer
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             ServicePointManager.DefaultConnectionLimit = 64;
             ServicePointManager.Expect100Continue = false;
+            // Most requests of the page wait for a server. With one thread per core the next ones stood in line.
+            int workers, ports;
+            ThreadPool.GetMinThreads(out workers, out ports);
+            ThreadPool.SetMinThreads(Math.Max(workers, 32), ports);
 
             try
             {
@@ -232,6 +241,7 @@ namespace LoLRandomizer
             this.Controls.Add(_webView);
 
             StartFallbackHttpServer();
+            SetUpBackground();
 
             InitializeWebViewAsync();
         }
@@ -246,6 +256,7 @@ namespace LoLRandomizer
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            SingleInstance.Accept(this.Handle);
             if (this.Icon != null)
             {
                 try
@@ -271,6 +282,7 @@ namespace LoLRandomizer
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
+            if (m.Msg == SingleInstance.ShowMessage && _tray != null) ShowAgain(true); // the app was opened a second time
 
             // Allow border resizing on borderless form
             if (m.Msg == WM_NCHITTEST && (int)m.Result == 1) // HTCLIENT
@@ -362,6 +374,7 @@ namespace LoLRandomizer
                 };
 
                 _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+                _webView.CoreWebView2.ProcessFailed += OnBrowserFailed;
                 ThreadPool.QueueUserWorkItem(delegate { TrimImageCache(); });
 
                 // The window only ever shows the app's own page. Any other navigation (a stray
@@ -428,7 +441,9 @@ namespace LoLRandomizer
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            if (StaysInBackground(e)) return;
             _isRunning = false;
+            EndBackground();
             try { if (_lcuEvents != null) _lcuEvents.Stop(); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             try { if (_overlay != null && !_overlay.IsDisposed) _overlay.Dispose(); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             try

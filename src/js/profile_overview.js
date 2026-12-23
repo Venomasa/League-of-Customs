@@ -49,6 +49,7 @@ function handleMasteryResult(data) {
   profileMastery = { list: normalizeMastery(data.champions || data.mastery || data.masteries), error: data.error || "" };
   renderProfileOverview();
   renderMasteryPage();
+  refreshInsights();
 }
 
 // "GOLD", 2 -> "Gold II". Master and above have no divisions.

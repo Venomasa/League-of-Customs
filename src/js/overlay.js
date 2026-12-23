@@ -200,17 +200,12 @@ function overlayBuild(view = "select", players = {}) {
   const runes = b.runes || {};
   const rune = (id) => lolRuneIconUrl(lolRuneById(id));
   const letters = (list, max) => (list || []).slice(0, max).map((s) => String(s).toUpperCase().charAt(0));
-  const imported = BUILD_STATE.importedFor === buildStateKey() && BUILD_STATE.importStatus === "ok";
   const build = {
     champ: lolChampionName(BUILD_STATE.champId),
     icon: lolChampionIconUrl(BUILD_STATE.champId),
     role: buildModeLabel(),
     source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
-    status: imported ? "Runes, spells and items imported"
-      : BUILD_STATE.importing ? "Importing..."
-      : BUILD_STATE.locked ? (buildImportEnabled() ? "" : "Import it from Current Lobby")
-      : buildImportEnabled() ? "Imported when you lock in" : "",
-    done: imported,
+    ...overlayImport(),
     runes: (runes.primary || []).slice(0, 4).map(rune),
     tree: runes.secondaryTreeId ? rune(runes.secondaryTreeId) : "",
     second: (runes.secondary || []).slice(0, 2).map(rune),
@@ -231,6 +226,7 @@ function overlayBuild(view = "select", players = {}) {
   const clear = (...keys) => keys.forEach((k) => (build[k] = Array.isArray(build[k]) ? [] : ""));
   if (view === "game") {
     clear("runes", "tree", "second", "shards", "spells", "status"); // chosen already
+    build.press = false;
     if (!show("items")) clear("start");
   } else {
     if (!show("runes")) clear("runes", "tree", "second", "shards");
@@ -251,6 +247,27 @@ function overlayBuild(view = "select", players = {}) {
   // In game a champion's name alone is not worth a panel.
   const used = ["start", "core", "skills", "order", "good", "bad", "versus", "fits"].some((k) => (build[k] || []).length);
   return view === "game" && !used && !build.lane ? null : build;
+}
+
+// The bar under the champion: a button in champion select. status: its text, press: it can be pressed.
+function overlayImport() {
+  const state = buildImportState();
+  const parts = (BUILD_STATE.gameMode || {}).id === "ULTBOOK" ? "runes and items" : "runes, spells and items";
+  return {
+    status: {
+      busy: "Importing...",
+      ok: `${buildImportedText()} imported`,
+      full: "Rune pages are full: choose one",
+      fail: "Import failed, press to try again",
+    }[state] || `Import ${parts}`,
+    press: state !== "busy",
+    done: state === "ok",
+  };
+}
+
+// The overlay's button was pressed.
+function handleOverlayAction(data) {
+  if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
 }
 
 // Neutral labels: every finished item has a high win rate, so the numbers only compare with each other.
@@ -414,4 +431,4 @@ function syncOverlaySettings() {
   if (typeof scheduleLobbyRefresh === "function" && overlayNeedsLobby()) scheduleLobbyRefresh(300);
 }
 
-if (typeof window !== "undefined") Object.assign(window, { pushOverlayModel, syncOverlaySettings });
+if (typeof window !== "undefined") Object.assign(window, { pushOverlayModel, syncOverlaySettings, handleOverlayAction });

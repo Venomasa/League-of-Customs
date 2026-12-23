@@ -266,7 +266,8 @@ namespace LoLRandomizer
                     { "lobbyType", "current-lobby-data" },
                     { "status", "error" },
                     { "phase", "Error" },
-                    { "message", "Error connecting to League Client: " + ex.Message }
+                    // The file the client leaves is gone while it closes or starts: no path of it on the page.
+                    { "message", ex is System.IO.IOException ? "The League client is closing or still starting." : "The League client did not answer: " + ex.Message }
                 });
             }
         }

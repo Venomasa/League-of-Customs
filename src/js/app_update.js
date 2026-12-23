@@ -1,10 +1,11 @@
 // ============================================================================
 // League of Customs - App updates
 // The host downloads a new version in the background. It is installed by itself only
-// while the start screen is up; otherwise the user picks the moment (Restart now).
+// while the start screen is up, or while the window is hidden and League is closed;
+// otherwise the user picks the moment (Restart now).
 // ============================================================================
 
-const APP_UPDATE = { asked: false, later: "", ready: false };
+const APP_UPDATE = { asked: false, later: "", ready: false, tried: false, hidden: false };
 
 // The button in Settings > About
 function onUpdateButton() {
@@ -26,6 +27,14 @@ function checkForAppUpdate(asked = false) {
 function installAppUpdate() {
   if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage("install-update");
 }
+
+// The window went next to the clock, or came back.
+function handleAppHidden(hidden) {
+  APP_UPDATE.hidden = !!hidden;
+  if (APP_UPDATE.ready && !APP_UPDATE.tried && nobodyLooks()) installAppUpdate();
+}
+
+const nobodyLooks = () => APP_UPDATE.hidden && !window._lcuLive;
 
 function postponeAppUpdate(version) {
   APP_UPDATE.later = version;
@@ -57,6 +66,7 @@ function showUpdateWidget(w) {
 function handleAutoUpdateMessage(data) {
   const { status, version } = data;
   APP_UPDATE.ready = status === "ready";
+  APP_UPDATE.tried = !!data.tried;
   if (status === "downloading") {
     const text = `Downloading ${version}: ${data.progress}%`;
     showUpdateWidget({ text, progress: data.progress });
@@ -64,13 +74,16 @@ function handleAutoUpdateMessage(data) {
   } else if (status === "ready") {
     showUpdateStatus(`${version} is ready: restart the app to install it.`);
     // data.tried: this version was already started once and we are still on the old one.
-    if (!window._splashDismissed && !data.tried) return installAppUpdate();
+    if ((!window._splashDismissed || nobodyLooks()) && !data.tried) return installAppUpdate();
     if (APP_UPDATE.later !== version) showUpdateWidget({ text: `${version} is ready`, version });
   } else if (status === "installing") {
     const splash = document.getElementById("splashStatusText");
     if (splash) splash.textContent = `Installing ${version}...`;
     showUpdateWidget({ text: `Installing ${version}...`, progress: 100 });
     showUpdateStatus(`Installing ${version}...`, true);
+  } else if (status === "source") {
+    showUpdateWidget(null);
+    showUpdateStatus(`${version} is out. This copy runs in the folder of its source code, so it does not update itself.`);
   } else if (status === "up-to-date") {
     showUpdateWidget(null);
     showUpdateStatus("You have the latest version.");

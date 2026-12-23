@@ -57,4 +57,18 @@ assert.ok(!ctx.formatTreeNodePrice({ gold: { total: 300 } }).includes("tree-comb
 const skills = vm.runInContext("WIKI_CHAMPION_SKILLS", ctx);
 assert.ok(Object.keys(skills).length > 100, "skills cover the roster");
 for (const [c, v] of Object.entries(skills)) assert.ok(v && typeof v === "object", "entry for " + c);
+// Saved ability texts read like the current ones.
+assert.strictEqual(ctx.tidySavedText("At[ 100 stacks ][ 5900 units ]he heals for 125 : 600 (based on level)."), "At 100 stacks (or 5900 units) he heals for 125 \u2013 600 (based on level).");
+for (const c of Object.keys(skills)) for (const forms of Object.values(ctx.getChampionSkillsData(c)))
+  for (const f of forms) for (const e of f.effects || []) assert.ok(!/\]\s*\[/.test(e.desc), c + ": " + e.desc);
+
+// Built-in data is replaced once Riot's can be loaded, also when the patch is the same.
+const same = vm.runInContext("WIKI_STATE.patch", ctx);
+vm.runInContext("WIKI_STATE.champions=[{id:'Ahri'}]", ctx);
+ctx.syncWikiToNewPatch(same);
+assert.strictEqual(vm.runInContext("WIKI_STATE.champions.length", ctx), 1, "current data stays");
+vm.runInContext("WIKI_STATE.offline=true", ctx);
+ctx.window.chrome = ctx.chrome = { webview: { postMessage() {} } };
+ctx.syncWikiToNewPatch(same);
+assert.strictEqual(vm.runInContext("WIKI_STATE.champions.length", ctx), 0, "offline data is asked for again");
 console.log("wiki: ok");

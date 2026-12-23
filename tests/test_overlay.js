@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "profile_stats.js", "overlay.js", "overlay_settings.js"]);
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js", "overlay.js", "overlay_settings.js"]);
 const run = (code) => vm.runInContext(code, ctx);
 const get = (code) => JSON.parse(run(`JSON.stringify(${code})`));
 
@@ -275,4 +275,25 @@ assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHA
   assert.deepStrictEqual(get(`[sent.filter((m) => /^run-as/.test(m)), els.overlayKeysNote.hidden, els.overlayKeysNote.innerHTML]`), [["run-as-admin:1"], true, ""]);
   vm.runInContext(`document.getElementById = realGet; window.chrome = realChrome`, ctx);
 }
+// The import: by the button, by itself only when switched on, and the bar says what really happened.
+run(`resetBuildState(); sent.length = 0; window._lcuPhase = "ChampSelect";
+  Object.assign(BUILD_STATE, { champId: 103, champKey: "AHRI", position: "mid", mode: "ranked", locked: true, build: { games: 1200, core: [1], situational: [], boots: [], starter: [], spells: [4, 14], skillMax: [], skillOrder: [], itemNames: {}, runes: { primaryTreeId: 8100, secondaryTreeId: 8000, primary: [1, 2, 3, 4], secondary: [5, 6], shards: [7, 8, 9] } } });`);
+const imports = () => run(`sent.filter((m) => m.startsWith("import-build:")).length`);
+run("maybeAutoImport()");
+assert.strictEqual(imports(), 0, "not by itself");
+assert.deepStrictEqual(get("overlayImport()"), { status: "Import runes, spells and items", press: true, done: false });
+run(`handleOverlayAction({ overlayAction: "import" }); handleOverlayAction({ overlayAction: "import" })`);
+assert.strictEqual(imports(), 1, "two quick presses are one import");
+assert.deepStrictEqual(get("overlayImport()"), { status: "Importing...", press: false, done: false });
+run(`handleBuildImportResult({ success: true, runesInjected: true, spellsInjected: true })`);
+assert.deepStrictEqual(get("overlayImport()"), { status: "Runes and spells imported", press: true, done: true });
+run(`var chosen = null; openRunePageSelectModal = (pages, champ, pick) => (chosen = pick); importCurrentBuild(false); handleBuildImportResult({ success: false, requiresPageSelection: true, pages: [{ id: 5 }] })`);
+assert.strictEqual(get("overlayImport()").status, "Rune pages are full: choose one");
+assert.ok(run(`sent.includes("show-window")`));
+run("chosen(5)");
+assert.strictEqual(run(`JSON.parse(sent.filter((m) => m.startsWith("import-build:")).pop().slice(13)).replacePageId`), 5);
+run(`handleBuildImportResult({ success: false, error: "x" }); window._lcuPhase = "InProgress"; handleOverlayAction({ overlayAction: "import" })`);
+assert.strictEqual(imports(), 3, "only in champion select");
+run(`resetBuildState()`);
+
 console.log("overlay: ok");

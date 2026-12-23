@@ -98,8 +98,12 @@ namespace LoLRandomizer
                 {
                     EnsureOverlay().SetOptions(OverlayOptions.Parse(msg.Substring("overlay-settings:".Length)));
                 }
+                else if (msg.StartsWith("app-options:")) SetAppOptions(msg.Substring("app-options:".Length));
+                else if (msg == "get-autostart") SendAutoStart(null);
+                else if (msg == "set-autostart:1" || msg == "set-autostart:0") SetAutoStart(msg.EndsWith("1"));
                 else if (msg == "get-overlay-keys") Task.Run(() => SendOverlayKeys());
                 else if (msg == "run-as-admin:1" || msg == "run-as-admin:0") SetRunAsAdmin(msg.EndsWith("1"));
+                else if (msg == "show-window") ShowAgain(true);
                 else if (msg == "overlay-show") EnsureOverlay().ShowNow();
                 else if (msg == "overlay-reset") EnsureOverlay().ResetPosition();
                 else if (msg.StartsWith("overlay-preview:"))
@@ -132,6 +136,11 @@ namespace LoLRandomizer
                     string matchupReq = msg.Substring("get-lane-matchups:".Length);
                     Task.Run(() => PostToWeb(FetchLaneMatchupsJson(matchupReq)));
                 }
+                else if (msg.StartsWith("get-tier-list:"))
+                {
+                    string tierPatch = msg.Substring("get-tier-list:".Length);
+                    Task.Run(() => PostToWeb(FetchTierListJson(tierPatch)));
+                }
                 else if (msg.StartsWith("import-build:"))
                 {
                     string importPayload = msg.Substring("import-build:".Length);
@@ -145,7 +154,7 @@ namespace LoLRandomizer
                 {
                     if (_lcuEvents == null)
                     {
-                        _lcuEvents = new LcuEventSocket(PostToWeb, OnLcuPhaseChanged);
+                        _lcuEvents = new LcuEventSocket(PostToWeb, OnLcuPhaseChanged, OnLeagueClient);
                         _lcuEvents.Start();
                     }
                     else
@@ -159,8 +168,8 @@ namespace LoLRandomizer
                 }
                 else if (msg == "close")
                 {
-                    this.Close();
-                    Application.Exit();
+                    this.Close(); // may only hide it, see StaysInBackground
+                    if (!_hidden) Application.Exit();
                 }
                 else if (msg == "drag")
                 {
@@ -305,11 +314,11 @@ namespace LoLRandomizer
                 else if (msg.StartsWith("save-user-data:"))
                 {
                     string jsonPayload = msg.Substring("save-user-data:".Length);
+                    int saveNumber = Interlocked.Increment(ref _userDataSaves);
                     Task.Run(() =>
                     {
                         try
                         {
-                            UpdateProxySettingsFromJson(jsonPayload);
                             string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
                             string locFolder = Path.Combine(appData, "LeagueOfCustoms");
                             if (!Directory.Exists(locFolder)) Directory.CreateDirectory(locFolder);
@@ -318,6 +327,9 @@ namespace LoLRandomizer
                             // through a temp file so a crash never leaves a half-written user_data.json.
                             lock (_userDataLock)
                             {
+                                // They can also overtake each other: an older one must not undo a newer one.
+                                if (saveNumber != Volatile.Read(ref _userDataSaves)) return;
+                                UpdateProxySettingsFromJson(jsonPayload);
                                 string tmpPath = filePath + ".tmp";
                                 File.WriteAllText(tmpPath, jsonPayload, Encoding.UTF8);
                                 if (File.Exists(filePath)) File.Replace(tmpPath, filePath, null);
@@ -366,21 +378,6 @@ namespace LoLRandomizer
                             }
 
                             string cacheFolder = GetWikiCacheDir();
-                            if (force)
-                            {
-                                try
-                                {
-                                    if (Directory.Exists(cacheFolder))
-                                    {
-                                        foreach (var f in Directory.GetFiles(cacheFolder, "*.json"))
-                                        {
-                                            try { File.Delete(f); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                                        }
-                                    }
-                                }
-                                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                            }
-
                             // 1. Fetch latest patch version directly via .NET HttpWebRequest (no CORS)
                             HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://ddragon.leagueoflegends.com/api/versions.json");
                             req.Method = "GET";
@@ -399,6 +396,22 @@ namespace LoLRandomizer
                             ser.MaxJsonLength = 20971520;
                             var versions = ser.Deserialize<object[]>(versionsText);
                             string latestPatch = (versions != null && versions.Length > 0) ? versions[0].ToString() : currentVer;
+
+                            // Only now that Riot answered: offline, the saved data is all there is.
+                            if (force)
+                            {
+                                try
+                                {
+                                    if (Directory.Exists(cacheFolder))
+                                    {
+                                        foreach (var f in Directory.GetFiles(cacheFolder, "*.json"))
+                                        {
+                                            try { File.Delete(f); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                                        }
+                                    }
+                                }
+                                catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                            }
                             _latestVerifiedLeaguePatch = latestPatch;
 
                             var result = new Dictionary<string, object>
@@ -565,26 +578,30 @@ namespace LoLRandomizer
                 else if (msg.StartsWith("get-profile:"))
                 {
                     string paramStr = msg.Substring("get-profile:".Length);
+                    Task.Run(() => PostToWeb(LoadProfileJson(paramStr)));
+                }
+                else if (msg.StartsWith("get-compare-profile:"))
+                {
+                    string paramStr = msg.Substring("get-compare-profile:".Length);
                     Task.Run(() =>
                     {
-                        // The League client first (no proxy request when it can answer), then the proxy.
-                        string json = null;
-                        try { json = TryLcuProfileJson(paramStr); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                        if (json == null && _useProxy && !string.IsNullOrEmpty(_proxyUrl))
-                        {
-                            try { json = FetchProxyProfileJson(paramStr); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                        }
-                        if (string.IsNullOrEmpty(json) || json.Contains("\"error\""))
-                        {
-                            json = FetchOpggProfileJson(paramStr);
-                        }
-                        else
-                        {
-                            NoteApiAccount(json);
-                            StoreMatchesFromProfileJson(json);
-                        }
-                        PostToWeb(json);
+                        string json = LoadProfileJson(paramStr);
+                        PostToWeb("{\"compareType\":\"profile\",\"asked\":" + NewBigSerializer().Serialize(paramStr) + ",\"profile\":" + (string.IsNullOrEmpty(json) ? "null" : json) + "}");
                     });
+                }
+                else if (msg.StartsWith("get-synergies:"))
+                {
+                    string paramStr = msg.Substring("get-synergies:".Length);
+                    Task.Run(() => { string json = FetchSynergiesJson(paramStr); if (json != null) PostToWeb(json); });
+                }
+                else if (msg.StartsWith("get-pro-games:"))
+                {
+                    string paramStr = msg.Substring("get-pro-games:".Length);
+                    Task.Run(() => { string json = FetchProGamesJson(paramStr); if (json != null) PostToWeb(json); });
+                }
+                else if (msg.StartsWith("replay:"))
+                {
+                    HandleReplayRequest(msg.Substring("replay:".Length));
                 }
                 else if (msg.StartsWith("get-mastery-full:"))
                 {
@@ -979,46 +996,6 @@ namespace LoLRandomizer
                     {
                         string json = FetchPatchDetailJson(articleUrl);
                         PostToWeb(json);
-                    });
-                }
-                else if (msg.StartsWith("save-user-data:"))
-                {
-                    string payload = msg.Substring("save-user-data:".Length);
-                    Task.Run(() =>
-                    {
-                        try
-                        {
-                            UpdateProxySettingsFromJson(payload);
-                            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                            string userDir = Path.Combine(localAppData, "LeagueOfCustoms");
-                            if (!Directory.Exists(userDir)) Directory.CreateDirectory(userDir);
-                            string userFile = Path.Combine(userDir, "user_data.json");
-                            File.WriteAllText(userFile, payload, Utf8NoBom);
-                        }
-                        catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                    });
-                }
-                else if (msg == "load-user-data")
-                {
-                    Task.Run(() =>
-                    {
-                        try
-                        {
-                            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                            string userFile = Path.Combine(localAppData, "LeagueOfCustoms", "user_data.json");
-                            if (File.Exists(userFile))
-                            {
-                                string data = File.ReadAllText(userFile, Encoding.UTF8);
-                                var ser = new JavaScriptSerializer();
-                                string respJson = ser.Serialize(new Dictionary<string, object>
-                                {
-                                    { "userDataType", "user-data-loaded" },
-                                    { "data", data }
-                                });
-                                PostToWeb(respJson);
-                            }
-                        }
-                        catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                     });
                 }
                 else if (msg.StartsWith("get-wiki-champions"))

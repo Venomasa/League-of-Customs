@@ -23,6 +23,14 @@ namespace LoLRandomizer
         [DllImport("shell32.dll", SetLastError = true)]
         private static extern void SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string AppID);
 
+        // Two copies cannot share the page's data. The one that runs shows its window instead.
+        private static bool OtherCopyRuns(string[] args, int wait)
+        {
+            if (SingleInstance.Take(wait)) return false;
+            if (Array.IndexOf(args, AutoStart.BackgroundArg) < 0) SingleInstance.ShowOther();
+            return true;
+        }
+
         [STAThread]
         static void Main()
         {
@@ -45,14 +53,20 @@ namespace LoLRandomizer
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            string[] args = Environment.GetCommandLineArgs();
+            bool restarted = Array.IndexOf(args, ProcessRights.RestartArg) >= 0;
+            if (!restarted && OtherCopyRuns(args, 0)) return;
+            SingleInstance.Release(); // the copy that Windows starts as administrator takes it
             try
             {
-                if (ProcessRights.HandOver(Environment.GetCommandLineArgs())) return;
+                if (ProcessRights.HandOver(args)) return;
             }
             catch (Exception ex) { AppLog.Error("rights", ex); }
+            if (OtherCopyRuns(args, restarted ? 8000 : 1000)) return;
             try
             {
                 Application.Run(new MainForm());
+                SingleInstance.Release();
             }
             catch (Exception ex)
             {

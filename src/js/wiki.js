@@ -5,6 +5,7 @@
 
 const WIKI_STATE = {
   currentSubTab: 'champions',
+  champView: 'grid', // 'grid' | 'tiers' (tier_list.js)
   patch: (typeof LOL_DATA !== 'undefined' && LOL_DATA.version) ? LOL_DATA.version : '16.20.1',
   champions: [],
   championsMap: {},
@@ -32,6 +33,7 @@ const WIKI_STATE = {
   activeRunePathId: 8000, // Default to Precision
   activeChampModalId: null,
   activeItemModalId: null,
+  offline: false, // something on show is the short built-in data, because Riot's could not be loaded
   initialized: false
 };
 
@@ -98,7 +100,8 @@ function initWiki() {
 
 function syncWikiToNewPatch(newPatch) {
   if (!newPatch) return;
-  if (WIKI_STATE.patch === newPatch && WIKI_STATE.champions.length > 0) return;
+  if (WIKI_STATE.patch === newPatch && WIKI_STATE.champions.length > 0 && !WIKI_STATE.offline) return;
+  WIKI_STATE.offline = false;
   console.log(`Wiki: Upgrading armory database from ${WIKI_STATE.patch} to ${newPatch}`);
   WIKI_STATE.patch = newPatch;
   WIKI_STATE.champions = [];
@@ -194,6 +197,7 @@ function loadWikiChampionsDirect() {
 }
 
 function loadChampionsFromOfflineData() {
+  WIKI_STATE.offline = true;
   if (typeof LOL_DATA !== 'undefined' && LOL_DATA.champions) {
     const mockMap = {};
     LOL_DATA.champions.forEach(c => {
@@ -231,6 +235,7 @@ function loadWikiItemsDirect() {
 // Without Riot's file there are no prices, stats or effects to show, so none are made up.
 function loadItemsFromOfflineData() {
   WIKI_STATE.itemsFailed = true;
+  WIKI_STATE.offline = true;
   renderLolShop();
 }
 
@@ -255,6 +260,7 @@ function loadWikiRunesDirect() {
     })
     .catch(() => {
       if (typeof LOL_DATA !== 'undefined' && LOL_DATA.runes) {
+        WIKI_STATE.offline = true;
         processRunesData(LOL_DATA.runes);
       }
     });
@@ -341,6 +347,10 @@ function filterAndRenderChampions() {
   const role = WIKI_STATE.champFilters.role || 'all';
   const lane = WIKI_STATE.champFilters.lane || 'all';
   const sort = WIKI_STATE.champFilters.sort || 'name';
+  const tiers = WIKI_STATE.champView === 'tiers';
+  container.classList.toggle('is-tiers', tiers);
+  const sortWrap = document.getElementById('wikiChampSortWrap');
+  if (sortWrap) sortWrap.style.display = tiers ? 'none' : '';
 
   let filtered = WIKI_STATE.champions.filter(c => {
     if (q) {
@@ -353,12 +363,14 @@ function filterAndRenderChampions() {
       const tags = c.tags || [];
       if (!tags.some(t => t.toLowerCase() === role.toLowerCase())) return false;
     }
-    if (lane !== 'all') {
+    if (lane !== 'all' && !tiers) {
       const lanes = c.lanes || [];
       if (!lanes.some(l => l.toLowerCase() === lane.toLowerCase())) return false;
     }
     return true;
   });
+
+  if (tiers) return renderTierList(container, new Set(filtered.map(c => c.id)));
 
   if (sort === 'name_desc') {
     filtered.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
@@ -602,6 +614,23 @@ function renderChampionDetailOffline(basic) {
   `;
 }
 
+// The saved texts hold both forms of a value that flips on the wiki, "[ a ][ b ]", and ranges as "5 : 30".
+// They are written like the current ones: "a (or b)", "5 – 30".
+function tidySavedText(text) {
+  return String(text || '')
+    .replace(/\s*\[\s*([^\[\]]+?)\s*\]\s*\[\s*([^\[\]]+?)\s*\]\s*/g, ' $1 (or $2) ')
+    .replace(/(\d%?) : (\d[\d.]*%?)(?= \(based| maximum)/g, '$1 – $2')
+    .replace(/\) ([.,;])/g, ')$1')
+    .trim();
+}
+
+function tidySavedSkills(champSkills) {
+  if (champSkills.tidy) return;
+  Object.defineProperty(champSkills, 'tidy', { value: true });
+  Object.values(champSkills).forEach((forms) => (Array.isArray(forms) ? forms : []).forEach((form) =>
+    (form.effects || []).forEach((e) => (e.desc = tidySavedText(e.desc)))));
+}
+
 function getChampionSkillsData(champKey, slotKey) {
   const live = champKey ? liveWikiData('champion', champKey) : null;
   if (live) return slotKey ? live[slotKey] || null : live;
@@ -617,6 +646,7 @@ function getChampionSkillsData(champKey, slotKey) {
     }
   }
   if (!champSkills) return null;
+  tidySavedSkills(champSkills);
   if (!slotKey) return champSkills;
   return champSkills[slotKey] || null;
 }
@@ -736,6 +766,7 @@ function renderChampionDetailModal(c) {
   const body = document.getElementById('wikiChampDetailContent');
   if (!body) return;
   requestLiveWiki('champion', c.id, c.name);
+  requestTierList();
 
   const splashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${c.id}_0.jpg`;
   const iconUrl = `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/champion/${c.id}.png`;
@@ -828,6 +859,7 @@ function renderChampionDetailModal(c) {
             <div class="wiki-hero-badges-group" title="Roles">${heroRolesHtml}</div>
             ${heroLanesHtml ? `<div class="wiki-hero-badges-group" title="Lanes">${heroLanesHtml}</div>` : ''}
             <span class="wiki-partype-tag">${c.partype || 'Mana'}</span>
+            <span class="tier-chips" id="wikiTierChips" data-champ="${c.id}">${tierChipsHtml(c.id)}</span>
           </div>
         </div>
       </div>
@@ -890,6 +922,12 @@ function renderChampionDetailModal(c) {
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Partners and professional games -->
+      <div class="wiki-section-box">
+        <div class="wiki-section-box-title">IN PLAY</div>
+        ${championExtrasBox(c.id)}
       </div>
 
       <!-- Lore Blurb -->
@@ -1896,7 +1934,9 @@ function renderRunesPath(pathId) {
     ? path.icon
     : (path.icon ? iconBase + path.icon : localRuneIcon);
 
+  const namesOnly = keystones.length > 0 && keystones.every((r) => !r.longDesc && !r.shortDesc);
   container.innerHTML = `
+    ${namesOnly ? '<p class="wiki-offline-note">What each rune does comes from Riot, and could not be loaded. It appears here once you are online.</p>' : ''}
     <!-- Keystones Section -->
     <div class="wiki-section-box">
       <div class="wiki-section-box-title">KEYSTONES</div>

@@ -35,8 +35,9 @@ namespace LoLRandomizer
             bool started = _updater.Install((file, args) =>
                 Process.Start(new ProcessStartInfo { FileName = file, Arguments = args, UseShellExecute = true }));
             if (!started) return;
+            if (_hidden) try { File.WriteAllText(BackgroundFile("start_hidden.txt"), ""); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             Thread.Sleep(500);
-            Application.Exit();
+            this.BeginInvoke((Action)Quit);
         }
 
         public static string FetchPatchNotesListJson(bool force = false)

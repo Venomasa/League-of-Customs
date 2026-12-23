@@ -1024,7 +1024,7 @@ function renderSoloChallenge() {
 
         <div>
 
-          <div style="font-size:.56rem;color:var(--gold-2);font-family:'Cinzel',serif;font-weight:700;line-height:1.1;letter-spacing:.5px;">SPELL ${idx + 1}</div>
+          <div style="font-size:.68rem;color:var(--gold-2);font-family:'Cinzel',serif;font-weight:700;line-height:1.1;letter-spacing:.5px;">SPELL ${idx + 1}</div>
 
           <div class="solo-spell-name">${escapeHtml(s.name)}</div>
 

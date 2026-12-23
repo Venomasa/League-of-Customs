@@ -23,6 +23,7 @@ namespace LoLRandomizer
     {
         private readonly Action<string> _post;
         private readonly Action<string> _onPhase;
+        private readonly Action<int> _onClient; // process id of the client, at every connection
         private volatile bool _running;
         private Thread _thread;
         private System.Net.WebSockets.ClientWebSocket _ws;
@@ -40,10 +41,11 @@ namespace LoLRandomizer
             "OnJsonApiEvent_lol-lobby_v2_lobby"
         };
 
-        public LcuEventSocket(Action<string> post, Action<string> onPhase)
+        public LcuEventSocket(Action<string> post, Action<string> onPhase, Action<int> onClient)
         {
             _post = post;
             _onPhase = onPhase;
+            _onClient = onClient;
             _ser.MaxJsonLength = 20971520;
         }
 
@@ -105,7 +107,7 @@ namespace LoLRandomizer
                         lockContent = sr.ReadToEnd();
                     }
                     string[] parts = lockContent.Split(new char[] { ':' }, 5);
-                    int port;
+                    int port, pid;
                     if (parts.Length < 4 || !int.TryParse(parts[2], out port))
                     {
                         SleepWhileRunning(2000);
@@ -114,7 +116,8 @@ namespace LoLRandomizer
                     string password = parts[3];
                     string authToken = Convert.ToBase64String(Encoding.ASCII.GetBytes("riot:" + password));
 
-                    RunSession(port, authToken);
+                    int.TryParse(parts[1], out pid);
+                    RunSession(port, authToken, pid);
                 }
                 catch (Exception ex) { Log("loop error: " + ex); }
 
@@ -124,7 +127,7 @@ namespace LoLRandomizer
         }
 
         // authToken is the base64 "riot:password" value (LcuGet adds the "Basic " prefix itself).
-        private void RunSession(int port, string authToken)
+        private void RunSession(int port, string authToken, int pid)
         {
             string auth = "Basic " + authToken;
             using (var ws = new System.Net.WebSockets.ClientWebSocket())
@@ -144,6 +147,7 @@ namespace LoLRandomizer
                     }
 
                     PostConnection(true, false);
+                    _onClient(pid);
 
                     // Seed the current phase so the page is correct right after connecting.
                     try
