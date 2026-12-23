@@ -38,9 +38,6 @@
 
     .titlebar-brand{font-family:'Cinzel',serif;font-size:.76rem;font-weight:900;letter-spacing:2.5px;color:var(--gold-2);text-transform:uppercase;text-shadow:0 0 15px rgba(200,155,60,.4)}
 
-    .titlebar-separator{color:var(--gold-4);font-size:.75rem;margin:0 4px}
-
-    .titlebar-sub{font-family:'Cinzel',serif;font-size:.7rem;font-weight:700;letter-spacing:2px;color:var(--gold-1);opacity:.75;text-transform:uppercase}
 
     .titlebar-controls{display:flex;align-items:center;height:100%;-webkit-app-region:no-drag}
 
@@ -49,6 +46,9 @@
     .win-btn:hover{background:rgba(200,155,60,.15);color:var(--gold-1)}
 
     .win-btn-minimize:hover{background:rgba(10,200,185,.18);color:var(--blue)}
+
+    .win-btn-full .full-off,.is-full-screen .win-btn-full .full-on{display:none}
+    .is-full-screen .win-btn-full .full-off{display:inline}
 
     .win-btn-close:hover{background:#c33445;color:#ffffff}
 
@@ -88,7 +88,6 @@
 
     .modal-header-title{display:flex;align-items:center;gap:8px;font-family:'Cinzel',serif;font-size:.82rem;font-weight:900;letter-spacing:2px;color:var(--gold-2)}
 
-    .modal-crest{width:20px;height:20px;border-radius:50%;object-fit:contain}
 
     .modal-close-btn{width:44px;height:100%;align-self:stretch;background:transparent;border:none;color:var(--grey-1);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .15s;outline:none;margin:0;padding:0}
 
@@ -107,91 +106,7 @@
     .modal-footer{padding:12px 20px;background:var(--black-1);border-top:1px solid var(--gold-4);display:flex;justify-content:space-between;align-items:center}
 
     /* APPLICATION FOOTER (RIOT MANDATORY LEGAL BOILERPLATE) */
-    .app-footer {
-      height: 24px;
-      min-height: 24px;
-      background: var(--black-1);
-      border-top: 1px solid rgba(120, 90, 40, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 16px;
-      font-size: 0.64rem;
-      color: var(--grey-1);
-      user-select: none;
-      z-index: 100;
-      flex-shrink: 0;
-      gap: 12px;
-    }
 
-    .app-footer-disclaimer {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      color: var(--grey-1);
-      flex: 1;
-      min-width: 0;
-      transition: color 0.15s ease;
-    }
-
-    .app-footer-disclaimer:hover {
-      color: var(--gold-1);
-    }
-
-    .app-footer-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--gold-3);
-      flex-shrink: 0;
-    }
-
-    .app-footer-disclaimer:hover .app-footer-dot {
-      background: var(--gold-2);
-      box-shadow: 0 0 6px rgba(200, 155, 60, 0.6);
-    }
-
-    .app-footer-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 0.64rem;
-    }
-
-    .app-footer-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .app-footer-btn {
-      background: transparent;
-      border: 1px solid var(--gold-4);
-      color: var(--gold-2);
-      font-family: 'Cinzel', serif;
-      font-size: 0.58rem;
-      font-weight: 700;
-      letter-spacing: 1px;
-      cursor: pointer;
-      padding: 1px 8px;
-      transition: all 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      height: 18px;
-      line-height: 1;
-    }
-
-    .app-footer-btn:hover {
-      background: rgba(200, 155, 60, 0.18);
-      border-color: var(--gold-2);
-      color: var(--gold-1);
-      box-shadow: 0 0 8px rgba(200, 155, 60, 0.3);
-    }
 
     /* APP NAVIGATION TABS (LoL Client Style) */
 
@@ -207,7 +122,6 @@
 
     .client-nav-tab.active::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--gold-2);box-shadow:0 0 8px var(--gold-2)}
 
-    .tab-badge-new{font-family:'Nunito Sans',sans-serif;font-size:.58rem;font-weight:800;letter-spacing:1px;color:var(--blue);background:rgba(10,200,185,.12);border:1px solid var(--blue-dim);padding:1px 5px;border-radius:2px;text-transform:uppercase}
 
     .view-page{display:none;width:100%}
 
@@ -223,7 +137,6 @@
 
     .empty-page-sub{font-size:.85rem;color:var(--grey-1);max-width:420px;line-height:1.6}
 
-    .empty-page-badge{font-family:'Cinzel',serif;font-size:.62rem;font-weight:700;letter-spacing:1.5px;color:var(--blue);border:1px solid var(--blue-dim);background:rgba(10,200,185,.08);padding:4px 12px;margin-top:16px;display:inline-block}
 
     /* PROFILE PAGE STYLES */
 
@@ -942,7 +855,6 @@
 
     .stats-filter-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0 1px;}
 
-    .stats-filter-label{font-family:'Cinzel',serif;font-size:.68rem;font-weight:800;color:var(--grey-1);letter-spacing:1px;margin-right:2px;}
 
     .stats-filter-pill{background:var(--black-1);border:1px solid rgba(255,255,255,0.1);color:var(--grey-1);border-radius:14px;padding:3px 11px;font-size:.7rem;font-family:'Cinzel',serif;cursor:pointer;transition:all .15s ease;}
 
@@ -970,7 +882,7 @@
     .stats-badge.emerald{border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.08);}
     .stats-badge.ruby{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.08);}
     .stats-badge.purple{border-color:rgba(168,85,247,0.45);background:rgba(168,85,247,0.08);}
-    .stats-badge-icon{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+
     .stats-badge-info{display:flex;flex-direction:column;min-width:0;}
     .stats-badge-title{font-size:.8rem;font-weight:800;letter-spacing:.8px;color:var(--white);}
     .stats-badge-sub{font-size:.72rem;color:var(--grey-1);margin-top:1px;}
@@ -996,7 +908,6 @@
 
     .stats-metric-val{font-weight:700;color:var(--white)}
 
-    .stats-meter-wrap{margin-top:4px}
 
     .stats-meter-bg{width:100%;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:3px}
 
@@ -1060,7 +971,6 @@
 
     .profile-dropdown-item:hover{background:rgba(200,155,60,.15);color:var(--gold-1);padding-left:18px}
 
-    .profile-dropdown-divider{height:1px;background:rgba(200,155,60,.2);margin:5px 0}
 
     .profile-default-badge{background:linear-gradient(90deg,rgba(200,155,60,.25),rgba(200,155,60,.1));border:1px solid var(--gold-2);color:var(--gold-1);font-family:'Cinzel',serif;font-size:.62rem;font-weight:800;letter-spacing:1px;padding:2px 8px;border-radius:2px;display:inline-flex;align-items:center;gap:4px;vertical-align:middle;box-shadow:0 0 8px rgba(200,155,60,.3)}
 
@@ -1974,8 +1884,7 @@
     }
 
     /* Section Headings */
-    .patch-article-body h2,
-    .patch-article-body header.header-primary h2 {
+    .patch-article-body h2 {
       font-family: 'Cinzel', serif;
       font-size: 1.32rem;
       font-weight: 900;
@@ -1991,8 +1900,7 @@
       align-items: center;
     }
 
-    .patch-article-body h2::after,
-    .patch-article-body header.header-primary h2::after {
+    .patch-article-body h2::after {
       content: '';
       position: absolute;
       bottom: -1px;
@@ -2003,8 +1911,7 @@
       box-shadow: 0 0 8px rgba(200, 170, 110, 0.6);
     }
 
-    .patch-article-body h2:first-of-type,
-    .patch-article-body header.header-primary:first-of-type h2 {
+    .patch-article-body h2:first-of-type {
       margin-top: 10px;
     }
 
@@ -2256,67 +2163,7 @@
     }
 
     /* Skins Gallery Grid */
-    .patch-article-body .gs-container.default-2-col,
-    .patch-article-body .default-2-col {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 18px;
-      margin: 16px 0 28px;
-    }
 
-    @media (max-width: 800px) {
-      .patch-article-body .gs-container.default-2-col,
-      .patch-article-body .default-2-col {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .patch-article-body .skin-box {
-      background: rgba(3, 14, 26, 0.72);
-      border: 1px solid rgba(200, 170, 110, 0.2);
-      border-radius: 6px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
-    }
-
-    .patch-article-body .skin-box:hover {
-      border-color: var(--gold-2);
-      transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 12px rgba(200, 170, 110, 0.15);
-    }
-
-    .patch-article-body .skin-box p {
-      margin: 0;
-    }
-
-    .patch-article-body .skin-box img {
-      width: 100%;
-      height: auto;
-      border-radius: 4px;
-      border: 1px solid var(--gold-4);
-      margin: 0 0 8px 0;
-      display: block;
-    }
-
-    .patch-article-body .skin-box .skin-title {
-      font-family: 'Cinzel', serif;
-      font-size: .92rem;
-      font-weight: 700;
-      color: var(--gold-1);
-      text-align: center;
-      margin: 4px 0 4px;
-    }
-
-    .patch-article-body .skin-box .skin-title a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .patch-article-body .skin-box .skin-title a:hover {
-      color: var(--gold-2);
-    }
 
     /* Compact Patch Authors Bar */
     .patch-authors-row {
@@ -2384,17 +2231,15 @@
 
     /* Zoomable Patch Images */
     .patch-article-body img:not(.context-designer img):not(.change-detail-title img):not(.patch-change-icon-wrap img),
-    .patch-article-body a.skins img,
-    .patch-article-body .skin-box img,
-    .patch-article-body span.content-border img {
+.patch-article-body a.skins img,
+.patch-article-body span.content-border img {
       cursor: zoom-in;
       transition: transform .18s ease, box-shadow .18s ease;
     }
 
     .patch-article-body img:not(.context-designer img):not(.change-detail-title img):not(.patch-change-icon-wrap img):hover,
-    .patch-article-body a.skins img:hover,
-    .patch-article-body .skin-box img:hover,
-    .patch-article-body span.content-border img:hover {
+.patch-article-body a.skins img:hover,
+.patch-article-body span.content-border img:hover {
       transform: scale(1.008);
       box-shadow: 0 0 16px rgba(200, 170, 110, 0.3);
     }
@@ -2867,8 +2712,6 @@
     }
 
 
-
-
     .wiki-sub-nav {
       display: flex;
       gap: 8px;
@@ -3332,66 +3175,7 @@
     }
 
     /* LoL In-Game Shop Classes Bar */
-    .wiki-shop-classes-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 12px;
-      margin-bottom: 12px;
-      background: rgba(1, 10, 19, 0.7);
-      border: 1px solid rgba(120, 90, 40, 0.35);
-      border-radius: 4px;
-      flex-wrap: wrap;
-    }
-    .wiki-shop-classes-label {
-      font-family: 'Cinzel', serif;
-      font-size: 0.75rem;
-      font-weight: 800;
-      color: var(--gold-2);
-      letter-spacing: 0.8px;
-      margin-right: 4px;
-    }
-    .wiki-class-tab-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      background: rgba(10, 20, 35, 0.8);
-      border: 1px solid rgba(120, 90, 40, 0.4);
-      border-radius: 3px;
-      color: #aaa;
-      font-family: 'Cinzel', serif;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .wiki-class-tab-btn:hover {
-      color: var(--gold-1);
-      border-color: var(--gold-2);
-      background: rgba(200, 170, 110, 0.12);
-      transform: translateY(-1px);
-    }
-    .wiki-class-tab-btn.active {
-      color: #010a13;
-      background: linear-gradient(135deg, var(--gold-1) 0%, var(--gold-2) 100%);
-      border-color: var(--gold-1);
-      box-shadow: 0 0 10px rgba(200, 170, 110, 0.45);
-      font-weight: 800;
-    }
-    .class-tab-ico {
-      width: 14px;
-      height: 14px;
-      object-fit: contain;
-      vertical-align: middle;
-      filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));
-    }
-    .wiki-class-tab-btn.active .class-tab-ico {
-      filter: brightness(0.2) drop-shadow(0 0 1px #fff);
-    }
-    .class-tab-icon {
-      font-size: 0.85rem;
-    }
+
 
     /* ==========================================================================
        OFFICIAL LOLSHOP.GG REDESIGN - HIGH-FIDELITY ITEM SHOP HUD
@@ -3449,9 +3233,6 @@
     }
 
     /* Top Bar */
-
-
-
 
 
     /* 3-Column Main Body */
@@ -3573,8 +3354,6 @@
       background: #000710;
       overflow: hidden;
     }
-
-
 
 
     /* Controls Bar: Search & Classes */
@@ -4216,42 +3995,7 @@
     .hex-scale-lethality { color: #fb923c; font-weight: 700; }
 
     /* PURCHASE Button */
-    .lol-shop-purchase-wrap {
-      margin-top: auto;
-      padding-top: 10px;
-    }
 
-    .lol-shop-purchase-btn {
-      width: 100%;
-      height: 42px;
-      background: linear-gradient(180deg, #1e6d8a 0%, #0d465e 100%);
-      border: 1px solid #0acbe6;
-      border-radius: 3px;
-      color: #f0e6d2;
-      font-family: 'Cinzel', serif;
-      font-size: 0.95rem;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      cursor: pointer;
-      box-shadow: 0 0 12px rgba(10, 203, 230, 0.35);
-      text-shadow: 0 0 8px rgba(10, 203, 230, 0.7);
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    .lol-shop-purchase-btn:hover {
-      background: linear-gradient(180deg, #258aa8 0%, #115774 100%);
-      border-color: #5ce3f5;
-      box-shadow: 0 0 20px rgba(10, 203, 230, 0.75);
-      transform: translateY(-1px);
-    }
-
-    .lol-shop-purchase-btn:active {
-      transform: translateY(1px);
-    }
 
     /* Runes Tree Explorer */
     .wiki-rune-paths-selector {
@@ -4503,7 +4247,8 @@
     /* Champion Modal Specifics */
     .wiki-champ-hero {
       position: relative;
-      min-height: 220px;
+      flex: none;
+      min-height: 176px;
       background-size: cover;
       background-position: center 25%;
       padding: 24px 28px;
@@ -4657,29 +4402,22 @@
       box-shadow: 0 0 8px rgba(200, 170, 110, 0.3);
     }
 
-    .wiki-hero-action-btn {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: linear-gradient(180deg, var(--gold-2) 0%, var(--gold-4) 100%);
-      border: 1px solid var(--gold-1);
-      border-radius: 3px;
-      padding: 10px 18px;
-      color: #010a13;
-      font-family: 'Cinzel', serif;
-      font-size: 0.76rem;
-      font-weight: 900;
-      letter-spacing: 1.2px;
-      cursor: pointer;
-      z-index: 2;
-      transition: all 0.2s ease;
-    }
-    .wiki-hero-action-btn:hover {
-      box-shadow: 0 0 14px rgba(200, 170, 110, 0.6);
-      transform: scale(1.03);
+
+    /* One height for every tab, so the window does not jump */
+    #wikiChampDetailModal .wiki-modal-dialog { height: min(90vh, 780px); }
+    .tabs-champion { flex: none; padding: 4px 22px 0; }
+    .wiki-stats-split-grid > :nth-child(3) { grid-column: 1 / -1; }
+    .wiki-stats-split-grid > .wiki-section-box { margin-bottom: 0; }
+
+    .wiki-skins-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      gap: 14px 12px;
     }
 
     .wiki-champ-modal-scroll {
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
       overflow-x: hidden;
       padding: 22px 28px;
@@ -4724,20 +4462,6 @@
       gap: 6px;
     }
 
-    .wiki-meter-track {
-      flex: 1;
-      height: 8px;
-      background: #010a13;
-      border: 1px solid var(--gold-4);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-
-    .wiki-meter-fill {
-      height: 100%;
-      background: linear-gradient(90deg, var(--gold-3) 0%, var(--gold-1) 100%);
-      box-shadow: 0 0 6px rgba(200, 170, 110, 0.4);
-    }
 
     .wiki-meter-pips {
       flex: 1;
@@ -4877,71 +4601,8 @@
     }
 
     /* Skins Gallery */
-    .wiki-skins-gallery-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-      width: 100%;
-      gap: 6px;
-    }
-
-    .wiki-skins-nav-btn {
-      flex: 0 0 32px;
-      height: 64px;
-      background: rgba(1, 10, 19, 0.85);
-      border: 1px solid var(--gold-4);
-      color: var(--gold-2);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      border-radius: 4px;
-      transition: all 0.2s ease;
-      user-select: none;
-      z-index: 2;
-    }
-
-    .wiki-skins-nav-btn:hover {
-      background: rgba(200, 155, 60, 0.28);
-      border-color: var(--gold-1);
-      color: #fff;
-      box-shadow: 0 0 10px rgba(200, 170, 110, 0.4);
-    }
-
-    .wiki-skins-nav-btn:active {
-      transform: scale(0.95);
-    }
-
-    .wiki-skins-gallery {
-      flex: 1 1 auto;
-      display: flex;
-      gap: 12px;
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: 8px 4px 12px 4px;
-      min-width: 0;
-      max-width: 100%;
-      scroll-behavior: smooth;
-    }
-
-    .wiki-skins-gallery::-webkit-scrollbar {
-      height: 6px;
-    }
-    .wiki-skins-gallery::-webkit-scrollbar-track {
-      background: rgba(1, 10, 19, 0.6);
-      border-radius: 3px;
-    }
-    .wiki-skins-gallery::-webkit-scrollbar-thumb {
-      background: var(--gold-4);
-      border-radius: 3px;
-    }
-    .wiki-skins-gallery::-webkit-scrollbar-thumb:hover {
-      background: var(--gold-2);
-    }
-
     .wiki-skin-thumb {
-      flex: 0 0 94px;
-      height: 158px;
+      aspect-ratio: 308 / 560;
       border: 1px solid var(--gold-4);
       border-radius: 4px;
       overflow: hidden;
@@ -5024,60 +4685,6 @@
       border-radius: 3px !important;
     }
 
-    .wiki-skin-zoom-badge {
-      position: absolute;
-      top: 5px;
-      right: 5px;
-      width: 22px;
-      height: 22px;
-      border-radius: 3px;
-      background: rgba(1, 10, 19, 0.85);
-      border: 1px solid var(--gold-4);
-      color: var(--gold-2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      transform: scale(0.85);
-      transition: all 0.2s ease;
-      cursor: pointer;
-      z-index: 2;
-    }
-
-    .wiki-skin-thumb:hover .wiki-skin-zoom-badge {
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    .wiki-skin-zoom-badge:hover {
-      background: var(--gold-1);
-      color: #010a13;
-      border-color: #fff;
-      box-shadow: 0 0 8px rgba(200, 170, 110, 0.8);
-    }
-
-    .wiki-hero-action-btns {
-      position: absolute;
-      bottom: 18px;
-      right: 28px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      z-index: 2;
-    }
-
-    .wiki-hero-zoom-btn {
-      background: rgba(1, 10, 19, 0.75) !important;
-      border: 1px solid var(--gold-3) !important;
-      color: var(--gold-2) !important;
-    }
-
-    .wiki-hero-zoom-btn:hover {
-      background: rgba(200, 170, 110, 0.2) !important;
-      border-color: var(--gold-1) !important;
-      color: #fff !important;
-      box-shadow: 0 0 10px rgba(200, 170, 110, 0.4);
-    }
 
     /* Item Detail Modal Specifics */
     .wiki-item-modal-dialog {
@@ -5085,177 +4692,11 @@
       width: 95%;
     }
 
-    .wiki-item-modal-header {
-      padding: 22px 24px;
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      background: linear-gradient(180deg, rgba(9, 20, 40, 0.95) 0%, rgba(1, 10, 19, 0.98) 100%);
-      border-bottom: 1px solid var(--gold-3);
-    }
-
-    .wiki-item-header-icon-frame {
-      position: relative;
-      width: 68px;
-      height: 68px;
-      border: 2px solid var(--gold-2);
-      border-radius: 4px;
-      box-shadow: 0 0 14px rgba(200, 170, 110, 0.4);
-      flex-shrink: 0;
-    }
-
-    .wiki-item-large-icon {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .wiki-item-header-icon-frame .wiki-item-tier {
-      position: absolute;
-      bottom: -8px;
-      left: 50%;
-      transform: translateX(-50%);
-      white-space: nowrap;
-    }
-
-    .wiki-item-header-text {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      flex: 1;
-    }
-
-    .wiki-item-modal-title {
-      font-family: 'Cinzel', serif;
-      font-size: 1.3rem;
-      font-weight: 900;
-      color: var(--gold-1);
-      margin: 0;
-    }
-
-    .wiki-item-modal-sub {
-      font-family: 'Nunito Sans', sans-serif;
-      font-size: 0.78rem;
-      color: #8c857b;
-    }
-
-    .wiki-item-gold-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 6px;
-      flex-wrap: wrap;
-    }
-
-    .wiki-gold-pill {
-      font-family: 'Nunito Sans', sans-serif;
-      font-size: 0.72rem;
-      padding: 3px 8px;
-      border-radius: 3px;
-      background: rgba(1, 10, 19, 0.85);
-      border: 1px solid rgba(120, 90, 40, 0.35);
-      color: #bbb;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .wiki-gold-pill.gold-total { border-color: var(--gold-2); color: var(--gold-1); }
-
-    .wiki-meta-pill-icon {
-      display: inline-block;
-      vertical-align: middle;
-      color: var(--gold-2);
-      flex-shrink: 0;
-    }
-
-    .wiki-item-modal-body {
-      overflow-y: auto;
-      padding: 20px 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .wiki-item-full-desc {
-      font-family: 'Nunito Sans', sans-serif;
-      font-size: 0.85rem;
-      color: #c4beaf;
-      line-height: 1.6;
-    }
 
     /* ==========================================================================
        Hierarchical Build Tree (In-Game Store Style)
        ========================================================================== */
-    .wiki-recipe-section {
-      margin-top: 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
 
-    .wiki-title-icon {
-      margin-right: 5px;
-      display: inline-block;
-    }
-
-    .wiki-tree-container, .wiki-build-tree-wrapper {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 18px 12px;
-      background: rgba(1, 10, 19, 0.9);
-      border: 1px solid rgba(120, 90, 40, 0.4);
-      border-radius: 4px;
-      position: relative;
-      overflow-x: auto;
-    }
-
-    .tree-root-level {
-      display: flex;
-      justify-content: center;
-      z-index: 2;
-    }
-
-    .tree-connector-down {
-      width: 2px;
-      height: 18px;
-      background: var(--gold-2);
-      box-shadow: 0 0 6px rgba(200, 170, 110, 0.5);
-    }
-
-    .tree-components-row {
-      display: flex;
-      justify-content: center;
-      gap: 20px;
-      position: relative;
-      width: 100%;
-      flex-wrap: wrap;
-    }
-
-    .tree-comp-branch {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      position: relative;
-    }
-
-    .tree-sub-connector-down {
-      width: 2px;
-      height: 14px;
-      background: var(--gold-3);
-    }
-
-    .tree-sub-row {
-      display: flex;
-      justify-content: center;
-      gap: 12px;
-      position: relative;
-    }
-
-    .tree-sub-node-leaf {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
 
     /* Build Tree Nodes */
     .tree-node {
@@ -5269,272 +4710,23 @@
       max-width: 105px;
     }
 
-    .tree-node.clickable {
-      cursor: pointer;
-    }
-
-    .tree-node.clickable:hover .tree-node-icon-frame {
-      border-color: var(--gold-1);
-      box-shadow: 0 0 12px rgba(200, 170, 110, 0.6);
-      transform: scale(1.08);
-    }
-
-    .tree-node.is-target .tree-node-icon-frame {
-      width: 52px;
-      height: 52px;
-      border: 2px solid var(--gold-1);
-      box-shadow: 0 0 14px rgba(200, 170, 110, 0.7);
-    }
-
-    .tree-node.level-1 .tree-node-icon-frame {
-      width: 42px;
-      height: 42px;
-      border: 1.5px solid var(--gold-2);
-    }
-
-    .tree-node.level-2 .tree-node-icon-frame {
-      width: 34px;
-      height: 34px;
-      border: 1.5px solid var(--gold-3);
-    }
-
-    .tree-node-icon-frame {
-      position: relative;
-      border-radius: 3px;
-      overflow: hidden;
-      background: #000;
-      transition: all 0.2s ease;
-    }
-
-    .tree-node-icon-frame img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .tree-node-gold {
-      font-family: 'Nunito Sans', sans-serif;
-      font-size: 0.66rem;
-      font-weight: 800;
-      color: var(--gold-1);
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      background: rgba(0, 0, 0, 0.85);
-      padding: 1px 5px;
-      border-radius: 2px;
-      border: 1px solid rgba(120, 90, 40, 0.4);
-      margin-top: 2px;
-    }
-
-    .tree-node-label {
-      font-family: 'Cinzel', serif;
-      font-size: 0.68rem;
-      font-weight: 700;
-      color: #e5dcc7;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 95px;
-      line-height: 1.2;
-    }
-
-    .tree-node.clickable:hover .tree-node-label {
-      color: var(--gold-1);
-    }
 
     /* Basic Item Tree Indicator */
-    .wiki-tree-basic-indicator {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-      padding: 16px;
-      background: rgba(1, 10, 19, 0.85);
-      border: 1px solid rgba(120, 90, 40, 0.3);
-      border-radius: 4px;
-      width: 100%;
-    }
 
-    .tree-basic-tag {
-      font-size: 0.74rem;
-      color: #a8a090;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(200, 170, 110, 0.08);
-      border: 1px solid rgba(120, 90, 40, 0.35);
-      padding: 4px 12px;
-      border-radius: 3px;
-    }
 
     /* Tree Cost Breakdown */
-    .wiki-recipe-cost-breakdown {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      margin-top: 8px;
-      padding: 7px 14px;
-      background: rgba(3, 14, 25, 0.9);
-      border: 1px solid rgba(120, 90, 40, 0.35);
-      border-radius: 3px;
-      font-size: 0.76rem;
-      color: #aaa;
-      flex-wrap: wrap;
-    }
 
-    .wiki-recipe-cost-breakdown .gold-val {
-      color: var(--gold-1);
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
 
     /* Builds Into Upgrades */
-    .wiki-tree-into-section {
-      margin-top: 10px;
-    }
 
-    .wiki-tree-sub-title {
-      font-family: 'Cinzel', serif;
-      font-size: 0.76rem;
-      font-weight: 800;
-      color: var(--gold-2);
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .wiki-tree-into-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: 8px;
-    }
-
-    .tree-upgrade-tile {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 8px;
-      background: #010a13;
-      border: 1px solid rgba(120, 90, 40, 0.35);
-      border-radius: 3px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .tree-upgrade-tile:hover {
-      border-color: var(--gold-2);
-      background: rgba(200, 170, 110, 0.1);
-      transform: translateY(-2px);
-    }
-
-    .tree-upgrade-tile img {
-      width: 32px;
-      height: 32px;
-      border-radius: 3px;
-      border: 1px solid var(--gold-3);
-      object-fit: cover;
-    }
-
-    .tree-upgrade-info {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      overflow: hidden;
-    }
-
-    .tree-upg-name {
-      font-family: 'Cinzel', serif;
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: #e5dcc7;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .tree-upgrade-tile:hover .tree-upg-name {
-      color: var(--gold-1);
-    }
-
-    .tree-upg-gold {
-      font-size: 0.68rem;
-      color: var(--gold-2);
-      font-weight: 800;
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-    }
 
     /* ==========================================================================
        Stats Box & Inline Descriptions Icons
        ========================================================================== */
-    .wiki-item-stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 8px;
-    }
 
-    .wiki-stat-pill {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 10px;
-      background: rgba(1, 10, 19, 0.85);
-      border: 1px solid rgba(120, 90, 40, 0.35);
-      border-radius: 3px;
-      transition: border-color 0.2s ease;
-    }
-
-    .wiki-stat-pill:hover {
-      border-color: var(--gold-2);
-      background: rgba(200, 170, 110, 0.06);
-    }
-
-    .stat-pill-ico .stat-ico, .wiki-stat-pill .stat-ico {
-      width: 18px;
-      height: 18px;
-      object-fit: contain;
-      flex-shrink: 0;
-      filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.4));
-    }
-
-    .stat-pill-val {
-      font-family: 'Nunito Sans', sans-serif;
-      font-size: 0.88rem;
-      font-weight: 900;
-      color: #f5f0e6;
-    }
-
-    .stat-pill-name {
-      font-family: 'Nunito Sans', sans-serif;
-      font-size: 0.74rem;
-      font-weight: 700;
-      color: #9c9485;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
 
     /* Inline Stat Icons in Descriptions & Passives */
-    .inline-stat-ico {
-      width: 14px;
-      height: 14px;
-      object-fit: contain;
-      vertical-align: -2px;
-      display: inline-block;
-      margin: 0 2px;
-      filter: drop-shadow(0 0 2px rgba(245, 158, 11, 0.45));
-    }
 
-    .hex-inline-emoji {
-      display: inline-block;
-      margin: 0 2px;
-    }
 
     /* Passive & Active Box Headers */
     .hex-effect-header {
@@ -5586,9 +4778,6 @@
       font-style: italic;
     }
 
-    .hex-rules-ico {
-      margin-right: 4px;
-    }
 
     .hex-phys { color: #ff8a3d; font-weight: 700; }
     .hex-mag { color: #4dc4ff; font-weight: 700; }
@@ -5606,26 +4795,6 @@
     .hex-scale-mana { color: #60a5fa; font-weight: 700; }
     .hex-scale-lethality { color: #fb923c; font-weight: 700; }
 
-    .wiki-item-footer-tags {
-      display: flex;
-      gap: 8px;
-      margin-top: 4px;
-    }
-
-    .wiki-map-tag {
-      font-size: 0.66rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 3px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #777;
-    }
-    .wiki-map-tag.active {
-      background: rgba(10, 50, 60, 0.6);
-      border-color: var(--blue-2);
-      color: var(--blue-2);
-    }
 
     /* Hextech Riot Markup Highlights */
     .hex-attention { color: #f0e6d3; font-weight: 700; }
@@ -5634,8 +4803,8 @@
     .hex-true { color: #ffffff; font-weight: 800; text-shadow: 0 0 6px #fff; }
     .hex-heal { color: #2ecc71; font-weight: 700; }
     .hex-shield { color: #9b59b6; font-weight: 700; }
-    .hex-passive { color: var(--gold-1); font-weight: 800; letter-spacing: 0.5px; }
-    .hex-active { color: #00bcd4; font-weight: 800; letter-spacing: 0.5px; }
+
+
     .hex-status { color: #f1c40f; font-weight: 700; }
     .hex-scale-ad { color: #e67e22; }
     .hex-scale-ap { color: #9b59b6; }
@@ -5643,23 +4812,8 @@
     .hex-scale-armor { color: #f39c12; }
     .hex-scale-mr { color: #52dfff; }
     .hex-speed { color: #f0e5d2; }
-    .hex-stat-block {
-      border-left: 2px solid var(--gold-2);
-      padding: 6px 12px;
-      margin-bottom: 12px;
-      color: #f0e6d3;
-      font-size: 0.82rem;
-      line-height: 1.85;
-      background: rgba(200, 170, 110, 0.05);
-      border-radius: 0 4px 4px 0;
-    }
-    .hex-stat-block .stat-ico {
-      width: 16px;
-      height: 16px;
-      margin-left: 3px;
-      margin-right: 5px;
-      vertical-align: -2px;
-    }
+
+
     .stat-ico {
       width: 15px;
       height: 15px;
@@ -5937,18 +5091,6 @@
 
     .settings-input:focus { border-color: var(--gold-2); }
 
-    .stg-keys { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 0.8rem; color: var(--gold-1); }
-
-    .stg-keys kbd {
-      display: inline-block;
-      margin-right: 4px;
-      padding: 1px 7px;
-      background: var(--black-1);
-      border: 1px solid var(--gold-3);
-      border-radius: 3px;
-      font: 700 0.74rem 'Nunito Sans', 'Segoe UI', sans-serif;
-      color: var(--gold-1);
-    }
 
     /* Overlay page: the picture is drawn by the overlay itself (OverlayPainter.Preview). */
     .ovs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
@@ -5956,11 +5098,12 @@
       display: flex;
       align-items: flex-start;
       justify-content: center;
-      min-height: 120px;
-      max-height: 300px;
-      margin-bottom: 12px;
+      height: 230px;
       padding: 10px;
       overflow: auto;
+      position: sticky; /* it and the tabs stay in view, so a change shows at once */
+      top: -20px;
+      z-index: 2;
       background: linear-gradient(135deg, #1d3a34, #24452f 55%, #1b3140);
       border: 1px solid var(--gold-4);
       border-radius: 3px;
@@ -6219,7 +5362,6 @@
   color: #fbbf24;
 }
 
-.lobby-badge.status-active,
 .lobby-badge.status-lobby {
   background: rgba(16, 185, 129, 0.15);
   border-color: rgba(16, 185, 129, 0.4);
@@ -6638,42 +5780,6 @@
   box-shadow: 0 0 10px rgba(200, 155, 60, 0.4);
 }
 
-.dmg-lbl {
-  color: #8b949e;
-  font-size: 0.7rem;
-}
-
-.dmg-ad {
-  color: #f87171;
-  font-weight: 800;
-}
-
-.dmg-ap {
-  color: #60a5fa;
-  font-weight: 800;
-}
-
-.dmg-bar-wrap {
-  width: 110px;
-  height: 8px;
-  background: rgba(0, 0, 0, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
-  display: flex;
-  overflow: hidden;
-}
-
-.dmg-bar-ad {
-  height: 100%;
-  background: linear-gradient(90deg, #ef4444, #f87171);
-  transition: width 0.3s ease;
-}
-
-.dmg-bar-ap {
-  height: 100%;
-  background: linear-gradient(90deg, #3b82f6, #60a5fa);
-  transition: width 0.3s ease;
-}
 
 /* Player Card Details & Badges */
 .player-role-badge-icon {
@@ -7199,13 +6305,6 @@
   font-weight: 700;
 }
 
-.lore-region-subtitle {
-  color: var(--blue);
-  font-size: 0.76rem;
-  font-weight: 600;
-  margin-top: 2px;
-  margin-bottom: 8px;
-}
 
 .lore-region-desc {
   color: #8b949e;
@@ -7309,91 +6408,12 @@
   margin-bottom: 14px;
 }
 
-.lore-saga-btn {
-  font-family: 'Cinzel', serif;
-  font-size: 0.76rem;
-  font-weight: 800;
-  color: var(--blue);
-  text-align: right;
-}
 
 /* Timeline */
-.lore-timeline-wrap {
-  max-width: 860px;
-  margin: 0 auto;
-  position: relative;
-}
 
-.lore-timeline-flow {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  position: relative;
-}
-
-.lore-timeline-flow::before {
-  content: '';
-  position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 20px;
-  width: 2px;
-  background: linear-gradient(180deg, var(--gold-1), var(--blue), var(--gold-3));
-}
-
-.lore-timeline-node {
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  position: relative;
-}
-
-.lore-timeline-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--gold-1);
-  border: 2px solid #010a13;
-  box-shadow: 0 0 8px var(--gold-1);
-  margin-top: 18px;
-  margin-left: 15px;
-  z-index: 2;
-}
-
-.lore-timeline-card {
-  flex: 1;
-  background: rgba(1, 10, 19, 0.85);
-  border: 1px solid rgba(200, 155, 60, 0.25);
-  border-radius: 6px;
-  padding: 14px 18px;
-}
-
-.lore-node-era {
-  font-size: 0.72rem;
-  color: var(--blue);
-  font-weight: 700;
-}
-
-.lore-node-title {
-  font-family: 'Cinzel', serif;
-  font-size: 1rem;
-  font-weight: 800;
-  color: var(--gold-1);
-  margin: 4px 0 6px 0;
-}
-
-.lore-node-desc {
-  color: #c9d1d9;
-  font-size: 0.82rem;
-  line-height: 1.45;
-  margin: 0;
-}
 
 /* AI Lore Oracle */
-.lore-oracle-wrap {
-  max-width: 900px;
-  margin: 0 auto;
-}
+
 
 .lore-oracle-intro {
   text-align: center;
@@ -7449,12 +6469,6 @@
   border-radius: 4px;
 }
 
-.lore-rival-tag {
-  color: var(--gold-2);
-  font-size: 0.76rem;
-  font-weight: 700;
-  margin-bottom: 6px;
-}
 
 .lore-rival-desc {
   color: #8b949e;
@@ -7508,32 +6522,6 @@
   font-weight: 600;
 }
 
-.lore-region-specs-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  padding: 16px 20px;
-  background: rgba(0, 0, 0, 0.3);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.lore-spec-item {
-  display: flex;
-  flex-direction: column;
-}
-
-.lore-spec-label {
-  font-size: 0.68rem;
-  color: var(--grey-1);
-  font-weight: 700;
-}
-
-.lore-spec-val {
-  font-size: 0.82rem;
-  color: #f0e6d2;
-  font-weight: 600;
-  margin-top: 2px;
-}
 
 .lore-article-body {
   padding: 20px;
@@ -7644,8 +6632,7 @@
   z-index: 99999 !important;
 }
 
-button.lore-region-explore-btn,
-button.lore-saga-btn {
+button.lore-region-explore-btn {
   background: rgba(200, 155, 60, 0.18);
   border: 1px solid var(--gold-2);
   color: var(--gold-1);
@@ -7662,8 +6649,7 @@ button.lore-saga-btn {
   justify-content: center;
 }
 
-button.lore-region-explore-btn:hover,
-button.lore-saga-btn:hover {
+button.lore-region-explore-btn:hover {
   background: rgba(200, 155, 60, 0.35);
   border-color: var(--gold-1);
   box-shadow: 0 0 12px rgba(200, 155, 60, 0.45);
@@ -7679,19 +6665,6 @@ button.lore-saga-btn:hover {
   object-fit: contain;
 }
 
-.tip-inline-ico {
-  width: 15px;
-  height: 15px;
-  vertical-align: -2px;
-  margin-right: 5px;
-  object-fit: contain;
-  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8));
-}
-
-.tip-inline-svg {
-  vertical-align: -2px;
-  margin-right: 4px;
-}
 
 /* ========================================================================== */
 /* EXPANDED LORE: CHAMPION ARCHIVES & BIOGRAPHIES (v0.7.1)                    */
@@ -7713,14 +6686,12 @@ button.lore-saga-btn:hover {
   color: var(--gold-2);
 }
 
-.lore-timeline-intro,
 .lore-oracle-intro {
   text-align: center;
   max-width: 780px;
   margin: 0 auto 24px auto;
 }
 
-.lore-timeline-badge,
 .lore-oracle-badge {
   display: inline-flex;
   align-items: center;
@@ -7736,7 +6707,6 @@ button.lore-saga-btn:hover {
   margin-bottom: 8px;
 }
 
-.lore-timeline-intro h2,
 .lore-oracle-intro h2 {
   font-family: 'Cinzel', serif;
   font-size: 1.5rem;
@@ -7744,7 +6714,6 @@ button.lore-saga-btn:hover {
   margin: 4px 0 8px 0;
 }
 
-.lore-timeline-intro p,
 .lore-oracle-intro p {
   color: #c9d1d9;
   font-size: 0.88rem;
@@ -7752,38 +6721,6 @@ button.lore-saga-btn:hover {
   margin: 0;
 }
 
-.lore-oracle-filter-bar {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-.lore-oracle-pill {
-  background: rgba(1, 10, 19, 0.7);
-  border: 1px solid rgba(200, 155, 60, 0.3);
-  color: var(--gold-2);
-  font-family: 'Cinzel', serif;
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 6px 14px;
-  border-radius: 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.lore-oracle-pill:hover {
-  background: rgba(200, 155, 60, 0.2);
-  border-color: var(--gold-1);
-  color: var(--gold-1);
-}
-
-.lore-oracle-pill.active {
-  background: rgba(200, 155, 60, 0.35);
-  border-color: var(--gold-1);
-  color: var(--gold-1);
-  box-shadow: 0 0 10px rgba(200, 155, 60, 0.3);
-}
 
 .lore-rivalry-card.is-nemesis {
   border-color: rgba(230, 57, 70, 0.35);
@@ -7809,23 +6746,6 @@ button.lore-saga-btn:hover {
   border: 1px solid rgba(67, 97, 238, 0.4);
 }
 
-.lore-rival-tag.tag-nemesis {
-  color: #ff6b6b;
-  background: rgba(230, 57, 70, 0.12);
-  border: 1px solid rgba(230, 57, 70, 0.25);
-  padding: 3px 8px;
-  border-radius: 10px;
-  display: inline-block;
-}
-
-.lore-rival-tag.tag-alliance {
-  color: #70a1ff;
-  background: rgba(67, 97, 238, 0.12);
-  border: 1px solid rgba(67, 97, 238, 0.25);
-  padding: 3px 8px;
-  border-radius: 10px;
-  display: inline-block;
-}
 
 .lore-rival-champ {
   display: flex;
@@ -8202,38 +7122,13 @@ button.lore-saga-btn:hover {
   object-fit: contain;
 }
 
-.lore-bio-role-tag,
-.lore-bio-lane-tag {
+.lore-bio-role-tag {
   font-size: 0.72rem;
   background: rgba(1, 10, 19, 0.6);
   border: 1px solid rgba(200, 155, 60, 0.25);
   color: #c9d1d9;
   padding: 2px 8px;
   border-radius: 4px;
-}
-
-.lore-bio-body-layout {
-  display: grid;
-  grid-template-columns: 1fr 300px;
-  gap: 20px;
-  padding: 24px;
-}
-
-@media (max-width: 900px) {
-  .lore-bio-body-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-.lore-bio-section-title {
-  font-family: 'Cinzel', serif;
-  font-size: 0.95rem;
-  font-weight: 900;
-  color: var(--gold-1);
-  letter-spacing: 0.8px;
-  border-bottom: 1px solid rgba(200, 155, 60, 0.25);
-  padding-bottom: 8px;
-  margin-bottom: 14px;
 }
 
 .lore-bio-text-wrap {
@@ -8303,36 +7198,6 @@ button.lore-saga-btn:hover {
   border-color: rgba(230, 57, 70, 0.4);
 }
 
-.lore-rel-none {
-  font-size: 0.78rem;
-  color: var(--grey-1);
-  font-style: italic;
-}
-
-.lore-wiki-jump-box {
-  background: rgba(200, 155, 60, 0.08);
-  border-color: rgba(200, 155, 60, 0.3);
-}
-
-.lore-jump-wiki-btn {
-  width: 100%;
-  background: linear-gradient(135deg, rgba(200, 155, 60, 0.25) 0%, rgba(200, 155, 60, 0.12) 100%);
-  border: 1px solid var(--gold-2);
-  color: var(--gold-1);
-  font-family: 'Cinzel', serif;
-  font-size: 0.78rem;
-  font-weight: 800;
-  padding: 8px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.lore-jump-wiki-btn:hover {
-  border-color: var(--gold-1);
-  background: rgba(200, 155, 60, 0.4);
-  box-shadow: 0 0 12px rgba(200, 155, 60, 0.35);
-}
 
 /* ========================================================================== */
 /* INTERACTIVE WORLD MAP OF RUNETERRA                                         */
@@ -8704,22 +7569,6 @@ button.lore-saga-btn:hover {
   margin: 0 0 12px 0;
 }
 
-.lore-map-insp-meta-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.74rem;
-  color: #c9d1d9;
-  background: rgba(3, 15, 28, 0.8);
-  border: 1px solid rgba(200, 155, 60, 0.15);
-  padding: 8px 10px;
-  border-radius: 4px;
-  margin-bottom: 12px;
-}
-
-.lore-map-insp-meta-row b {
-  color: var(--gold-2);
-}
 
 .lore-map-insp-champs-label {
   font-family: 'Cinzel', serif;
@@ -8785,40 +7634,6 @@ button.lore-saga-btn:hover {
 /* OFFICIAL COMICS & GRAPHIC NOVELS LIBRARY                                   */
 /* ========================================================================== */
 
-.lore-comic-intro {
-  text-align: center;
-  max-width: 800px;
-  margin: 0 auto 24px auto;
-}
-
-.lore-comic-badge {
-  display: inline-flex;
-  align-items: center;
-  font-family: 'Cinzel', serif;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: var(--gold-2);
-  background: rgba(200, 155, 60, 0.12);
-  border: 1px solid rgba(200, 155, 60, 0.3);
-  padding: 4px 12px;
-  border-radius: 12px;
-  margin-bottom: 8px;
-}
-
-.lore-comic-intro h2 {
-  font-family: 'Cinzel', serif;
-  font-size: 1.5rem;
-  color: var(--gold-1);
-  margin: 4px 0 8px 0;
-}
-
-.lore-comic-intro p {
-  color: #c9d1d9;
-  font-size: 0.88rem;
-  line-height: 1.5;
-  margin: 0;
-}
 
 .lore-comic-filter-bar {
   display: flex;
@@ -8935,11 +7750,6 @@ button.lore-saga-btn:hover {
   margin: 0 0 4px 0;
 }
 
-.lore-comic-sub {
-  font-size: 0.8rem;
-  color: #c9d1d9;
-  margin-bottom: 6px;
-}
 
 .lore-comic-creator {
   font-size: 0.72rem;
@@ -10012,17 +8822,6 @@ button.lore-saga-btn:hover {
    FULL CANONICAL BIOGRAPHY TYPOGRAPHY & DROP-CAPS
    ========================================================================== */
 
-.lore-bio-section-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid rgba(200, 155, 60, 0.25);
-  padding-bottom: 8px;
-}
-
 .lore-bio-readtime-badge {
   display: inline-flex;
   align-items: center;
@@ -10713,6 +9512,21 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 .mh-tabs button { padding: 7px 14px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--grey-1); font: 700 .82rem 'Nunito Sans', sans-serif; cursor: pointer; }
 .mh-tabs button:hover { color: var(--gold-1); }
 .mh-tabs button.active { color: var(--gold-1); border-bottom-color: var(--gold-3); }
+/* Tabs of tabbed() in lol_data.js */
+.mh-tabs[class*="tabs-"] { flex-wrap: wrap; border-bottom: 1px solid rgba(200, 155, 60, .22); }
+.mh-tabs[class*="tabs-"] small { color: #a9a493; font-weight: 400; }
+[data-pane]:not(.active) { display: none; }
+.stats-pane.active { display: flex; flex-direction: column; gap: 16px; }
+.stats-tab-note { margin: 0; color: #a9a493; font-size: .78rem; }
+.tabs-overlay { position: sticky; top: 210px; z-index: 2; margin-bottom: 12px; padding-top: 6px; background: #071524; }
+/* The bar stays in view while a long tab scrolls, and the window keeps its height */
+.tabs-region, .tabs-biography { position: sticky; top: 0; z-index: 3; padding: 4px 14px 0; background: #050e1a; }
+.lore-modal-card:has(.tabs-region, .tabs-biography) { height: min(88vh, 780px); }
+.lore-modal-card:has(.tabs-region, .tabs-biography) .lore-modal-body { flex: 1; min-height: 0; max-height: none; }
+.lore-pane { padding: 20px; }
+.lore-bio-pane { max-width: 800px; margin: 0 auto; }
+.lore-story-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 10px; }
+.lore-story-list .lore-side-story { margin: 0; }
 .mh-why { display: grid; gap: 6px; margin: 12px 0 10px; }
 .mh-why p { margin: 0; color: var(--grey-1); font-size: .82rem; line-height: 1.5; }
 .mh-why b { color: var(--gold-1); }
@@ -10955,6 +9769,38 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 .cmp-champ { display: flex; flex-direction: column; align-items: center; line-height: 1.3; }
 .cmp-champ b { font-size: .8rem; }
 .cmp-champ small { font-size: .74rem; }
+
+/* Patch history of a champion or an item */
+.ph-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 4px; color: #a9a493; font-size: .84rem; }
+.ph-head b { color: var(--gold-1); }
+.ph-head label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.ph-entry { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 4px 18px; padding: 12px 0; border-top: 1px solid rgba(200, 155, 60, .13); }
+.ph-patch { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; color: var(--gold-1); font-size: .86rem; }
+.ph-patch b { font-weight: 700; }
+.ph-patch button { padding: 0; border: 0; background: none; color: var(--gold-1); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: rgba(200, 155, 60, .5); text-underline-offset: 3px; cursor: pointer; }
+.ph-patch button:hover { color: var(--gold-2); }
+.ph-patch small { color: #a9a493; font-size: .76rem; line-height: 1.3; }
+.ph-tag { padding: 1px 7px; border: 1px solid rgba(52, 211, 153, .5); border-radius: 3px; color: #34d399; font-size: .7rem; }
+.ph-tag.is-next { border-color: rgba(224, 178, 90, .5); color: #e0b25a; }
+.ph-changes, .ph-changes ul { margin: 0; padding: 0; list-style: none; }
+.ph-changes { min-width: 0; color: #c9c4b4; font-size: .86rem; line-height: 1.5; overflow-wrap: anywhere; }
+.ph-changes li + li { margin-top: 4px; }
+.ph-changes li ul { margin-top: 3px; padding-left: 14px; border-left: 1px solid rgba(200, 155, 60, .22); }
+.ph-changes .ph-group + li, .ph-changes li + .ph-group { margin-top: 10px; }
+.ph-changes b { color: #f0e6d3; }
+.ph-changes em { color: #7ab8d4; font-style: normal; }
+.ph-what { display: inline-flex; align-items: center; gap: 7px; color: var(--gold-1); font-weight: 700; }
+.ph-what img { border: 1px solid var(--gold-3); }
+.ph-what kbd { padding: 0 5px; border: 1px solid rgba(200, 155, 60, .4); border-radius: 3px; color: var(--gold-2); font: inherit; font-size: .72rem; }
+.ph-version { padding: 14px 0 8px; border-top: 1px solid rgba(200, 155, 60, .13); color: var(--gold-2); font-size: .8rem; font-weight: 700; }
+.ph-more { width: 100%; padding: 8px; border: 1px solid rgba(200, 155, 60, .35); border-radius: 3px; background: rgba(200, 155, 60, .06); color: var(--gold-1); font-size: .82rem; cursor: pointer; }
+.ph-more:hover { background: rgba(200, 155, 60, .16); }
+.ph-link { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; cursor: pointer; }
+.ph-source { margin: 10px 0 0; }
+.ph-box.is-narrow .ph-entry { grid-template-columns: minmax(0, 1fr); padding: 10px 0; }
+.ph-box.is-narrow .ph-patch { flex-flow: row wrap; align-items: baseline; gap: 2px 8px; }
+.ph-box.is-narrow .ph-head { margin-top: 6px; font-size: .78rem; }
+.ph-box.is-narrow .ph-changes { font-size: .8rem; }
 
 /* Narrow windows */
 .solo-toolbar-main { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

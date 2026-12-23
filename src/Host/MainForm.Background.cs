@@ -200,6 +200,7 @@ namespace LoLRandomizer
                 this.Show();
                 if (this.WindowState == FormWindowState.Minimized) this.WindowState = FormWindowState.Normal;
                 if (activate) { this.Activate(); SetForegroundWindow(this.Handle); }
+                else StayBehind();
             }
             finally { _quietShow = false; }
             _tray.Visible = false;

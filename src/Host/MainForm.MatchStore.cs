@@ -56,7 +56,9 @@ namespace LoLRandomizer
             if (path == null || !File.Exists(path)) return result;
             try
             {
-                var root = NewBigSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(path, Encoding.UTF8));
+                string text;
+                lock (_matchStoreLock) text = File.ReadAllText(path, Encoding.UTF8); // never while it is being replaced
+                var root = NewBigSerializer().Deserialize<Dictionary<string, object>>(text);
                 var list = root != null && root.ContainsKey("matches") ? root["matches"] as System.Collections.IEnumerable : null;
                 if (list == null) return result;
                 foreach (var item in list)
@@ -130,8 +132,8 @@ namespace LoLRandomizer
                 {
                     string tmp = path + ".tmp";
                     File.WriteAllText(tmp, NewBigSerializer().Serialize(root), new UTF8Encoding(false));
-                    if (File.Exists(path)) File.Delete(path);
-                    File.Move(tmp, path);
+                    if (File.Exists(path)) File.Replace(tmp, path, null); // in one step: there is always a whole file
+                    else File.Move(tmp, path);
                 }
                 catch (Exception ex) { AppLog.Swallowed(ex); }
             }

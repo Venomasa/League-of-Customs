@@ -63,25 +63,32 @@ function renderOverlaySettings() {
   const on = APP_SETTINGS[setting] !== false;
   set("ovsPlaces", OVERLAY_PLACES.map(([id, label]) =>
     `<label><input type="radio" name="ovsPlace" onchange="setOverlayPlace('${id}')" ${id === OVS.place ? "checked" : ""} /><span>${label}</span></label>`).join(""));
-  set("ovsParts",
+  const parts =
     ovsToggle(`Overlay: ${place[1].toLowerCase()}`, place[2], on, `setOverlaySetting('${setting}', this.checked); renderOverlaySettings()`) +
     `<div class="ovs-parts${on ? "" : " is-off"}">${OVERLAY_PARTS[OVS.place].map(([part, label, desc]) =>
-      ovsToggle(label, desc, overlayShows(OVS.place, part), `setOverlayPart('${OVS.place}', '${part}', this.checked)`)).join("")}</div>`);
+      ovsToggle(label, desc, overlayShows(OVS.place, part), `setOverlayPart('${OVS.place}', '${part}', this.checked)`)).join("")}</div>`;
   const hide = Number(APP_SETTINGS.overlayAutoHide);
-  set("ovsLook",
+  const look =
     ovsRange("Size", "It also grows with the game's resolution.", "overlaySize", 70, 140) +
     ovsRange("Opacity", "Lower lets more of the game show through.", "overlayOpacity", 40, 100) +
     `<div class="stg-row">
       <div class="stg-text"><span class="stg-label">Hide in game after</span><span class="stg-desc">Bring it back with its key at any time.</span></div>
       <div class="stg-segment" role="radiogroup" aria-label="Hide in game after">${[[0, "Never"], [1, "1 min"], [3, "3 min"], [10, "10 min"]].map(([min, label]) =>
         `<label><input type="radio" name="ovsAutoHide" onchange="setOverlaySetting('overlayAutoHide', ${min})" ${hide === min ? "checked" : ""} /><span>${label}</span></label>`).join("")}</div>
-    </div>`);
-  set("ovsControls",
+    </div>`;
+  const controls =
     ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow and hide it with the X. Clicks go through the rest of it to the game.",
       APP_SETTINGS.overlayMouse !== false, "setOverlaySetting('overlayMouse', this.checked)") +
     ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again to lock", "overlayMoveKey") +
     ovsToggle("Run the app as administrator", "Only needed when League runs as administrator: Windows then keeps the keys from other apps. Windows asks you each time the app opens.",
-      OVERLAY_KEYS.always, "setRunAsAdmin(this.checked)"));
+      OVERLAY_KEYS.always, "setRunAsAdmin(this.checked)");
+  const card = (html) => `<div class="stg-card">${html}</div>`;
+  const tabs = tabbed("overlay", [
+    ["parts", "What it shows", card(parts)],
+    ["look", "Look", card(look)],
+    ["controls", "Move and hide in game", card(controls) + `<p class="stg-desc ovs-note">In game the overlay needs Borderless or Windowed mode. It follows Riot's overlay rules: only data from before the game, no timers or cooldowns, and nobody the game hides.</p>`],
+  ]);
+  set("ovsTabs", tabs.bar + tabs.panes);
   requestOverlayPreview();
 }
 
@@ -106,7 +113,7 @@ function handleOverlayKeys(data) {
     note.innerHTML = note.hidden ? "" : `<span>League runs as administrator, so Windows keeps the overlay keys from this app. The mouse still works on the overlay's title bar.</span>
       <button type="button" class="stg-btn" onclick="setRunAsAdmin(true)">Run as administrator</button>`;
   }
-  const pane = document.getElementById("ovsControls");
+  const pane = document.getElementById("ovsTabs");
   if (pane && pane.innerHTML && before !== data.always) renderOverlaySettings();
 }
 

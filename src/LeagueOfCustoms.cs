@@ -24,8 +24,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("0.8.7.0")]
-[assembly: AssemblyFileVersion("0.8.7.0")]
+[assembly: AssemblyVersion("0.8.8.0")]
+[assembly: AssemblyFileVersion("0.8.8.0")]
 
 namespace LoLRandomizer
 {
@@ -237,11 +237,13 @@ namespace LoLRandomizer
 
             _webView = new WebView2();
             _webView.Dock = DockStyle.Fill;
+            KeepEdges();
             _webView.DefaultBackgroundColor = Color.FromArgb(1, 10, 19);
             this.Controls.Add(_webView);
 
             StartFallbackHttpServer();
             SetUpBackground();
+            RestoreFullScreen();
 
             InitializeWebViewAsync();
         }
@@ -281,14 +283,16 @@ namespace LoLRandomizer
 
         protected override void WndProc(ref Message m)
         {
+            if (OnEdge(ref m)) return;
             base.WndProc(ref m);
             if (m.Msg == SingleInstance.ShowMessage && _tray != null) ShowAgain(true); // the app was opened a second time
+            if (m.Msg == WM_DISPLAYCHANGE && this.IsHandleCreated) this.BeginInvoke((Action)OnScreensChanged);
 
             // Allow border resizing on borderless form
-            if (m.Msg == WM_NCHITTEST && (int)m.Result == 1) // HTCLIENT
+            if (m.Msg == WM_NCHITTEST && (int)m.Result == 1 && !_fullScreen) // HTCLIENT
             {
                 Point p = this.PointToClient(new Point(m.LParam.ToInt32()));
-                int border = 8;
+                int border = 16; // only EdgeWidth of it is outside the page; the rest makes the corners easy to catch
 
                 if (p.X < border && p.Y < border) m.Result = (IntPtr)HTTOPLEFT;
                 else if (p.X > this.ClientSize.Width - border && p.Y < border) m.Result = (IntPtr)HTTOPRIGHT;
@@ -332,9 +336,8 @@ namespace LoLRandomizer
                 // v0.7.1: Image asset local disk caching filter
                 try
                 {
-                    _webView.CoreWebView2.AddWebResourceRequestedFilter("https://ddragon.leagueoflegends.com/cdn/*", CoreWebView2WebResourceContext.Image);
-                    _webView.CoreWebView2.AddWebResourceRequestedFilter("https://raw.communitydragon.org/*", CoreWebView2WebResourceContext.Image);
-                    _webView.CoreWebView2.AddWebResourceRequestedFilter("https://cmsassets.rgpub.io/*", CoreWebView2WebResourceContext.Image);
+                    foreach (string host in ImageHosts)
+                        _webView.CoreWebView2.AddWebResourceRequestedFilter("https://" + host + "/*", CoreWebView2WebResourceContext.Image);
                     _webView.CoreWebView2.WebResourceRequested += OnWebResourceRequested;
                 }
                 catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
@@ -375,7 +378,7 @@ namespace LoLRandomizer
 
                 _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
                 _webView.CoreWebView2.ProcessFailed += OnBrowserFailed;
-                ThreadPool.QueueUserWorkItem(delegate { TrimImageCache(); });
+                ThreadPool.QueueUserWorkItem(delegate { TrimImageCache(); TrimWikiCache(); });
 
                 // The window only ever shows the app's own page. Any other navigation (a stray
                 // link, injected content, a redirect) opens in the default browser instead, so

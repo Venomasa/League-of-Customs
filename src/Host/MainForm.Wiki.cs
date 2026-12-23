@@ -29,6 +29,7 @@ namespace LoLRandomizer
             req.Method = "GET";
             req.UserAgent = "LeagueOfCustoms/0.8";
             req.Timeout = timeoutMs;
+            req.ReadWriteTimeout = StalledAfterMs;
             req.Proxy = null;
             using (var resp = (HttpWebResponse)req.GetResponse())
             using (var stream = resp.GetResponseStream())

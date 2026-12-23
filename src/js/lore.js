@@ -349,8 +349,6 @@ function openRegionDetailModal(regionId) {
   if (!r) return;
 
   const galleryHtml = r.gallery.length ? `
-    <div class="lore-champs-section">
-    <div class="lore-section-label">OFFICIAL ART &amp; CAPTIONS</div>
     <div class="lore-gallery-grid">
       ${r.gallery.map(g => `
         <figure class="lore-gallery-item">
@@ -360,8 +358,16 @@ function openRegionDetailModal(regionId) {
             ${g.text ? `<span>${escapeHtml(g.text)}</span>` : ''}
           </figcaption>
         </figure>`).join('')}
-    </div>
     </div>` : '';
+  const stories = LORE_STORIES.filter(s => (s.regions || []).includes(r.id));
+  const tabs = tabbed('region', [
+    ['about', 'About', `
+      ${r.overview.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
+      <div class="lore-source-row">${loreSourceButton(r.url, 'Read on the Universe site')}</div>`, 'lore-article-body'],
+    ['art', `Official art <small>${r.gallery.length}</small>`, galleryHtml, 'lore-pane'],
+    ['champions', `Champions <small>${r.champions.length}</small>`, r.champions.length ? `<div class="lore-champs-grid">${r.champions.map(loreChampChip).join('')}</div>` : '', 'lore-pane'],
+    ['stories', `Short stories <small>${stories.length}</small>`, loreStoryButtons(stories), 'lore-pane'],
+  ]);
 
   loreOpenModal(r.name.toUpperCase(), `
     <div class="lore-region-hero" style="background-image: linear-gradient(180deg, rgba(1,10,19,0.2) 0%, rgba(1,10,19,0.95) 100%), url('${r.cover}');">
@@ -372,18 +378,13 @@ function openRegionDetailModal(regionId) {
       </div>
     </div>
 
-    <div class="lore-article-body">
-      ${r.overview.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
-      <div class="lore-source-row">${loreSourceButton(r.url, 'Read on the Universe site')}</div>
-    </div>
-
-    ${galleryHtml}
-
-    <div class="lore-champs-section">
-      <div class="lore-section-label">CHAMPIONS (${r.champions.length})</div>
-      <div class="lore-champs-grid">${r.champions.map(loreChampChip).join('')}</div>
-    </div>
+    ${tabs.bar}${tabs.panes}
   `);
+}
+
+function loreStoryButtons(stories) {
+  return stories.length ? `<div class="lore-story-list">${stories.map(s =>
+    `<button type="button" class="lore-side-story" onclick="openLoreStory('${escapeHtml(s.slug)}')">${escapeHtml(s.title)}<span>${escapeHtml(s.date.slice(0, 4))}</span></button>`).join('')}</div>` : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -734,25 +735,36 @@ function openChampionBiographyModal(champId) {
   const related = (c.related || []).filter(id => db[id]);
   const relatedHtml = related.length
     ? related.map(id => `
-        <div class="lore-rel-chip ally" onclick="openChampionBiographyModal('${id}')" title="Read ${escapeHtml(db[id].name)}'s biography">
+        <div class="lore-rel-chip ally" onclick="OPEN_TABS.biography='text';openChampionBiographyModal('${id}')" title="Read ${escapeHtml(db[id].name)}'s biography">
           <img src="${loreChampIcon(id)}" alt="" onerror="this.src='assets/app.png'">
           <span>${escapeHtml(db[id].name)}</span>
         </div>`).join('')
-    : '<span class="lore-rel-none">None listed</span>';
+    : '';
 
   const links = LORE_CONNECTIONS.filter(x => x.a === c.id || x.b === c.id);
   const linksHtml = links.length ? `
         <div class="lore-side-box">
           <div class="lore-side-title">IN THE BIOGRAPHIES</div>
-          ${links.slice(0, 4).map(x => `<p class="lore-side-quote">“${escapeHtml(x.quote)}”<span>— ${escapeHtml(loreChampName(x.a))}'s biography</span></p>`).join('')}
+          ${links.map(x => `<p class="lore-side-quote">“${escapeHtml(x.quote)}”<span>— ${escapeHtml(loreChampName(x.a))}'s biography</span></p>`).join('')}
         </div>` : '';
 
   const stories = LORE_STORIES.filter(s => (s.champions || []).includes(c.id));
   const storiesHtml = stories.length ? `
         <div class="lore-side-box">
           <div class="lore-side-title">SHORT STORIES (${stories.length})</div>
-          ${stories.slice(0, 6).map(s => `<button type="button" class="lore-side-story" onclick="openLoreStory('${escapeHtml(s.slug)}')">${escapeHtml(s.title)}<span>${escapeHtml(s.date.slice(0, 4))}</span></button>`).join('')}
+          ${loreStoryButtons(stories)}
         </div>` : '';
+  const tabs = tabbed('biography', [
+    ['text', 'Biography', `
+        ${c.quote ? `<blockquote class="lore-bio-quote">${escapeHtml(c.quote)}${c.quoteAuthor ? `<span>— ${escapeHtml(c.quoteAuthor)}</span>` : ''}</blockquote>` : ''}
+        <div class="lore-bio-text-wrap">${loreText}</div>
+        <div class="lore-source-row">${loreSourceButton(c.url, 'Read on the Universe site')}${loreInDDragon(c.id) ? `<button type="button" class="lore-source-btn" onclick="inspectChampionWiki('${c.id}')">Abilities and skins in the Wiki</button>` : ''}<span class="lore-source-note-inline">${LORE_SOURCE_NOTE}</span><span class="lore-bio-readtime-badge">${wordCount.toLocaleString()} words &bull; ${readMins} min read</span></div>`, 'lore-pane lore-bio-pane'],
+    ['links', 'Connections &amp; stories', (relatedHtml ? `
+        <div class="lore-side-box">
+          <div class="lore-side-title">RELATED CHAMPIONS</div>
+          <div class="lore-rel-chips-grid">${relatedHtml}</div>
+        </div>` : '') + linksHtml + storiesHtml, 'lore-pane'],
+  ]);
 
   loreOpenModal(`${c.name.toUpperCase()} — BIOGRAPHY`, `
     <div class="lore-bio-hero" style="background-image: linear-gradient(to bottom, rgba(1,10,19,0.3) 0%, rgba(1,10,19,0.92) 80%, #010a13 100%), url('${splashUrl}'), url('${regionCover}');">
@@ -775,31 +787,7 @@ function openChampionBiographyModal(champId) {
       </div>
     </div>
 
-    <div class="lore-bio-body-layout">
-      <div class="lore-bio-main-col">
-        ${c.quote ? `<blockquote class="lore-bio-quote">${escapeHtml(c.quote)}${c.quoteAuthor ? `<span>— ${escapeHtml(c.quoteAuthor)}</span>` : ''}</blockquote>` : ''}
-        <div class="lore-bio-section-title-row">
-          <div class="lore-bio-section-title">OFFICIAL BIOGRAPHY</div>
-          <span class="lore-bio-readtime-badge">${wordCount.toLocaleString()} words &bull; ${readMins} min read</span>
-        </div>
-        <div class="lore-bio-text-wrap">${loreText}</div>
-        <div class="lore-source-row">${loreSourceButton(c.url, 'Read on the Universe site')}<span class="lore-source-note-inline">${LORE_SOURCE_NOTE}</span></div>
-      </div>
-
-      <div class="lore-bio-side-col">
-        <div class="lore-side-box">
-          <div class="lore-side-title">RELATED CHAMPIONS</div>
-          <div class="lore-rel-chips-grid">${relatedHtml}</div>
-        </div>
-        ${linksHtml}
-        ${storiesHtml}
-        ${loreInDDragon(c.id) ? `<div class="lore-side-box lore-wiki-jump-box">
-          <div class="lore-side-title">IN THE WIKI</div>
-          <p style="font-size:0.8rem;color:var(--grey-1);margin-bottom:10px;">Abilities, stats and skins.</p>
-          <button type="button" class="lore-jump-wiki-btn" onclick="inspectChampionWiki('${c.id}')"><span>OPEN IN WIKI &rarr;</span></button>
-        </div>` : ''}
-      </div>
-    </div>
+    ${tabs.bar}${tabs.panes}
   `);
 }
 

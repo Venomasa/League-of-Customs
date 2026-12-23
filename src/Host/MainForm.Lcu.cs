@@ -32,7 +32,7 @@ namespace LoLRandomizer
                     return serializer.Serialize(new { error = "League Client lockfile not found. Make sure League is running and you are logged in." });
                 }
 
-                // Read lockfile with ReadWrite sharing â€” League Client holds it open
+                // Read lockfile with ReadWrite sharing : League Client holds it open
                 string lockContent;
                 using (var fs = new FileStream(lockfile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 using (var sr = new StreamReader(fs, Encoding.UTF8))
@@ -654,8 +654,8 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                                     var setDict = setItem as Dictionary<string, object>;
                                     if (setDict != null)
                                     {
-                                        string title = setDict.ContainsKey("title") ? setDict["title"].ToString() : "";
-                                        if (!title.StartsWith("LoC") && !title.StartsWith("League of Customs"))
+                                        string title = LcuStr(setDict, "title");
+                                        if (!title.StartsWith("LoC: ") && !title.StartsWith("LoC - ") && !title.StartsWith("League of Customs"))
                                         {
                                             itemSetsList.Add(setDict);
                                         }
@@ -879,7 +879,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                     Process[] procs = Process.GetProcessesByName(procName);
                     if (procs.Length == 0) continue;
 
-                    // QueryFullProcessImageName â€” preferred, no admin required
+                    // QueryFullProcessImageName : preferred, no admin required
                     string exePath = GetProcessPath(procs[0].Id);
                     if (!string.IsNullOrEmpty(exePath))
                     {
@@ -898,7 +898,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
             }
 
-            // 2. Registry â€” Riot writes the install Location here at install time
+            // 2. Registry : Riot writes the install Location here at install time
             try
             {
                 string[] regKeys = new string[]
@@ -922,7 +922,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
-            // 3. True filesystem scan â€” no hardcoded sub-paths.
+            // 3. True filesystem scan : no hardcoded sub-paths.
             //    Walk every fixed drive, recursing into each top-level folder
             //    and any subfolder named "Riot*" or containing "Riot" in its name,
             //    looking for a directory named "League of Legends" that holds a lockfile.

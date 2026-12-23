@@ -14,7 +14,6 @@ window._lcuPhase = "None";      // last gameflow phase (Lobby, ChampSelect, InPr
 let _lcuRefreshTimer = null;
 let _lcuRefreshDue = 0;
 
-const LCU_PHASES_WITH_PLAYERS = ["Lobby", "Matchmaking", "ReadyCheck", "ChampSelect", "GameStart", "InProgress", "Reconnect"];
 const LCU_PHASE_LABELS = {
   None: "In Menu",
   Lobby: "In Lobby",
@@ -111,31 +110,6 @@ function handleLcuEvent(evt) {
   }
 }
 window.handleLcuEvent = handleLcuEvent;
-
-// Map champion name / id to local or CDN square icon
-function getChampionIconUrl(champName, champId) {
-  let name = champName;
-  if ((!name || name === "None" || name === "Unknown" || name === "Picking...") && champId > 0 && typeof LOL_DATA !== "undefined" && LOL_DATA.champions) {
-    const found = LOL_DATA.champions.find(c => c.key === champId || c.key === parseInt(champId, 10));
-    if (found) name = found.id;
-  }
-
-  if (!name || name === "None" || name === "Unknown" || name === "Picking...") {
-    return "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/profile-icons/29.jpg";
-  }
-
-  if (typeof getChampionInternalKey === "function") {
-    name = getChampionInternalKey(name);
-  } else {
-    name = name.replace(/[^a-zA-Z0-9]/g, "");
-    if (name.toLowerCase() === "wukong") name = "MonkeyKing";
-    if (name.toLowerCase() === "renataglasc") name = "Renata";
-    if (name.toLowerCase() === "nunuwillump") name = "Nunu";
-  }
-
-  const patch = (typeof LOL_DATA !== 'undefined' && LOL_DATA.version) ? LOL_DATA.version : ((window.lolData && window.lolData.latestPatch) ? window.lolData.latestPatch : "16.20.1");
-  return `https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${name}.png`;
-}
 
 // The client writes "", "NONE" or "NA" for a queue without a rank.
 function normalizeTier(tier) {

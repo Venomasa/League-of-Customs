@@ -3,13 +3,8 @@
 // ============================================================================
 
 let _cacheConfig = {
-  cacheWiki: true,
-  cachePatches: true,
   cacheProfiles: true,
   cacheImages: true,
-  persistentOffline: true,
-  autoClearScoutedOnExit: false,
-  customCacheDir: ""
 };
 
 let _isOfflineWikiDownloading = false;
@@ -51,7 +46,7 @@ function handleCacheConfigResult(data) {
 }
 
 function updateCacheSettingsUI() {
-  const path = _cacheConfig.activePath || _cacheConfig.customCacheDir || "";
+  const path = _cacheConfig.activePath || "";
   const pathEl = document.getElementById("cacheDirPath");
   if (pathEl) pathEl.textContent = path || "The cache folder next to the app";
 
@@ -70,11 +65,10 @@ function saveCacheSettingsFromUI() {
   if (chkProfiles) _cacheConfig.cacheProfiles = chkProfiles.checked;
   if (chkImages) _cacheConfig.cacheImages = chkImages.checked;
 
-  localStorage.setItem("loc_cache_config", JSON.stringify(_cacheConfig));
-
-  if (window.chrome && window.chrome.webview) {
-    window.chrome.webview.postMessage("save-cache-config:" + JSON.stringify(_cacheConfig));
-  }
+  // Only the switches: the folder is the host's, and is changed with its own buttons.
+  const switches = JSON.stringify({ cacheProfiles: _cacheConfig.cacheProfiles, cacheImages: _cacheConfig.cacheImages });
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage("save-cache-config:" + switches);
+  else localStorage.setItem("loc_cache_config", switches);
 
   if (typeof showToast === "function") showToast("Setting saved");
 }
@@ -82,21 +76,14 @@ function saveCacheSettingsFromUI() {
 function browseCacheDirectory() {
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.postMessage("browse-cache-dir");
-  } else {
-    const custom = prompt("Enter custom cache folder path:", _cacheConfig.activePath || "");
-    if (custom) {
-      _cacheConfig.customCacheDir = custom;
-      saveCacheSettingsFromUI();
-    }
+  } else if (typeof showToast === "function") {
+    showToast("Only available in the desktop app");
   }
 }
 
 function resetCacheDirectory() {
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.postMessage("reset-cache-dir");
-  } else {
-    _cacheConfig.customCacheDir = "";
-    saveCacheSettingsFromUI();
   }
 }
 

@@ -424,24 +424,27 @@ function renderProfileStats() {
     })
     .join("");
 
-  container.innerHTML = `
-    <div class="stats-container">
-      ${header}
+  const summary = `
       <div class="stats-streak-banner">
         <div class="stats-streak-strip" title="Oldest to newest">${form}</div>
         <div class="stats-streak-meta"><span>Last ${recent.length}: ${recentWins}W ${recent.length - recentWins}L</span>${streak}</div>
       </div>
       ${playstyle}
       ${kpis}
-      ${roles}
-      ${insightsHtml(s, puuid)}
-      <div class="stats-section-heading"><span>Champions</span><small>Win rates under 5 games are grey: too few to judge.</small></div>
+      ${roles}`;
+  const champions = `
       <div class="stats-champs-table-wrap">
         <table class="stats-champs-table">
           <thead><tr><th>Champion</th><th>Games</th><th>Win rate</th><th>KDA</th><th>Damage</th><th>CS</th><th>Gold</th></tr></thead>
           <tbody>${champRows}</tbody>
         </table>
       </div>
-    </div>`;
+      <p class="stats-tab-note">Win rates under 5 games are grey: too few to judge.</p>`;
+  const tabs = tabbed("stats", [
+    ["summary", "Summary", summary, "stats-pane"],
+    ["champions", `Champions <small>${s.champions.length}</small>`, champions, "stats-pane"],
+    ["insights", "Insights", insightsHtml(s, puuid), "stats-pane"],
+  ]);
+  container.innerHTML = `<div class="stats-container">${header}${tabs.bar}${tabs.panes}</div>`;
   refreshLoadMoreButtons();
 }

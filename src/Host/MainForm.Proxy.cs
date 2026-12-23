@@ -25,13 +25,7 @@ namespace LoLRandomizer
         {
             try
             {
-                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                string userFile = Path.Combine(localAppData, "LeagueOfCustoms", "user_data.json");
-                if (!File.Exists(userFile))
-                {
-                    string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-                    userFile = Path.Combine(appData, "LeagueOfCustoms", "user_data.json");
-                }
+                string userFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeagueOfCustoms", "user_data.json");
                 if (File.Exists(userFile))
                 {
                     string json = File.ReadAllText(userFile, Encoding.UTF8);

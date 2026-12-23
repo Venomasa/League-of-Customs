@@ -173,8 +173,16 @@ namespace LoLRandomizer
                 }
                 else if (msg == "drag")
                 {
-                    ReleaseCapture();
-                    SendMessage(this.Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0);
+                    OnTitlePress();
+                }
+                else if (msg == "toggle-full-screen")
+                {
+                    SetFullScreen(!_fullScreen);
+                }
+                else if (msg == "get-full-screen")
+                {
+                    FitPage();
+                    TellPageFullScreen();
                 }
                 else if (msg.StartsWith("open-url:"))
                 {
@@ -460,6 +468,7 @@ namespace LoLRandomizer
                                     if (!string.IsNullOrEmpty(champText) && champText.StartsWith("{"))
                                     {
                                         try { File.WriteAllText(champFile, champText, Utf8NoBom); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+                                        _champIdToName = null; // read again: the patch may bring a new champion
                                         var champDict = ser.Deserialize<Dictionary<string, object>>(champText);
                                         if (champDict != null && champDict.ContainsKey("data")) result["championsData"] = champDict["data"];
                                     }
@@ -759,12 +768,8 @@ namespace LoLRandomizer
                             var dict = ser.Deserialize<Dictionary<string, object>>(payload);
                             if (dict != null)
                             {
-                                if (dict.ContainsKey("cacheWiki")) _cacheSettings.cacheWiki = Convert.ToBoolean(dict["cacheWiki"]);
-                                if (dict.ContainsKey("cachePatches")) _cacheSettings.cachePatches = Convert.ToBoolean(dict["cachePatches"]);
                                 if (dict.ContainsKey("cacheProfiles")) _cacheSettings.cacheProfiles = Convert.ToBoolean(dict["cacheProfiles"]);
                                 if (dict.ContainsKey("cacheImages")) _cacheSettings.cacheImages = Convert.ToBoolean(dict["cacheImages"]);
-                                if (dict.ContainsKey("persistentOffline")) _cacheSettings.persistentOffline = Convert.ToBoolean(dict["persistentOffline"]);
-                                if (dict.ContainsKey("customCacheDir") && dict["customCacheDir"] != null) _cacheSettings.customCacheDir = dict["customCacheDir"].ToString();
                                 SaveCacheSettings();
                             }
                         }
@@ -783,13 +788,13 @@ namespace LoLRandomizer
                                 fbd.SelectedPath = GetCacheRootDir();
                                 if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(fbd.SelectedPath))
                                 {
-                                    _cacheSettings.customCacheDir = fbd.SelectedPath;
+                                    _cacheSettings.customCacheDir = OwnCacheFolder(fbd.SelectedPath, GetCacheRootDir());
                                     SaveCacheSettings();
                                     var ser = new JavaScriptSerializer();
                                     var dict = new Dictionary<string, object>
                                     {
                                         { "cacheType", "cache-dir-changed" },
-                                        { "path", fbd.SelectedPath },
+                                        { "path", GetCacheRootDir() },
                                         { "isDefault", false },
                                         { "success", true }
                                     };
@@ -798,44 +803,6 @@ namespace LoLRandomizer
                             }
                         }
                         catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                    });
-                }
-                else if (msg.StartsWith("set-cache-dir:"))
-                {
-                    string targetPath = msg.Substring("set-cache-dir:".Length).Trim();
-                    Task.Run(() =>
-                    {
-                        try
-                        {
-                            if (!string.IsNullOrEmpty(targetPath))
-                            {
-                                if (!Directory.Exists(targetPath)) Directory.CreateDirectory(targetPath);
-                                _cacheSettings.customCacheDir = targetPath;
-                                SaveCacheSettings();
-                            }
-                            var ser = new JavaScriptSerializer();
-                            var dict = new Dictionary<string, object>
-                            {
-                                { "cacheType", "cache-dir-changed" },
-                                { "path", GetCacheRootDir() },
-                                { "isDefault", string.IsNullOrEmpty(_cacheSettings.customCacheDir) },
-                                { "success", true }
-                            };
-                            string json = ser.Serialize(dict);
-                            PostToWeb(json);
-                        }
-                        catch (Exception ex)
-                        {
-                            var ser = new JavaScriptSerializer();
-                            var dict = new Dictionary<string, object>
-                            {
-                                { "cacheType", "cache-dir-changed" },
-                                { "success", false },
-                                { "error", ex.Message }
-                            };
-                            string json = ser.Serialize(dict);
-                            PostToWeb(json);
-                        }
                     });
                 }
                 else if (msg == "reset-cache-dir")
@@ -899,6 +866,9 @@ namespace LoLRandomizer
                             long imagesBytes = 0; int imagesFiles = 0;
 
                             GetDirStats(GetWikiCacheDir(), out wikiBytes, out wikiFiles);
+                            long storyBytes; int storyFiles;
+                            GetDirStats(GetUniverseStoriesDir(), out storyBytes, out storyFiles);
+                            wikiBytes += storyBytes; wikiFiles += storyFiles;
                             GetDirStats(GetPatchesCacheDir(), out patchesBytes, out patchesFiles);
                             GetDirStats(GetProfilesCacheDir(), out profilesBytes, out profilesFiles);
                             GetDirStats(GetImagesCacheDir(), out imagesBytes, out imagesFiles);
@@ -938,10 +908,7 @@ namespace LoLRandomizer
                     {
                         try
                         {
-                            if (target == "all" || target == "wiki") PurgeDirectory(GetWikiCacheDir());
-                            if (target == "all" || target == "patches") PurgeDirectory(GetPatchesCacheDir());
-                            if (target == "all" || target == "profiles") PurgeDirectory(GetProfilesCacheDir());
-                            if (target == "all" || target == "images") PurgeDirectory(GetImagesCacheDir());
+                            PurgeCache(target);
 
                             var ser = new JavaScriptSerializer();
                             var dict = new Dictionary<string, object>

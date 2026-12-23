@@ -42,7 +42,7 @@ namespace LoLRandomizer
 
         private static string LoadUniverseStoryJson(string slug)
         {
-            string dir = Path.Combine(GetCacheRootDir(), "universe-stories");
+            string dir = GetUniverseStoriesDir();
             string file = Path.Combine(dir, slug + ".json");
             if (File.Exists(file))
             {

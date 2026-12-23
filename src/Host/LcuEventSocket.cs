@@ -30,9 +30,34 @@ namespace LoLRandomizer
         private readonly JavaScriptSerializer _ser = new JavaScriptSerializer();
         private bool _lastConnected = false;
         private string _lastPhase = null;
-        private DateTime _lastChampSelectPost = DateTime.MinValue;
-        private DateTime _lastLobbyPost = DateTime.MinValue;
-        private int _champSelectWaiting; // 1 while a held back update is on its way
+        private readonly Throttle _champSelect = new Throttle(900), _lobby = new Throttle(700);
+
+        // Champ select and the lobby send many updates a second (hovers, timers, people joining): one is passed on at
+        // a time. The last one of a burst, often your lock-in, still arrives a moment later.
+        private class Throttle
+        {
+            private readonly int _ms;
+            private DateTime _last = DateTime.MinValue;
+            private int _waiting; // 1 while a held back update is on its way
+            public Throttle(int ms) { _ms = ms; }
+
+            public void Pass(Action post, Func<bool> stillWanted)
+            {
+                if ((DateTime.UtcNow - _last).TotalMilliseconds >= _ms)
+                {
+                    _last = DateTime.UtcNow;
+                    post();
+                    return;
+                }
+                if (Interlocked.Exchange(ref _waiting, 1) == 1) return;
+                Task.Delay(_ms).ContinueWith(x =>
+                {
+                    Interlocked.Exchange(ref _waiting, 0);
+                    _last = DateTime.UtcNow;
+                    if (stillWanted()) post();
+                });
+            }
+        }
 
         private static readonly string[] Subscriptions = new[]
         {
@@ -203,27 +228,11 @@ namespace LoLRandomizer
             else if (eventName.EndsWith("champ-select_v1_session"))
             {
                 if (eventType == "Delete") { PostEvent("champ-select-ended", null); return; }
-                // Champ select fires many updates per second (hovers, timers): throttle.
-                // The last change of a burst (often your lock-in) is still sent, a moment later.
-                if ((DateTime.UtcNow - _lastChampSelectPost).TotalMilliseconds < 900)
-                {
-                    if (Interlocked.Exchange(ref _champSelectWaiting, 1) == 1) return;
-                    Task.Delay(900).ContinueWith(x =>
-                    {
-                        Interlocked.Exchange(ref _champSelectWaiting, 0);
-                        _lastChampSelectPost = DateTime.UtcNow;
-                        if (_running && _lastPhase == "ChampSelect") PostEvent("champ-select-update", null);
-                    });
-                    return;
-                }
-                _lastChampSelectPost = DateTime.UtcNow;
-                PostEvent("champ-select-update", null);
+                _champSelect.Pass(() => PostEvent("champ-select-update", null), () => _running && _lastPhase == "ChampSelect");
             }
             else if (eventName.EndsWith("lobby_v2_lobby"))
             {
-                if ((DateTime.UtcNow - _lastLobbyPost).TotalMilliseconds < 700) return;
-                _lastLobbyPost = DateTime.UtcNow;
-                PostEvent("lobby-update", eventType == "Delete" ? "deleted" : "updated");
+                _lobby.Pass(() => PostEvent("lobby-update", null), () => _running && _lastConnected);
             }
         }
 

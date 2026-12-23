@@ -19,7 +19,6 @@ const POSTGAME_STATE = {
 };
 
 const POSTGAME_HISTORY_KEY = "loc_postgame_history";
-const ROLE_ORDER = ["top", "jungle", "mid", "adc", "support"];
 const ROLE_LABEL = { top: "Top", jungle: "Jungle", mid: "Mid", adc: "ADC", support: "Support" };
 // Expected CS per minute for a solid game, by role (lane minions + jungle camps).
 const CSM_TARGET = { top: 7, jungle: 5.8, mid: 7.5, adc: 8, support: 0 };

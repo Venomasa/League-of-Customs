@@ -833,54 +833,11 @@ function renderChampionDetailModal(c) {
     `;
   }).join('');
 
-  body.innerHTML = `
-    <div class="wiki-champ-hero" id="wikiChampSplashHero" 
-         data-active-splash="${splashUrl}" 
-         data-active-name="${escapeHtml(c.name)}" 
-         style="background-image: linear-gradient(to bottom, rgba(1,10,19,0.3) 0%, rgba(1,10,19,0.88) 70%, #010a13 100%), url('${regionCoverUrl}'), url('${splashUrl}');">
-      <div class="wiki-hero-crest-watermark-wrap" title="${regionName}">
-        <img class="wiki-hero-crest-watermark" src="${regionCrestUrl}" alt="${regionName}" onerror="this.style.display='none';">
-      </div>
-      <div class="wiki-champ-hero-content">
-        <img class="wiki-hero-avatar" src="${iconUrl}" alt="${c.name}" onerror="this.src='assets/app.png'">
-        <div class="wiki-hero-text">
-          <div class="wiki-hero-title-wrap">
-            <h1 class="wiki-hero-name">${c.name}</h1>
-            <span class="wiki-hero-title">${c.title}</span>
-            <span class="wiki-hero-skin-badge" id="wikiHeroSkinBadge" style="display:none;"></span>
-          </div>
-          <div class="wiki-hero-tags">
-            ${regionName ? `
-              <span class="wiki-region-tag" title="Region: ${regionName}">
-                <img class="wiki-hero-crest-mini" src="${regionCrestUrl}" alt="${regionName}" onerror="this.style.display='none';">
-                <span>${regionName}</span>
-              </span>
-            ` : ''}
-            <div class="wiki-hero-badges-group" title="Roles">${heroRolesHtml}</div>
-            ${heroLanesHtml ? `<div class="wiki-hero-badges-group" title="Lanes">${heroLanesHtml}</div>` : ''}
-            <span class="wiki-partype-tag">${c.partype || 'Mana'}</span>
-            <span class="tier-chips" id="wikiTierChips" data-champ="${c.id}">${tierChipsHtml(c.id)}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="wiki-champ-modal-scroll">
-      <!-- Abilities Showcase -->
-      <div class="wiki-section-box">
-        <div class="wiki-section-box-title">ABILITIES</div>
-        <div id="wikiSpellsBox">${renderWikiSpellsHtml(c)}</div>
-      </div>
-
-      <!-- Tactical & Base Stats Grid -->
-      <div class="wiki-stats-split-grid">
-        <!-- Tactical Ratings -->
+  const statsHtml = `
         <div class="wiki-section-box">
           <div class="wiki-section-box-title">TACTICAL RATINGS</div>
           <div id="wikiRatingsBox">${wikiRatingsHtml(c)}</div>
         </div>
-
-        <!-- Base Stats -->
         <div class="wiki-section-box">
           <div class="wiki-section-box-title">BASE ATTRIBUTES</div>
           <div class="wiki-base-stats-grid">
@@ -922,51 +879,67 @@ function renderChampionDetailModal(c) {
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- Partners and professional games -->
-      <div class="wiki-section-box">
-        <div class="wiki-section-box-title">IN PLAY</div>
-        ${championExtrasBox(c.id)}
-      </div>
-
-      <!-- Lore Blurb -->
-      <div class="wiki-section-box">
-        <div class="wiki-section-box-title">BIOGRAPHY &amp; LORE</div>
-        <div class="wiki-champ-lore">${c.lore || c.blurb || 'No lore recorded in archive.'}</div>
-      </div>
-
-      <!-- Skins Gallery -->
-      ${skins.length > 0 ? `
         <div class="wiki-section-box">
-          <div class="wiki-section-box-title">SKINS GALLERY (${skins.length})</div>
-          <div class="wiki-skins-gallery-wrap">
-            <button class="wiki-skins-nav-btn prev" onclick="navigateWikiSkinCarousel(-1)" title="Previous Skins">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="15 18 9 12 15 6"/>
-              </svg>
-            </button>
-            <div class="wiki-skins-gallery" id="wikiSkinsGallery">
-              ${skinsHtml}
-            </div>
-            <button class="wiki-skins-nav-btn next" onclick="navigateWikiSkinCarousel(1)" title="Next Skins">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="9 18 15 12 9 6"/>
-              </svg>
-            </button>
+          <div class="wiki-section-box-title">BIOGRAPHY</div>
+          <div class="wiki-champ-lore">${c.lore || c.blurb || 'No lore recorded in archive.'}</div>
+        </div>`;
+  const tabs = tabbed('champion', [
+    ['abilities', 'Abilities', `<div id="wikiSpellsBox">${renderWikiSpellsHtml(c)}</div>`],
+    ['stats', 'Stats &amp; biography', statsHtml, 'wiki-stats-split-grid'],
+    ['play', 'Partners &amp; pro games', '<div id="wikiChampPlay"></div>'],
+    ['history', 'Patch history', patchHistoryBoxHtml('history', c.id, c.name)],
+    ['skins', `Skins <small>${skins.length}</small>`, skinsHtml, 'wiki-skins-gallery'],
+  ]);
+
+  body.innerHTML = `
+    <div class="wiki-champ-hero" id="wikiChampSplashHero" 
+         data-active-splash="${splashUrl}" 
+         data-active-name="${escapeHtml(c.name)}" 
+         style="background-image: linear-gradient(to bottom, rgba(1,10,19,0.3) 0%, rgba(1,10,19,0.88) 70%, #010a13 100%), url('${regionCoverUrl}'), url('${splashUrl}');">
+      <div class="wiki-hero-crest-watermark-wrap" title="${regionName}">
+        <img class="wiki-hero-crest-watermark" src="${regionCrestUrl}" alt="${regionName}" onerror="this.style.display='none';">
+      </div>
+      <div class="wiki-champ-hero-content">
+        <img class="wiki-hero-avatar" src="${iconUrl}" alt="${c.name}" onerror="this.src='assets/app.png'">
+        <div class="wiki-hero-text">
+          <div class="wiki-hero-title-wrap">
+            <h1 class="wiki-hero-name">${c.name}</h1>
+            <span class="wiki-hero-title">${c.title}</span>
+            <span class="wiki-hero-skin-badge" id="wikiHeroSkinBadge" style="display:none;"></span>
+          </div>
+          <div class="wiki-hero-tags">
+            ${regionName ? `
+              <span class="wiki-region-tag" title="Region: ${regionName}">
+                <img class="wiki-hero-crest-mini" src="${regionCrestUrl}" alt="${regionName}" onerror="this.style.display='none';">
+                <span>${regionName}</span>
+              </span>
+            ` : ''}
+            <div class="wiki-hero-badges-group" title="Roles">${heroRolesHtml}</div>
+            ${heroLanesHtml ? `<div class="wiki-hero-badges-group" title="Lanes">${heroLanesHtml}</div>` : ''}
+            <span class="wiki-partype-tag">${c.partype || 'Mana'}</span>
+            <span class="tier-chips" id="wikiTierChips" data-champ="${c.id}">${tierChipsHtml(c.id)}</span>
           </div>
         </div>
-      ` : ''}
+      </div>
     </div>
+
+    ${tabs.bar}
+    <div class="wiki-champ-modal-scroll" id="wikiChampPanes">${tabs.panes}</div>
   `;
   refreshWikiRatings(c);
+  TAB_OPENED.champion(tabs.open);
 }
 
-function navigateWikiSkinCarousel(dir) {
-  const gallery = document.getElementById('wikiSkinsGallery');
-  if (!gallery) return;
-  gallery.scrollBy({ left: 260 * dir, behavior: 'smooth' });
-}
+// What comes from other sites is asked for when its tab opens.
+TAB_OPENED.champion = (tab) => {
+  const id = WIKI_STATE.activeChampionId;
+  const play = document.getElementById('wikiChampPlay');
+  if (tab === 'play' && play && !play.firstChild) play.innerHTML = championExtrasBox(id);
+  if (tab === 'history') {
+    requestLiveWiki('history', id, WIKI_STATE.activeChampionName);
+    refreshPatchHistory('history', id);
+  }
+};
 
 function selectWikiSpellTab(e, paneId) {
   const btn = e.currentTarget;
@@ -1017,32 +990,6 @@ function previewWikiSkin(splashUrl, skinName, elem, openLightbox = false, idx = 
     });
     const curIndex = idx >= 0 ? idx : ((elem && parseInt(elem.getAttribute('data-skin-index'), 10)) || 0);
     openImageLightbox(splashUrl, skinName, galleryItems, curIndex);
-  }
-}
-
-function openWikiActiveSplash() {
-  const hero = document.getElementById('wikiChampSplashHero');
-  const splash = (hero && hero.getAttribute('data-active-splash')) || '';
-  const name = (hero && hero.getAttribute('data-active-name')) || 'Champion Splash';
-  if (splash && typeof openImageLightbox === 'function') {
-    const galleryItems = (WIKI_STATE.activeChampionSkins || []).map((sk, sIdx) => {
-      const champId = WIKI_STATE.activeChampionId || '';
-      return {
-        src: `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champId}_${sk.num}.jpg`,
-        caption: (sk.name === 'default' ? (WIKI_STATE.activeChampionName || champId) : sk.name),
-        skinIndex: sIdx
-      };
-    });
-    const foundIdx = galleryItems.findIndex(g => g.src === splash || g.caption === name);
-    openImageLightbox(splash, name, galleryItems, foundIdx >= 0 ? foundIdx : 0);
-  }
-}
-
-function bridgeWikiChampionToSolo(champId) {
-  closeChampionWikiModal();
-  switchAppTab('randomizer');
-  if (typeof window.rollSoloLoadout === 'function') {
-    window.rollSoloLoadout(champId);
   }
 }
 
@@ -1634,7 +1581,7 @@ function renderShopRightPane() {
   const treeHtml = generateRightPaneBuildTree(item);
 
   // Exact numbers from the wiki; until they arrive (or offline) the card shows Riot's own current text.
-  if (isItemShopOpen() && /<(passive|active)>/i.test(item.description || '')) requestLiveWiki('item', String(item.id), item.name);
+  if (isItemShopOpen()) requestLiveWiki('item', String(item.id), item.name);
 
   pane.innerHTML = `
     <!-- Builds Into Strip -->
@@ -1646,6 +1593,7 @@ function renderShopRightPane() {
     <!-- Item tooltip, laid out like the game's shop -->
     ${itemCardHtml(item)}
     ${liveWikiNoteHtml('item', String(item.id), item.name)}
+    ${patchHistoryBoxHtml('item', String(item.id), item.name)}
   `;
 }
 
@@ -1794,21 +1742,6 @@ function setLolShopStatFilter(statKey) {
 
 
 
-function resetLolShopFilters() {
-  LOL_SHOP_STATE.statFilter = 'all';
-  LOL_SHOP_STATE.roleClass = 'all';
-  LOL_SHOP_STATE.searchQuery = '';
-  const searchInput = document.getElementById('lolShopSearchInput');
-  if (searchInput) searchInput.value = '';
-  document.querySelectorAll('.lolshop-class-tab').forEach(t => {
-    t.classList.toggle('active', t.getAttribute('data-class') === 'all');
-  });
-  document.querySelectorAll('.lolshop-filter-item').forEach(b => {
-    b.classList.remove('active');
-  });
-  renderLolShopMainGrid();
-}
-
 function toggleLolShopSort() {
   LOL_SHOP_STATE.sortMode = (LOL_SHOP_STATE.sortMode === 'cost-desc') ? 'cost-asc' : 'cost-desc';
   const sortBtn = document.getElementById('lolShopSortToggleBtn');
@@ -1817,19 +1750,6 @@ function toggleLolShopSort() {
     sortBtn.style.color = LOL_SHOP_STATE.sortMode === 'cost-asc' ? 'var(--lolshop-gold)' : '';
   }
   renderLolShopMainGrid();
-}
-
-function setLolShopTopTab(tabKey) {
-  // Kept for backward compatibility
-}
-
-// Backward-compatibility wrapper for modal calls (e.g. from champion page)
-function openItemWikiModal(itemId) {
-  LOL_SHOP_STATE.selectedItemId = String(itemId);
-  switchWikiSubTab('items');
-  renderLolShop();
-  const pane = document.getElementById('lolShopRightPane');
-  if (pane) pane.scrollTop = 0;
 }
 
 function closeItemWikiModal() {

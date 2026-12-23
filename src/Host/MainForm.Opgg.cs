@@ -21,6 +21,9 @@ namespace LoLRandomizer
 {
     public partial class MainForm
     {
+        // Timeout only covers the start of an answer. One that stops halfway would be waited for five minutes.
+        internal const int StalledAfterMs = 20000;
+
         private static string PostOpggJsonRpc(string toolName, Dictionary<string, object> arguments, int timeoutMs = 15000)
         {
             var serializer = new JavaScriptSerializer();
@@ -46,6 +49,7 @@ namespace LoLRandomizer
             request.ContentType = "application/json";
             request.UserAgent = "LeagueOfCustoms/0.8";
             request.Timeout = timeoutMs;
+            request.ReadWriteTimeout = StalledAfterMs;
             request.Proxy = null;
             request.ServicePoint.Expect100Continue = false;
             request.KeepAlive = true;

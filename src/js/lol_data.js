@@ -48,92 +48,6 @@ const CHAMPION_INTERNAL_KEYS = {
   "tahmkench": "TahmKench"
 };
 
-const CHAMPION_NUMERIC_IDS = {
-
-  "wukong": 62,
-
-  "monkeyking": 62,
-
-  "monkey king": 62,
-
-  "the monkey king": 62,
-
-  "renata glasc": 888,
-
-  "renata": 888,
-
-  "nunu & willump": 20,
-
-  "nunu and willump": 20,
-
-  "nunu": 20,
-
-  "cho'gath": 31,
-
-  "chogath": 31,
-
-  "kai'sa": 145,
-
-  "kaisa": 145,
-
-  "kha'zix": 121,
-
-  "khazix": 121,
-
-  "kog'maw": 96,
-
-  "kogmaw": 96,
-
-  "leblanc": 7,
-
-  "vel'koz": 161,
-
-  "velkoz": 161,
-
-  "bel'veth": 200,
-
-  "belveth": 200,
-
-  "k'sante": 899,
-
-  "ksante": 899,
-
-  "dr. mundo": 36,
-
-  "dr mundo": 36,
-
-  "drmundo": 36,
-
-  "jarvan iv": 59,
-
-  "jarvaniv": 59,
-
-  "master yi": 11,
-
-  "masteryi": 11,
-
-  "miss fortune": 21,
-
-  "missfortune": 21,
-
-  "twisted fate": 4,
-
-  "twistedfate": 4,
-
-  "xin zhao": 5,
-
-  "xinzhao": 5,
-
-  "aurelion sol": 136,
-
-  "aurelionsol": 136,
-
-  "tahm kench": 223,
-
-  "tahmkench": 223
-
-};
-
 function getChampionInternalKey(name){
 
   if(!name) return "Aatrox";
@@ -146,61 +60,16 @@ function getChampionInternalKey(name){
 
 }
 
-function getChampionNumericId(name, fallbackId){
-
-  if(fallbackId && Number(fallbackId) > 0) return Number(fallbackId);
-
-  if(!name) return 0;
-
-  const lower = String(name).trim().toLowerCase();
-
-  if(CHAMPION_NUMERIC_IDS[lower]) return CHAMPION_NUMERIC_IDS[lower];
-
-  if(typeof LOL_DATA !== 'undefined' && LOL_DATA.champions){
-
-    const found = LOL_DATA.champions.find(c => (c.name && c.name.toLowerCase() === lower) || (c.id && c.id.toLowerCase() === lower));
-
-    if(found && found.key) return Number(found.key);
-
+// The square icon of a champion, by its name or, when that is not known yet, by its number.
+function getChampionIconUrl(champName, champId) {
+  const unknown = (n) => !n || n === "None" || n === "Unknown" || n === "Picking...";
+  let name = champName;
+  if (unknown(name) && champId > 0) {
+    const found = LOL_DATA.champions.find((c) => Number(c.key) === Number(champId));
+    if (found) name = found.id;
   }
-
-  return 0;
-
-}
-
-function getChampionNameByNumericId(numId){
-
-  if(!numId) return "Unknown";
-
-  const nid = Number(numId);
-
-  if(typeof LOL_DATA !== 'undefined' && LOL_DATA.champions){
-
-    const found = LOL_DATA.champions.find(c => Number(c.key) === nid);
-
-    if(found) return found.name || found.id;
-
-  }
-
-  return `Champion ${numId}`;
-
-}
-
-function getChampionIconUrl(name, id){
-
-  const numId = getChampionNumericId(name, id);
-
-  if(numId > 0){
-
-    return `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${numId}.png`;
-
-  }
-
-  const key = getChampionInternalKey(name);
-
-  const ver = (typeof LOL_DATA !== 'undefined' && LOL_DATA.version) ? LOL_DATA.version : '16.20.1';
-  return `https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${key}.png`;
-
+  if (unknown(name)) return "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/profile-icons/29.jpg";
+  return `https://ddragon.leagueoflegends.com/cdn/${LOL_DATA.version || "16.20.1"}/img/champion/${getChampionInternalKey(name)}.png`;
 }
 
 const ROLE_ICONS = {
@@ -301,6 +170,38 @@ function winRateTone(percent, games) {
   return percent >= 55 ? "good" : percent <= 45 ? "bad" : "even";
 }
 
+// Tabs that share one place. tabs: [[id, label, html, class]], those without html are left out.
+// The open one is remembered by the group's name, also when the page is drawn again or for another player or champion.
+const OPEN_TABS = {};
+const TAB_OPENED = {}; // group -> what to do when one of its tabs is opened
+function tabbed(group, tabs) {
+  tabs = tabs.filter((t) => t && t[2]);
+  const open = (tabs.find((t) => t[0] === OPEN_TABS[group]) || tabs[0])[0];
+  return {
+    open,
+    bar: tabs.length < 2 ? "" : `<div class="mh-tabs tabs-${group}" role="tablist">${tabs.map(([id, label]) =>
+      `<button type="button" role="tab" data-tab="${group}:${id}" aria-selected="${id === open}" class="${id === open ? "active" : ""}" onclick="openTab('${group}', '${id}')">${label}</button>`).join("")}</div>`,
+    panes: tabs.map(([id, , html, cls]) => `<div role="tabpanel" data-pane="${group}:${id}" class="${cls || ""}${id === open ? " active" : ""}">${html}</div>`).join(""),
+  };
+}
+function openTab(group, id) {
+  OPEN_TABS[group] = id;
+  let bar = null, box = null;
+  document.querySelectorAll(`[data-tab^="${group}:"]`).forEach((b) => {
+    const on = b.dataset.tab === `${group}:${id}`;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+    bar = b.parentElement;
+  });
+  document.querySelectorAll(`[data-pane^="${group}:"]`).forEach((p) => {
+    p.classList.toggle("active", p.dataset.pane === `${group}:${id}`);
+    box = p.parentElement;
+  });
+  // A tab starts at its top: under the picture where the bar scrolls with the page.
+  if (box) box.scrollTop = Math.min(box.scrollTop, bar && bar.parentElement === box && bar.previousElementSibling ? bar.previousElementSibling.offsetHeight : 0);
+  if (TAB_OPENED[group]) TAB_OPENED[group](id);
+}
+
 function escapeHtml(s){
 
   if (s === null || s === undefined) return "";
@@ -375,114 +276,6 @@ function getCandidateChampionsForRole(role, usedChampIds = new Set()){
   if(unused.length > 0) return unused;
 
   return LOL_DATA.champions;
-
-}
-
-
-const SUMMONER_SPELL_ICONS = {
-
-  1: "SummonerBoost",
-
-  3: "SummonerExhaust",
-
-  4: "SummonerFlash",
-
-  6: "SummonerHaste",
-
-  7: "SummonerHeal",
-
-  11: "SummonerSmite",
-
-  12: "SummonerTeleport",
-
-  13: "SummonerMana",
-
-  14: "SummonerDot",
-
-  21: "SummonerBarrier",
-
-  32: "SummonerSnowball"
-
-};
-
-const SUMMONER_SPELL_NAMES = {
-
-  1: "Cleanse",
-
-  3: "Exhaust",
-
-  4: "Flash",
-
-  6: "Ghost",
-
-  7: "Heal",
-
-  11: "Smite",
-
-  12: "Teleport",
-
-  13: "Clarity",
-
-  14: "Ignite",
-
-  21: "Barrier",
-
-  32: "Snowball"
-
-};
-
-const TRINKET_NAMES_MAP = {
-
-  3340: "Stealth Ward",
-
-  3364: "Oracle Lens",
-
-  3363: "Farsight Alteration",
-
-  3330: "Scarecrow Effigy",
-
-  1206: "Starter Ward",
-
-  1202: "Starter Ward",
-
-  1209: "Starter Ward",
-
-  1221: "Starter Ward"
-
-};
-
-
-function getPositionIconUrl(position){
-
-  const pos = (position || "").toUpperCase();
-
-  const map = {
-
-    'TOP': 'top',
-
-    'JUNGLE': 'jungle',
-
-    'MID': 'middle',
-
-    'MIDDLE': 'middle',
-
-    'ADC': 'bottom',
-
-    'BOTTOM': 'bottom',
-
-    'BOT': 'bottom',
-
-    'SUPPORT': 'utility',
-
-    'UTILITY': 'utility'
-
-  };
-
-  const key = map[pos];
-
-  if(!key) return "";
-
-  return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${key}.png`;
 
 }
 

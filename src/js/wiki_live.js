@@ -41,20 +41,36 @@ function requestLiveWiki(kind, id, name) {
 function handleLiveWikiPage(msg) {
   const e = liveWikiEntry(msg.kind, msg.id);
   if (!e) return;
+  if (msg.passedBy) {
+    // Another item was opened before this one's turn. It is asked for again when it is opened again.
+    delete LIVE_WIKI[msg.kind + ":" + msg.id];
+    if (String(LOL_SHOP_STATE.selectedItemId) === String(msg.id)) renderShopRightPane();
+    return;
+  }
   let data = null;
+  let history = null;
   if (msg.success && msg.html) {
     try {
-      const doc = new DOMParser().parseFromString(msg.html, "text/html");
-      data = msg.kind === "champion" ? readWikiAbilities(doc) : readWikiItem(doc, msg.id);
+      const read = (html) => new DOMParser().parseFromString(html, "text/html");
+      const parts = msg.html.split(ITEM_HISTORY_MARK);
+      const doc = read(msg.kind === "item" ? parts[0] : msg.html);
+      if (msg.kind === "champion") data = readWikiAbilities(doc);
+      else if (msg.kind === "history") history = readPatchHistory(doc.body);
+      else {
+        data = readWikiItem(doc, msg.id);
+        history = parts.length > 1 && isWikiItemPage(doc, msg.id) ? readPatchHistory(read(parts[1]).body) : [];
+      }
     } catch (err) {
       console.warn("Wiki page could not be read:", err);
     }
   }
-  e.status = data ? "ok" : "failed";
+  e.status = data || history ? "ok" : "failed";
   e.at = Date.now();
   e.patch = msg.patch || "";
   e.data = data;
+  e.history = history;
   if (msg.kind === "champion") refreshWikiSpells(msg.id);
+  else if (msg.kind === "history") refreshPatchHistory(msg.kind, msg.id);
   else if (String(LOL_SHOP_STATE.selectedItemId) === String(msg.id)) renderShopRightPane();
 }
 
@@ -177,13 +193,16 @@ function readWikiAbilities(doc) {
   return out.Q && out.R ? out : null;
 }
 
-// Passives and actives from the item box. The box must be for this very item id.
-function readWikiItem(doc, id) {
-  const box = doc.querySelector(".infobox");
-  if (!box) return null;
-  const idRow = Array.from(box.querySelectorAll(".infobox-data-row")).find((r) => wikiNodeText(r.querySelector(".infobox-data-label")) === "ID");
-  if (!idRow || !wikiNodeText(idRow.querySelector(".infobox-data-value")).split(/[^\d]+/).includes(String(id))) return null;
+// The box must be for this very item id.
+function isWikiItemPage(doc, id) {
+  const idRow = Array.from(doc.querySelectorAll(".infobox .infobox-data-row")).find((r) => wikiNodeText(r.querySelector(".infobox-data-label")) === "ID");
+  return !!idRow && wikiNodeText(idRow.querySelector(".infobox-data-value")).split(/[^\d]+/).includes(String(id));
+}
 
+// Passives and actives from the item box.
+function readWikiItem(doc, id) {
+  if (!isWikiItemPage(doc, id)) return null;
+  const box = doc.querySelector(".infobox");
   flattenWikiMarkup(box);
   const out = { passives: [], actives: [] };
   box.querySelectorAll(".infobox-header").forEach((h) => {
@@ -207,7 +226,7 @@ function readWikiItem(doc, id) {
 function liveWikiNoteHtml(kind, id, name) {
   const e = liveWikiEntry(kind, id);
   const official = (p) => (typeof toOfficialLeaguePatch === "function" ? toOfficialLeaguePatch(p) : p);
-  if (e && e.status === "ok") {
+  if (e && e.status === "ok" && e.data) {
     const url = "https://wiki.leagueoflegends.com/en-us/" + encodeURIComponent(wikiPageName(name).replace(/ /g, "_")).replace(/'/g, "%27");
     const old = e.patch && e.patch !== WIKI_STATE.patch ? `, saved on patch ${escapeHtml(official(e.patch))}` : "";
     return `<div class="wiki-source-note">Numbers from the <a href="${url}" onclick="openExternalUrl(event, this.href)">League of Legends Wiki</a> (CC BY-SA)${old}</div>`;

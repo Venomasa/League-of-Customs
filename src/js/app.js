@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.8.7";
+const APP_VERSION = "v0.8.8";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -106,6 +106,8 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handleScoutMessage === "function") handleScoutMessage(data);
       } else if (data && data.appHidden !== undefined) {
         handleAppHidden(data.appHidden);
+      } else if (data && data.fullScreen !== undefined) {
+        handleFullScreen(data.fullScreen === true);
       } else if (data && data.autoStart) {
         handleAutoStart(data);
       } else if (data && data.overlayKeys) {
@@ -259,6 +261,33 @@ function minimizeAppWindow() {
     fetch("/window/minimize").catch(function () {});
   }
 }
+
+// The window covers the whole screen, or goes back to its size. The host remembers it for the next start.
+function toggleFullScreen() {
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage("toggle-full-screen");
+  else if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+function handleFullScreen(on) {
+  document.body.classList.toggle("is-full-screen", on);
+  const button = document.getElementById("btnFullScreen");
+  if (button) {
+    button.title = on ? "Back to a window (F11)" : "Full screen (F11)";
+    button.setAttribute("aria-label", button.title);
+  }
+  const box = document.getElementById("settingFullScreen");
+  if (box) box.checked = on;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "F11") return;
+  e.preventDefault();
+  if (!e.repeat) toggleFullScreen();
+});
+
+if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage("get-full-screen");
+else document.addEventListener("fullscreenchange", () => handleFullScreen(!!document.fullscreenElement));
 
 function closeAppWindow() {
   if (window.chrome && window.chrome.webview) {
@@ -591,12 +620,6 @@ function closeAboutModal() {
   closeSettingsModal();
 }
 
-function onOverlayClick(e) {
-  if (e.target && e.target.id === "aboutModal") {
-    closeAboutModal();
-  }
-}
-
 function openExternalLink(e, url) {
   e.preventDefault();
 
@@ -628,32 +651,6 @@ document.addEventListener("keydown", (e) => {
 // SEMANTIC VERSIONING & LIVE SYNC ENGINE
 
 // ==========================================================================
-
-function parseSemVer(str) {
-  if (!str) return [0, 0, 0];
-
-  const clean = str.toString().replace(/^v/i, "").trim();
-
-  const parts = clean.split(/[.-]/).map((p) => parseInt(p, 10) || 0);
-
-  return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
-}
-
-function isNewerVersion(latest, current) {
-  const [lMaj, lMin, lPatch] = parseSemVer(latest);
-
-  const [cMaj, cMin, cPatch] = parseSemVer(current);
-
-  if (lMaj > cMaj) return true;
-
-  if (lMaj < cMaj) return false;
-
-  if (lMin > cMin) return true;
-
-  if (lMin < cMin) return false;
-
-  return lPatch > cPatch;
-}
 
 function toOfficialLeaguePatch(ver) {
   if (ver && typeof ver === "string") {
@@ -728,8 +725,6 @@ function updateDisplayedLeagueVersion(ver) {
   // Items Page Shop Badges
   const lolShopSidebarPatch = document.getElementById("lolShopSidebarPatch");
   if (lolShopSidebarPatch) lolShopSidebarPatch.innerText = finalVer;
-  const lolShopPatchTag = document.getElementById("lolShopPatchTag");
-  if (lolShopPatchTag) lolShopPatchTag.innerText = "PATCH " + finalVer;
 }
 
 const LOL_CACHE_REV = 2;

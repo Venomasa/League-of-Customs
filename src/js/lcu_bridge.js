@@ -9,7 +9,7 @@ async function readFromLolClient() {
   btn.disabled = true;
   btn.innerText = "Connecting...";
   status.className = "lcu-status";
-  status.innerHTML = "Connecting to League Client...";
+  status.textContent = "Connecting to League Client...";
 
   if (window.chrome && window.chrome.webview) {
     // Safety timeout — re-enable the button if C# never replies (e.g. League not running)
@@ -21,7 +21,7 @@ async function readFromLolClient() {
 
         status.className = "lcu-status err";
 
-        status.innerHTML =
+        status.textContent =
           "No response from League Client. Make sure League is running with an open lobby.";
       }
     }, 6000);
@@ -49,7 +49,7 @@ async function readFromLolClient() {
   } catch (e) {
     status.className = "lcu-status err";
 
-    status.innerHTML =
+    status.textContent =
       e.name === "TimeoutError" || e.message.includes("fetch")
         ? "Could not connect to League Client. Make sure League is running with an open lobby."
         : e.message;
@@ -120,7 +120,7 @@ function handleLobbyResult(data) {
 
   if (data.error) {
     status.className = "lcu-status err";
-    status.innerHTML = data.error;
+    status.textContent = data.error;
   } else if (data.players && data.players.length > 0) {
     switchInputMode("manual");
 
@@ -138,13 +138,13 @@ function handleLobbyResult(data) {
 
     status.className = "lcu-status ok";
 
-    status.innerHTML = `Loaded ${data.players.length} players from lobby.`;
+    status.textContent = `Loaded ${data.players.length} players from lobby.`;
 
     showToast(`${data.players.length} players loaded`);
   } else {
     status.className = "lcu-status err";
 
-    status.innerHTML = "Lobby is empty. Make sure players have joined.";
+    status.textContent = "Lobby is empty. Make sure players have joined.";
   }
 }
 

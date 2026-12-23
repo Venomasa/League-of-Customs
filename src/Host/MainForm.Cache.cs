@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -25,11 +26,8 @@ namespace LoLRandomizer
 
         public class CacheSettings
         {
-            public bool cacheWiki = true;
-            public bool cachePatches = true;
             public bool cacheProfiles = true;
             public bool cacheImages = true;
-            public bool persistentOffline = true;
             public string customCacheDir = "";
         }
 
@@ -66,11 +64,8 @@ namespace LoLRandomizer
                     var d = ser.Deserialize<Dictionary<string, object>>(json);
                     if (d != null)
                     {
-                        if (d.ContainsKey("cacheWiki")) _cacheSettings.cacheWiki = Convert.ToBoolean(d["cacheWiki"]);
-                        if (d.ContainsKey("cachePatches")) _cacheSettings.cachePatches = Convert.ToBoolean(d["cachePatches"]);
                         if (d.ContainsKey("cacheProfiles")) _cacheSettings.cacheProfiles = Convert.ToBoolean(d["cacheProfiles"]);
                         if (d.ContainsKey("cacheImages")) _cacheSettings.cacheImages = Convert.ToBoolean(d["cacheImages"]);
-                        if (d.ContainsKey("persistentOffline")) _cacheSettings.persistentOffline = Convert.ToBoolean(d["persistentOffline"]);
                         if (d.ContainsKey("customCacheDir") && d["customCacheDir"] != null) _cacheSettings.customCacheDir = d["customCacheDir"].ToString();
                     }
                 }
@@ -114,6 +109,22 @@ namespace LoLRandomizer
                 if (!Directory.Exists(_defaultCacheRoot)) Directory.CreateDirectory(_defaultCacheRoot);
                 return _defaultCacheRoot;
             }
+        }
+
+        // The app deletes old files of its own. In a folder that already holds something else it gets a folder for
+        // itself, so nothing there can be taken for its own.
+        private const string OwnFolderName = "League of Customs cache";
+        private static readonly string[] OwnFolders = { "wiki", "patches", "profiles", "images", "universe-stories" };
+
+        internal static string OwnCacheFolder(string picked, string current)
+        {
+            string path = Path.GetFullPath(picked);
+            Func<string, string> bare = p => p.TrimEnd('\\', '/');
+            if (!string.IsNullOrEmpty(current) && string.Equals(bare(path), bare(current), StringComparison.OrdinalIgnoreCase)) return path;
+            if (!Directory.Exists(path) || string.Equals(Path.GetFileName(bare(path)), OwnFolderName, StringComparison.OrdinalIgnoreCase)) return path;
+            var entries = Directory.GetFileSystemEntries(path).Select(e => Path.GetFileName(e).ToLowerInvariant()).ToList();
+            bool usedBefore = entries.Contains("wiki") && entries.Contains("profiles") && entries.All(e => OwnFolders.Contains(e));
+            return entries.Count == 0 || usedBefore ? path : Path.Combine(path, OwnFolderName);
         }
 
         private static string FindDefaultCacheRoot()
@@ -164,11 +175,17 @@ namespace LoLRandomizer
             return dir;
         }
 
+        private static string GetUniverseStoriesDir() { return Path.Combine(GetCacheRootDir(), "universe-stories"); }
+
+        // One folder for each server images come from: the only ones cleaned in there.
+        private static readonly string[] ImageHosts = { "ddragon.leagueoflegends.com", "raw.communitydragon.org", "cmsassets.rgpub.io" };
+        private static string ImageHostFolder(string host) { return host.Replace('.', '_'); }
+
         private static string GetLocalImageCachePath(string uri)
         {
             string imgDir = GetImagesCacheDir();
             Uri u = new Uri(uri);
-            string cleanHost = u.Host.Replace('.', '_');
+            string cleanHost = ImageHostFolder(u.Host);
             string path = u.AbsolutePath.TrimStart('/');
             // Riot's CMS sends any size of the same path (?w=800...): one file per size, or the small
             // copy would be shown in place of the full image.
@@ -317,7 +334,8 @@ namespace LoLRandomizer
             {
                 string dir = GetImagesCacheDir();
                 if (!Directory.Exists(dir)) return;
-                var files = new DirectoryInfo(dir).GetFiles("*", SearchOption.AllDirectories);
+                var files = ImageHosts.Select(h => new DirectoryInfo(Path.Combine(dir, ImageHostFolder(h)))).Where(d => d.Exists)
+                    .SelectMany(d => d.GetFiles("*", SearchOption.AllDirectories)).ToArray();
                 long total = 0;
                 foreach (var f in files) total += f.Length;
                 if (total <= ImageCacheMaxBytes) return;
@@ -349,19 +367,46 @@ namespace LoLRandomizer
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
-        private static void PurgeDirectory(string path)
+        private static readonly string[] SavedFileTypes = { ".json", ".html", ".txt", ".tmp" };
+
+        // Only what the app saves itself: its files, and the folders named here.
+        private static void PurgeDirectory(string path, params string[] folders)
         {
             if (!Directory.Exists(path)) return;
             try
             {
-                foreach (var f in Directory.GetFiles(path))
+                foreach (var f in Directory.GetFiles(path).Where(f => SavedFileTypes.Contains(Path.GetExtension(f).ToLowerInvariant())))
                 {
                     try { File.Delete(f); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                 }
-                foreach (var d in Directory.GetDirectories(path))
+                foreach (var d in folders.Select(f => Path.Combine(path, f)).Where(Directory.Exists))
                 {
                     try { Directory.Delete(d, true); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                 }
+            }
+            catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
+        }
+
+        internal static void PurgeCache(string target)
+        {
+            bool all = target == "all";
+            if (all || target == "wiki") { PurgeDirectory(GetWikiCacheDir()); PurgeDirectory(GetUniverseStoriesDir()); }
+            if (all || target == "patches") PurgeDirectory(GetPatchesCacheDir());
+            if (all || target == "profiles") lock (_matchStoreLock) PurgeDirectory(GetProfilesCacheDir(), "matches");
+            if (all || target == "images") PurgeDirectory(GetImagesCacheDir(), ImageHosts.Select(ImageHostFolder).ToArray());
+        }
+
+        // Champion, item and rune files are saved once for each patch, and numbers for each matchup looked at. What
+        // no longer gets read goes: files of patches before the newest saved two, and numbers nobody asked for in two months.
+        private static void TrimWikiCache()
+        {
+            try
+            {
+                var files = new DirectoryInfo(GetWikiCacheDir()).GetFiles();
+                foreach (var group in files.Select(f => new { File = f, Name = Regex.Match(f.Name, @"^(.+)_(\d+\.\d+\.\d+)\.json$") }).Where(x => x.Name.Success).GroupBy(x => x.Name.Groups[1].Value))
+                    foreach (var old in group.OrderByDescending(x => new Version(x.Name.Groups[2].Value)).Skip(2)) old.File.Delete();
+                foreach (var f in files)
+                    if (Regex.IsMatch(f.Name, @"^(build|versus|matchups|synergy|pro)_") && (DateTime.UtcNow - f.LastWriteTimeUtc).TotalDays > 60) f.Delete();
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
@@ -388,9 +433,9 @@ namespace LoLRandomizer
 
         private void RunOfflineWikiDownloader()
         {
+            _cancelOfflineWiki = false; // started again right after Cancel: the one that is still running goes on
             if (_isDownloadingOfflineWiki) return;
             _isDownloadingOfflineWiki = true;
-            _cancelOfflineWiki = false;
 
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -398,7 +443,7 @@ namespace LoLRandomizer
                 ser.MaxJsonLength = 20971520;
                 try
                 {
-                    string patchVer = "16.18.1";
+                    string patchVer = _latestVerifiedLeaguePatch;
                     try
                     {
                         string versionsText = DownloadHttpString("https://ddragon.leagueoflegends.com/api/versions.json", 7000);
@@ -425,7 +470,7 @@ namespace LoLRandomizer
                     }
                     catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
-                    if (_cancelOfflineWiki) { _isDownloadingOfflineWiki = false; return; }
+                    if (_cancelOfflineWiki) return;
 
                     // 2. Runes
                     SendWikiDownloadProgress("Downloading runes reforged specifications...", 2, 100, 8, patchVer);
@@ -439,7 +484,7 @@ namespace LoLRandomizer
                     }
                     catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
-                    if (_cancelOfflineWiki) { _isDownloadingOfflineWiki = false; return; }
+                    if (_cancelOfflineWiki) return;
 
                     // 3. Spells
                     SendWikiDownloadProgress("Downloading summoner spells...", 3, 100, 10, patchVer);
@@ -453,7 +498,7 @@ namespace LoLRandomizer
                     }
                     catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
-                    if (_cancelOfflineWiki) { _isDownloadingOfflineWiki = false; return; }
+                    if (_cancelOfflineWiki) return;
 
                     // 4. Champions
                     SendWikiDownloadProgress("Fetching champion catalog...", 4, 100, 12, patchVer);
@@ -474,12 +519,13 @@ namespace LoLRandomizer
                     }
                     catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
 
-                    int totalChamps = champIds.Count > 0 ? champIds.Count : 168;
+                    if (champIds.Count == 0) throw new WebException("Riot's server did not answer. Check your connection and try again.");
+                    int totalChamps = champIds.Count, saved = 0;
 
-                    for (int i = 0; i < champIds.Count; i++)
+                    int done = 0;
+                    Parallel.ForEach(champIds, new ParallelOptions { MaxDegreeOfParallelism = 6 }, (cid, loop) =>
                     {
-                        if (_cancelOfflineWiki) break;
-                        string cid = champIds[i];
+                        if (_cancelOfflineWiki) { loop.Stop(); return; }
                         string targetFile = Path.Combine(wikiDir, "champ_" + cid + "_" + patchVer + ".json");
                         if (!File.Exists(targetFile) || new FileInfo(targetFile).Length < 20)
                         {
@@ -493,6 +539,7 @@ namespace LoLRandomizer
                             }
                             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                         }
+                        if (File.Exists(targetFile)) Interlocked.Increment(ref saved);
 
                         if (_cacheSettings.cacheImages)
                         {
@@ -508,15 +555,15 @@ namespace LoLRandomizer
                             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
                         }
 
-                        int percent = 12 + (int)((double)(i + 1) / totalChamps * 88.0);
-                        SendWikiDownloadProgress("Ingested " + cid + " (" + (i + 1) + "/" + totalChamps + ")", i + 1, totalChamps, percent, patchVer);
-                        Thread.Sleep(12);
-                    }
+                        int count = Interlocked.Increment(ref done);
+                        SendWikiDownloadProgress("Ingested " + cid, count, totalChamps, 12 + (int)((double)count / totalChamps * 88.0), patchVer);
+                    });
 
                     var completeDict = new Dictionary<string, object>
                     {
                         { "cacheType", "wiki-download-complete" },
-                        { "success", !_cancelOfflineWiki },
+                        { "success", !_cancelOfflineWiki && saved == totalChamps },
+                        { "error", (totalChamps - saved) + " champions did not load. Start it again to get the rest." },
                         { "totalChampions", totalChamps },
                         { "patch", patchVer }
                     };

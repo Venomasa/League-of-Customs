@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -147,6 +148,8 @@ namespace LoLRandomizer
 
             lock (_scoutCache)
             {
+                // The app may run for days: nobody's games stay longer than they are used.
+                foreach (string old in _scoutCache.Where(p => (DateTime.UtcNow - p.Value.Key).TotalMinutes >= 3).Select(p => p.Key).ToList()) _scoutCache.Remove(old);
                 _scoutCache[puuid] = new KeyValuePair<DateTime, Dictionary<string, object>>(DateTime.UtcNow, result);
             }
             return result;

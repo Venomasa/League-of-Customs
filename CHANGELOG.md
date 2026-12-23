@@ -2,6 +2,33 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.8.8] — 2026-12-23
+
+### New
+- **Windowed full screen:** the button next to minimize, F11, two clicks on the title bar, or Settings, General. The app covers the whole screen, draws its pages larger to fill it, and opens the same way next time. Alt+Tab and the overlay work as before.
+- **Patch history** on every champion page and under every item in the Wiki: what each patch changed, with the new value standing out, back to the first version. Text from the League of Legends Wiki.
+- Champion changes show the icon of the ability. Changes to skins are off until you tick them, and patches from the last years open Riot's own notes.
+- It stays on the PC for use without internet, and is fetched again with every new patch.
+- **Champion pages have tabs** instead of one long page: abilities, stats and biography, partners and pro games, patch history, skins. The tab you use stays open for the next champion, and all skins are in view at once.
+- **Tabs in three more long places**: a player's statistics (summary, champions, insights), the champion and region windows in Lore, and the overlay settings, where the example stays above the tabs. A region now also lists its short stories.
+
+### Fixed
+- **The window can be resized** by dragging its edges and corners.
+- **Storage folder:** choosing a folder that already holds your own files gives the app a folder of its own inside it. Before, clearing or tidying the storage could delete files of yours there. Clearing now removes only what the app saved.
+- Changing a storage switch after choosing another folder put the old folder back.
+- **Wiki download** said it was finished without internet. It now says what went wrong, can be started again right after Cancel, and loads several champions at a time.
+- **Importing a build** no longer removes item sets of yours whose title starts with "LoC", and no longer fails when one of your sets has no title.
+- **Lobby:** the last of several quick changes could be missed until the next one.
+- Saved match history can no longer go missing when the PC turns off in the middle of saving.
+- A new champion has a name as soon as the patch data arrives, without a restart.
+- An own data server set in the settings could be replaced by an older one at the next start.
+- A server that stops answering halfway is given up after 20 seconds instead of five minutes.
+
+### Smaller and lighter
+- Player data kept in memory is let go when it is out of date, for an app that runs for days.
+- Champion, item and rune files of old patches are removed from the storage folder.
+- Code and styles nothing used any more are gone.
+
 ## [v0.8.7] — 2026-12-23
 
 ### Import with a button

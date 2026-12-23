@@ -180,8 +180,8 @@ function insightsHtml(s, puuid) {
       "Nobody was on this team that often."));
   }
   if (!cards.length) return "";
-  const source = TIER_LIST.lanes ? "Tiers and usual win rates by OP.GG, ranked from Emerald up." : "";
-  return `<div class="stats-section-heading"><span>What these games say</span><small>${source}</small></div><div class="ins-grid">${cards.join("")}</div>`;
+  const source = TIER_LIST.lanes ? `<p class="stats-tab-note">Tiers and usual win rates by OP.GG, ranked from Emerald up.</p>` : "";
+  return `<div class="ins-grid">${cards.join("")}</div>${source}`;
 }
 
 function openInsightPartner(el) {

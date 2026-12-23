@@ -1191,66 +1191,6 @@ function rerollTeamSlotChamp(index) {
   );
 }
 
-async function readFromLolClientForTeam() {
-  const btn = document.getElementById("btnTeamLcu");
-
-  if (btn) {
-    btn.disabled = true;
-
-    btn.innerText = "Connecting...";
-  }
-
-  isTeamLcuPending = true;
-
-  if (window.chrome && window.chrome.webview) {
-    const t = setTimeout(() => {
-      if (btn && btn.disabled) {
-        btn.disabled = false;
-
-        btn.innerText = "Read from LoL Client";
-
-        isTeamLcuPending = false;
-
-        showToast(
-          "No response from League Client. Make sure League is running with an open lobby.",
-        );
-      }
-    }, 6000);
-
-    btn._lcuTimeout = t;
-
-    window.chrome.webview.postMessage("get-lobby");
-
-    return;
-  }
-
-  try {
-    const targetUrl = window.location.origin.startsWith("http")
-      ? window.location.origin + "/lobby-members"
-      : "http://127.0.0.1:9137/lobby-members";
-
-    const resp = await fetch(targetUrl, { signal: AbortSignal.timeout(4000) });
-
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-
-    const data = await resp.json();
-
-    handleLobbyResult(data);
-  } catch (e) {
-    if (btn) {
-      btn.disabled = false;
-
-      btn.innerText = "Read from LoL Client";
-    }
-
-    isTeamLcuPending = false;
-
-    showToast(
-      "Could not connect to League Client. Make sure League is running with an open lobby.",
-    );
-  }
-}
-
 function renderEmptyTeamSquad() {
   const container = document.getElementById("teamSquadContainer");
 

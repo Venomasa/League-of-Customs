@@ -37,6 +37,7 @@ namespace LoLRandomizer
 
         public static void Apply(HttpWebRequest req, string proxyBase)
         {
+            req.ReadWriteTimeout = MainForm.StalledAfterMs;
             req.Headers["X-Customs-Token"] = MainForm.CUSTOMS_CLIENT_TOKEN;
             req.Headers["X-Customs-Client"] = "LeagueOfCustoms";
             string token = GetToken(proxyBase);
