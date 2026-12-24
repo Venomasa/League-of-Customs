@@ -41,6 +41,7 @@ namespace LoLRandomizer
         public List<string> Skills = new List<string>(), Order = new List<string>();
         public List<OverlayTab> Variants = new List<OverlayTab>(); // builds of other styles to choose from, in champion select
         public List<OverlayStep> Path = new List<OverlayStep>(); // the order to buy in, with what each item is built from
+        public OverlayMore More;
         public string OptionsTitle = "Then pick what fits";
         public string PathTitle = ""; // "Build path · vs AP, heal" when the enemy picks changed it
         public string Mine = "";    // the player's own record on the pick
@@ -50,6 +51,13 @@ namespace LoLRandomizer
 
     // One item of the build path and the items it is built from.
     internal class OverlayStep { public string Icon = ""; public List<string> Parts = new List<string>(); }
+
+    // The popular builds to choose from, under one button of the Build tab: open, they stand in place of the build.
+    internal class OverlayPick { public string Id = "", Note = ""; public bool On; public List<string> Icons = new List<string>(); }
+
+    internal class OverlayPickList { public string Title = ""; public List<OverlayPick> Rows = new List<OverlayPick>(); }
+
+    internal class OverlayMore { public string Label = "", Note = ""; public bool Open; public List<OverlayPickList> Sections = new List<OverlayPickList>(); }
 
     // A tab, or with an Icon a lane to choose. On: the open one.
     internal class OverlayTab { public string Id = "", Label = "", Icon = ""; public bool On, Own; }
@@ -88,8 +96,10 @@ namespace LoLRandomizer
         public List<OverlayTab> Tabs = new List<OverlayTab>(), Lanes = new List<OverlayTab>();
         public List<OverlayGroup> Groups = new List<OverlayGroup>();
         public List<OverlayList> Lists = new List<OverlayList>();
+        public List<OverlayGroup> Bans = new List<OverlayGroup>(); // champion select, until your ban is in
+        public Dictionary<string, string> Names = new Dictionary<string, string>(); // of the pictures, by their address
 
-        public bool IsEmpty { get { return Allies.Count + Enemies.Count == 0 && Build == null && AllyDamage == null && EnemyDamage == null && Note.Length == 0 && Suggest.Count + Groups.Count + Lists.Count == 0; } }
+        public bool IsEmpty { get { return Allies.Count + Enemies.Count == 0 && Build == null && AllyDamage == null && EnemyDamage == null && Note.Length == 0 && Suggest.Count + Bans.Count + Groups.Count + Lists.Count == 0; } }
 
         public static OverlayModel Parse(string json)
         {
@@ -116,6 +126,9 @@ namespace LoLRandomizer
             m.Tabs = TabList(root, "tabs");
             m.Lanes = TabList(root, "lanes");
             foreach (var d in Objects(root, "groups", 6)) m.Groups.Add(new OverlayGroup { Title = Str(d, "title", 46), Tone = Str(d, "tone", 4), List = Matchups(d, "list", 7) });
+            foreach (var d in Objects(root, "bans", 2)) m.Bans.Add(new OverlayGroup { Title = Str(d, "title", 40), List = Matchups(d, "list", 6) });
+            var names = root.ContainsKey("names") ? root["names"] as Dictionary<string, object> : null;
+            if (names != null) foreach (var url in names.Keys) m.Names[Clip(url, 300)] = Str(names, url, 40);
             foreach (var d in Objects(root, "lists", 3))
             {
                 var list = new OverlayList { Title = Str(d, "title", 40), Head = Strings(d, "head", 3, 8) };
@@ -142,6 +155,7 @@ namespace LoLRandomizer
                 }
             foreach (var x in Suggest) yield return x.Icon;
             foreach (var x in Lanes) yield return x.Icon;
+            foreach (var g in Bans) foreach (var x in g.List) yield return x.Icon;
             foreach (var g in Groups) foreach (var x in g.List) yield return x.Icon;
             foreach (var l in Lists) foreach (var x in l.Rows) yield return x.Icon;
             foreach (var b in new[] { Build, Strip })
@@ -150,6 +164,7 @@ namespace LoLRandomizer
                 yield return b.Icon; yield return b.Tree; yield return b.Boots;
                 foreach (var list in new[] { b.Runes, b.Second, b.Shards, b.Spells, b.Start, b.Core, b.Options })
                     foreach (var u in list) yield return u;
+                if (b.More != null) foreach (var s in b.More.Sections) foreach (var r in s.Rows) foreach (var u in r.Icons) yield return u;
                 foreach (var step in b.Path) { yield return step.Icon; foreach (var u in step.Parts) yield return u; }
             }
         }
@@ -165,9 +180,22 @@ namespace LoLRandomizer
                 Spells = Strings(b, "spells", 2, 300), Start = Strings(b, "start", 3, 300), Core = Strings(b, "core", 4, 300),
                 Options = Strings(b, "options", 5, 300), Skills = Strings(b, "skills", 3, 1), Order = Strings(b, "order", 18, 1),
                 Mine = Str(b, "mine", 50), MineRate = Num(b, "mineRate", -1), MineGames = Math.Max(0, Num(b, "mineGames", 0)),
-                Variants = TabList(b, "variants", 7),
+                Variants = TabList(b, "variants", 7), More = MoreOf(b),
                 PathTitle = Str(b, "pathTitle", 60), OptionsTitle = Str(b, "optionsTitle", 20).Length > 0 ? Str(b, "optionsTitle", 20) : "Then pick what fits",
                 Path = Objects(b, "path", 5).Select(d => new OverlayStep { Icon = Str(d, "icon", 300), Parts = Strings(d, "parts", 3, 300) }).Where(x => x.Icon.Length > 0).ToList()
+            };
+        }
+
+        private static OverlayMore MoreOf(Dictionary<string, object> build)
+        {
+            var d = build.ContainsKey("more") ? build["more"] as Dictionary<string, object> : null;
+            if (d == null) return null;
+            return new OverlayMore {
+                Label = Str(d, "label", 30), Note = Str(d, "note", 60), Open = Flag(d, "open"),
+                Sections = Objects(d, "sections", 2).Select(s => new OverlayPickList {
+                    Title = Str(s, "title", 40),
+                    Rows = Objects(s, "rows", 5).Select(r => new OverlayPick { Id = Str(r, "id", 12), Note = Str(r, "note", 24), On = Flag(r, "on"), Icons = Strings(r, "icons", 4, 300) }).ToList()
+                }).ToList()
             };
         }
 

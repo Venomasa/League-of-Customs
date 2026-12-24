@@ -65,6 +65,7 @@ namespace LoLRandomizer
         public float Scale = 1f, Opacity = 1f;
         public int AutoHideMinutes = 0;    // 0: stays until it is hidden
         public OverlayKey HideKey = OverlayKey.Parse("Ctrl+Shift+Z"), MoveKey = OverlayKey.Parse("Ctrl+Shift+X");
+        public OverlayKey TabKey, SizeKey; // null: none
 
         public static OverlayOptions Parse(string json)
         {
@@ -81,6 +82,8 @@ namespace LoLRandomizer
             o.AutoHideMinutes = (int)Number(d, "autoHide", 0, 0, 60);
             o.HideKey = OverlayKey.Parse(d.ContainsKey("hideKey") ? Convert.ToString(d["hideKey"]) : "") ?? o.HideKey;
             o.MoveKey = OverlayKey.Parse(d.ContainsKey("moveKey") ? Convert.ToString(d["moveKey"]) : "") ?? o.MoveKey;
+            o.TabKey = OverlayKey.Parse(d.ContainsKey("tabKey") ? Convert.ToString(d["tabKey"]) : "");
+            o.SizeKey = OverlayKey.Parse(d.ContainsKey("sizeKey") ? Convert.ToString(d["sizeKey"]) : "");
             return o;
         }
 

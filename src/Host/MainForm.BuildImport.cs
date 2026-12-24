@@ -49,12 +49,19 @@ namespace LoLRandomizer
 
                 int championId = 0, intentId = 0;
                 string assigned = "";
+                var wanted = new List<object>(); // what the teammates picked or show they want
                 if (cs.ContainsKey("myTeam") && cs["myTeam"] is System.Collections.ArrayList)
                 {
                     foreach (var mObj in (System.Collections.ArrayList)cs["myTeam"])
                     {
                         var m = mObj as Dictionary<string, object>;
-                        if (m == null || !m.ContainsKey("cellId") || Convert.ToInt32(m["cellId"]) != localCell) continue;
+                        if (m == null || !m.ContainsKey("cellId")) continue;
+                        if (Convert.ToInt32(m["cellId"]) != localCell)
+                        {
+                            long wants = LcuLong(m, "championId") > 0 ? LcuLong(m, "championId") : LcuLong(m, "championPickIntent");
+                            if (wants > 0) wanted.Add(wants);
+                            continue;
+                        }
                         if (m.ContainsKey("championId")) championId = Convert.ToInt32(m["championId"]);
                         if (m.ContainsKey("championPickIntent")) intentId = Convert.ToInt32(m["championPickIntent"]);
                         if (m.ContainsKey("assignedPosition") && m["assignedPosition"] != null) assigned = m["assignedPosition"].ToString();
@@ -62,7 +69,7 @@ namespace LoLRandomizer
                 }
 
                 // Locked in = my pick action is completed (ARAM / blind picks have no pick action: champion set means locked).
-                bool locked = championId > 0;
+                bool locked = championId > 0, banning = false; // banning: your own ban is still to come
                 if (cs.ContainsKey("actions") && cs["actions"] is System.Collections.ArrayList)
                 {
                     foreach (var gObj in (System.Collections.ArrayList)cs["actions"])
@@ -73,6 +80,8 @@ namespace LoLRandomizer
                         {
                             var a = aObj as Dictionary<string, object>;
                             if (a == null) continue;
+                            if (a.ContainsKey("actorCellId") && Convert.ToInt32(a["actorCellId"]) == localCell && LcuStr(a, "type") == "ban" &&
+                                !(a.ContainsKey("completed") && Convert.ToBoolean(a["completed"]))) banning = true;
                             if (a.ContainsKey("actorCellId") && Convert.ToInt32(a["actorCellId"]) == localCell &&
                                 a.ContainsKey("type") && Convert.ToString(a["type"]) == "pick")
                             {
@@ -87,6 +96,8 @@ namespace LoLRandomizer
                 foreach (string side in new[] { "myTeamBans", "theirTeamBans" })
                     foreach (var id in LcuList(bans, side) ?? new System.Collections.ArrayList()) banned.Add(id);
                 result["bans"] = banned;
+                result["banning"] = banning;
+                result["wanted"] = wanted;
 
                 AddMode(result, "https://127.0.0.1:" + port, auth, ser);
 

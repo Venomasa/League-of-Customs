@@ -5,7 +5,7 @@ const { loadScripts } = require("./helpers/browser_sandbox");
 const sent = [];
 const els = {};
 const el = (id) => (els[id] = els[id] || { id, style: {}, dataset: {}, innerHTML: "", innerText: "", classList: { toggle() {}, add() {}, remove() {} } });
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "build_import.js", "own_builds.js", "profile_stats.js", "tier_list.js", "insights.js", "wiki.js"], { globals: {
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "build_import.js", "own_builds.js", "popular_picks.js", "profile_stats.js", "tier_list.js", "insights.js", "wiki.js"], { globals: {
   chrome: { webview: { postMessage: (m) => sent.push(m) } },
   document: { getElementById: el, querySelectorAll: () => [], addEventListener() {} },
 } });

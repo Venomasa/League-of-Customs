@@ -69,7 +69,7 @@ namespace LoLRandomizer
                 var req = ser.Deserialize<Dictionary<string, object>>(json);
                 var model = OverlayModel.Parse(ser.Serialize(req["model"]));
                 string hint = Convert.ToString(req["hint"]);
-                if (hint.Length > 60) hint = hint.Substring(0, 60);
+                if (hint.Length > 140) hint = hint.Substring(0, 140);
                 bool done = false;
                 for (int i = 0; i < 25 && !done; i++)
                 {

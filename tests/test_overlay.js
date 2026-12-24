@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "own_builds.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js", "overlay.js", "overlay_tabs.js", "overlay_settings.js"]);
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "own_builds.js", "popular_picks.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js", "insights.js", "overlay.js", "overlay_tabs.js", "overlay_settings.js"]);
 const run = (code) => vm.runInContext(code, ctx);
 const get = (code) => JSON.parse(run(`JSON.stringify(${code})`));
 
@@ -89,7 +89,7 @@ assert.strictEqual(run("sent.length"), 0);
 assert.strictEqual(run("overlayNeedsLobby()"), false);
 run("syncOverlaySettings()");
 assert.deepStrictEqual(JSON.parse(run("sent[0]").slice("overlay-settings:".length)), {
-  mouse: true, size: 100, opacity: 100, autoHide: 0, small: true, hideKey: "Ctrl+Shift+Z", moveKey: "Ctrl+Shift+X", lobby: true, select: false, game: true,
+  mouse: true, size: 100, opacity: 100, autoHide: 0, small: true, hideKey: "Ctrl+Shift+Z", moveKey: "Ctrl+Shift+X", tabKey: "Ctrl+Shift+A", sizeKey: "Ctrl+Shift+S", lobby: true, select: false, game: true,
 });
 
 // The overlay gets small with the game's own answer, not before.
@@ -159,9 +159,9 @@ assert.strictEqual(gameTab("build", "inGame").build, null, "a champion's name al
 run(`APP_SETTINGS.overlayHidden = ["game.items"]; setOverlayPart("game", "damage", false); setOverlayPart("game", "items", true)`);
 assert.deepStrictEqual(get("APP_SETTINGS.overlayHidden"), ["game.damage"]);
 const example = get(`overlayExampleModel("game", "teams")`);
-assert.deepStrictEqual([example.allies.length, example.enemies.length, example.allyDamage, example.strip.core.length, get(`overlayExampleModel("game", "matchups")`).groups.find((x) => x.tone === "bad").list[0].here], [5, 5, undefined, 3, true]);
+assert.deepStrictEqual([example.allies.length, example.enemies.length, example.allyDamage, example.strip.core.length, get(`overlayExampleModel("game", "matchups")`).lists.find((x) => /^Hardest/.test(x.title)).rows[0].here], [5, 5, undefined, 3, true]);
 assert.strictEqual(run("BUILD_STATE.champKey"), "AHRI", "the example leaves the real build alone");
-run(`["lobby", "select", "game"].forEach((v) => OVERLAY_PARTS[v].forEach(([part]) => { APP_SETTINGS.overlayHidden = [v + "." + part]; const all = () => JSON.stringify(OVERLAY_TABS[v].map(([t]) => overlayExampleModel(v, t))); const a = all(); APP_SETTINGS.overlayHidden = []; if (a === all()) throw new Error("no effect: " + v + "." + part); }))`);
+run(`["lobby", "select", "game"].forEach((v) => OVERLAY_PARTS[v].forEach(([part]) => { APP_SETTINGS.overlayHidden = [v + "." + part]; const all = () => JSON.stringify(OVERLAY_VIEWS_OF[v].map(([t]) => overlayExampleModel(v, t))); const a = all(); APP_SETTINGS.overlayHidden = []; if (a === all()) throw new Error("no effect: " + v + "." + part); }))`);
 
 // Keys: the physical key counts, so an Arabic layout gives the same result.
 const key = (o) => run(`overlayKeyText(${JSON.stringify(o)})`);
@@ -218,7 +218,7 @@ assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHA
   const lane = get("(OVERLAY_TAB.id = 'matchups', overlayModel('game', live))").groups[0], g = get("(OVERLAY_TAB.id = 'teams', overlayModel('game', live))");
   assert.deepStrictEqual([lane.title, lane.list[0].rate, g.details, g.allyRank, g.enemyRank], ["Your lane against Zed, 4,119 games", 51, true, "Average Gold II", ""]);
   const s = get(`(live.phase = "ChampSelect", OVERLAY_TAB.id = "matchups", overlayModel("select", live))`), team = get(`(OVERLAY_TAB.id = "team", overlayModel("select", live))`);
-  assert.deepStrictEqual([s.groups[0].title, s.groups[0].list.map((p) => p.rate), s.groups.some((x) => x.title === "Good against"), team.allies[0].spells.length], ["Your win rate in lane against their picks", [51], true, 0], "60 games are too few to count");
+  assert.deepStrictEqual([s.lists[0].title, s.lists[0].rows.map((p) => p.rate), s.groups.some((x) => x.title === "Good against"), team.allies[0].spells.length], ["Their picks, your lane first", [51], false, 0], "60 games are too few to count");
   run(`OVERLAY_TAB.id = ""`);
   assert.strictEqual(run(`laneMatchup(238, [])`).rate, 51);
   assert.strictEqual(run(`BUILD_STATE.mode = "aram", laneMatchup(238, [])`), null);
@@ -272,7 +272,7 @@ assert.deepStrictEqual([asked()[0].champion, run("BUILD_STATE.locked")], ["AKSHA
   run(`handleOverlayAction({ overlayAction: "tab", value: "tiers" })`);
   assert.ok(run(`sent.some((x) => x.startsWith("get-tier-list:"))`));
   assert.strictEqual(get("overlayModel('select', draft)").note, "Loading the tier list...");
-  run(`var row = (id, rank) => ({ id, name: lolChampionName(id), rank, tier: 1, rate: 51.4, ban: 3.2 });
+  run(`var row = (id, rank) => ({ id, name: lolChampionName(id), rank, tier: 1, rate: 51.4, ban: 3.2, pick: 4, games: 9000 });
     Object.assign(TIER_LIST, { loading: false, patch: LOL_DATA.version || "", at: Date.now(), lanes: { top: [row(122, 1)], jungle: [], adc: [], support: [], mid: [238, 103, 127, 1, 4, 7, 8, 13, 34, 38, 45, 50, 55, 61, 90].map((id, i) => row(id, i + 1)) } })`);
   const tiers = get("overlayModel('select', draft)"), rows = tiers.lists[0].rows;
   assert.deepStrictEqual([tiers.lists[0].title, rows.length, rows[0].name, rows[0].n, rows[0].cells, rows[12].name, rows[12].me], ["Mid, still open", 13, "Ahri", 2, ["51.4%", "3%"], "Malzahar", true]);
@@ -444,5 +444,58 @@ run(`itemsAgainstLane = keep.lane; itemsForTeam = keep.team; LOL_DATA.boots = ke
   assert.deepStrictEqual(partly, [75, 17, 7, 429, 412], "the one without a lane takes top, the lane left");
   assert.strictEqual(get(`overlayByLane([{ championId: 1 }, { championId: 2 }]).length`), 2, "not five: left as it is");
 }
+
+// Matchups as lists: their picks with your lane first, then the hardest and easiest you really meet.
+{
+  run(`APP_SETTINGS.overlayHidden = []; Object.keys(LANE_MATCHUPS).forEach((k) => delete LANE_MATCHUPS[k]); window.chrome = { webview: { postMessage: (m) => sent.push(m) } }; resetBuildState(); sent.length = 0; window._lcuPhase = "ChampSelect";
+    Object.assign(BUILD_STATE, { champId: 103, champKey: "AHRI", position: "mid", mode: "ranked", build: { games: 9, core: [1], skillMax: ["Q"], skillOrder: [], spells: [], starter: [], boots: [], situational: [], runes: { primary: [], secondary: [], shards: [] }, itemNames: {}, good: [{ id: 81, rate: 56 }], bad: [{ id: 64, rate: 43 }] } });
+    var pickRoom = { status: "active", phase: "ChampSelect", queueId: 420, modeId: "CLASSIC", mapId: 11, allies: [player({ isMe: true, assignedPosition: "middle" })], enemies: [{ championId: 64 }, { championId: 238 }, { championId: 0 }] }`);
+  const at = (id) => get(`(overlayTabsFor("select"), OVERLAY_TAB.id = "${id}", overlayModel("select", pickRoom))`);
+  assert.deepStrictEqual(at("matchups").groups.map((x) => x.tone).filter(Boolean), ["good", "bad"], "the three from the build until the page is there");
+  const ask = JSON.parse(run("sent.find((x) => x.startsWith('get-lane-matchups:'))").slice(18));
+  assert.deepStrictEqual([ask.champion, ask.position], ["AHRI", "mid"]);
+  run(`handleLaneMatchups({ champion: "AHRI", position: "mid", ok: true, list: [[64, 300, 141], [238, 40000, 19200], [157, 30000, 15600], [1, 20000, 10800], [7, 9000, 4000], [3, 120, 30], [4, 60, 10]] })`);
+  const tab = at("matchups");
+  assert.deepStrictEqual(tab.lists.map((l) => [l.title, l.rows.map((x) => [x.name, x.cells[0], x.cells[1], x.here])]), [
+    ["Their picks, your lane first", [["Zed", "48%", "40.0k", false], ["Lee Sin", "47%", "300", false]]],
+    ["Hardest for Ahri", [["LeBlanc", "44%", "9.0k", false], ["Zed", "48%", "40.0k", true]]],
+    ["Easiest for Ahri", [["Annie", "54%", "20.0k", false], ["Yasuo", "52%", "30.0k", false]]],
+  ], "Galio's 120 games in 100,000 are left out");
+  assert.ok(!tab.groups.some((x) => x.tone), "the small groups make way");
+  run(`APP_SETTINGS.overlayHidden = ["select.matchups"]`);
+  assert.ok(!at("matchups").lists);
+  run(`APP_SETTINGS.overlayHidden = []`);
+
+  // Bans: only until yours is in; never a banned one, your own pick or what a teammate wants.
+  const bans = (o) => run(`handleMyChampSelect(${JSON.stringify(Object.assign({ inChampSelect: true, championId: 103, queueId: 420, gameMode: "CLASSIC", mapId: 11, assignedPosition: "middle", bans: [], banning: true }, o))})`);
+  const lostTo = (id, n) => Array.from({ length: n }, (_, i) => ({ gameId: `EUW1_${id}${i}`, gameMode: "CLASSIC", queue: "Ranked Solo", queueId: 420, map: "Summoner's Rift", championId: 103, win: false, participants: [{ puuid: "me", championId: 103, teamId: 100 }, { puuid: "z", championId: id, teamId: 200, position: "MID" }] }));
+  run(`var MY_GAMES = { list: ${JSON.stringify([...lostTo(238, 4), ...lostTo(1, 3), ...lostTo(64, 3), ...lostTo(90, 2)])}, puuid: "me" }, allLoadedMatches = [], currentProfileData = null, isMyProfile = () => false`);
+  run("pickRoom.enemies = []"); // nobody picks before the bans are done
+  bans({ bans: [1], wanted: [64] });
+  let b = at("build").bans;
+  assert.deepStrictEqual(b.map((x) => [x.title, x.list.map((y) => y.note || y.rate)]), [["Bans: you lost to", ["4 of 4"]], ["Hard for Ahri", [44, 48]]]);
+  bans({ banning: false });
+  assert.deepStrictEqual(at("build").bans, []);
+  bans({ championId: 0 });
+  run(`MY_GAMES.list = []`);
+  b = at("build").bans;
+  assert.strictEqual(b[0].title, "Bans: strong Mid now", "nothing wanted yet: the lane's best");
+  assert.ok(b[0].list.length > 0 && b[0].list.length <= 6);
+  run(`APP_SETTINGS.overlayHidden = ["select.bans"]`);
+  assert.ok(!(at("build").bans || []).length);
+  run(`APP_SETTINGS.overlayHidden = []; pickRoom.queueId = 450; pickRoom.modeId = "ARAM"; pickRoom.mapId = 12`);
+  assert.deepStrictEqual(at("build").bans, [], "no bans on the Howling Abyss");
+}
+
+// The names of the pictures, components too; none for what has no name.
+{
+  run(`lolRememberRecipes({ 1037: { name: "Pickaxe" } })`);
+  const url = (x) => run(x);
+  const names = get(`overlayNames({ a: [lolItemIconUrl(1037), lolItemIconUrl(999999)], b: { c: lolChampionIconUrl(103), d: lolRuneIconUrl(lolRuneById(8112)), e: lolSpellIconUrl(4), f: overlayRoleUrl("MIDDLE") } })`);
+  assert.deepStrictEqual([names[url("lolItemIconUrl(1037)")], names[url("lolChampionIconUrl(103)")], names[url("lolRuneIconUrl(lolRuneById(8112))")], names[url("lolSpellIconUrl(4)")], Object.keys(names).length], ["Pickaxe", "Ahri", "Electrocute", "Flash", 4]);
+}
+
+// A key an action before it already has does nothing for the later one.
+assert.deepStrictEqual(get(`(APP_SETTINGS.overlayMoveKey = "Ctrl+Shift+A", overlayKeysInUse())`), { hideKey: "Ctrl+Shift+Z", moveKey: "Ctrl+Shift+A", tabKey: "", sizeKey: "Ctrl+Shift+S" });
 
 console.log("overlay: ok");

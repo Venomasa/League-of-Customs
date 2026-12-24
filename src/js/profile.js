@@ -1166,7 +1166,7 @@ const MY_PROFILE_KEY = "loc_my_profile"; // opened at the start while the client
 const MY_GAMES_AT_START_MS = [0, 10000, 20000, 40000, 60000];
 const MY_GAMES_AFTER_GAME_MS = [4000, 8000, 15000, 30000, 60000, 120000];
 const PHASES_IN_GAME = ["GameStart", "InProgress", "Reconnect"];
-const MY_GAMES = { waits: [], timer: null, newest: 0, newerThan: 0, gameStart: 0, afterGame: false };
+const MY_GAMES = { waits: [], timer: null, newest: 0, newerThan: 0, gameStart: 0, afterGame: false, list: [], puuid: "" }; // list: those the client gave since the app opened
 
 function refreshMyGames(waits, newerThan, afterGame = false) {
   Object.assign(MY_GAMES, { waits: waits.slice(), newerThan, afterGame });
@@ -1183,6 +1183,11 @@ function handleMyGames(data) {
   const games = data.matches || [];
   const newest = Math.max(0, ...games.map(matchTimeMs));
   const shown = currentProfileData;
+  if (data.myGamesType === "games" && games.length) {
+    const have = new Set(games.map((m) => m.gameId));
+    MY_GAMES.list = games.concat(MY_GAMES.puuid === data.puuid ? MY_GAMES.list.filter((m) => !have.has(m.gameId)) : []);
+    MY_GAMES.puuid = data.puuid;
+  }
   const mine = data.myGamesType === "games" && games.length && shown && (shown.puuid === data.puuid || isMyProfile(shown));
   const arrived = newest > MY_GAMES.newerThan;
   MY_GAMES.newest = Math.max(MY_GAMES.newest, newest);

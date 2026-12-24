@@ -5,7 +5,7 @@ const { loadScripts } = require("./helpers/browser_sandbox");
 
 const sent = [], toasts = [], els = {};
 const el = (id) => (els[id] = els[id] || { id, innerHTML: "", style: {}, classList: { toggle() {}, add() {}, remove() {} }, querySelectorAll: () => [] });
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "own_builds.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js",
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "own_builds.js", "popular_picks.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js",
   "overlay.js", "overlay_tabs.js", "overlay_settings.js", "wiki_calc_data.js", "wiki_live.js", "wiki_tooltip.js", "wiki.js", "builder_data.js", "builder_calc.js", "builder_runes.js", "builder_popular.js", "builder_compare.js", "builder.js"], { globals: {
   chrome: { webview: { postMessage: (m) => sent.push(m), addEventListener() {} } }, fetch: () => Promise.reject(new Error("offline")), setTimeout: () => 0, clearTimeout() {},
   document: { getElementById: (id) => (id === "buildImportPanel" ? el(id) : null), querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
@@ -125,4 +125,54 @@ run(`renderBuildPanel()`);
 assert.match(els.buildImportPanel.innerHTML, /Mine/);
 run(`chooseBuildVariant("o:x")`);
 assert.deepStrictEqual(get(`[overlayBuild("select").path.length, overlayBuild("select").skills]`), [1, []]);
+// More popular builds: a button on the Build tab opens the lists, one row of each can be taken
+run(`WIKI_STATE.allItems = Object.fromEntries([["6655", "Luden's Echo"], ["4645", "Shadowflame"], ["3089", "Rabadon's Deathcap"], ["3135", "Void Staff"], ["3157", "Zhonya's Hourglass"], ["3020", "Sorcerer's Shoes"]]
+  .map(([id, name]) => [id, { id, name, from: [], into: [], gold: { total: 3000 }, tags: id === "3020" ? ["Boots"] : [], shopCategory: id === "3020" ? "boots" : "legendary", stats: {}, description: "", maps: { 11: true } }]));
+  localStorage.setItem(BUILDER_SAVED_KEY, "[]"); BUILDER.sent = null; APP_SETTINGS.autoImportBuild = false; buildImportsItself = () => false; pick(103); BUILD_STATE.champKey = "AHRI"; OPGG.boots = [3020];`);
+sent.length = 0;
+const act = (overlayAction, value = "") => run(`handleOverlayAction(${JSON.stringify({ overlayAction, value })})`);
+const more = () => get(`overlayBuild("select").more`);
+assert.deepStrictEqual([more().open, more().sections], [false, []]);
+act("popular");
+const asked = last("get-popular-builds:");
+assert.deepStrictEqual([asked.champion, asked.position, asked.opponent], ["AHRI", "mid", "SYNDRA"]);
+assert.match(more().note, /Loading/);
+const page = (ids) => [8200, 8300, 8214, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5011].map((x, i) => ids[i] || x);
+run(`handleBuildImportMessage(${JSON.stringify({ buildType: "popular-builds", requestId: asked.requestId, ok: true, lanes: [], boots: [[[3020], 900, 450]],
+  paths: [[[6655, 4645, 3089], 800, 420], [[6655, 3157, 3135], 300, 150], [[6655, 4645, 3089, 3157], 200, 110]], runes: [[page([]), 700, 360], [page([8100, 8200, 8112, 8139, 8140, 8106, 8210, 8237]), 60, 40]] })})`);
+let lists = more().sections;
+assert.deepStrictEqual(lists.map((s) => [s.title, s.rows.map((r) => [r.id, r.note, r.on])]), [
+  ["Items, games and win rate", [["items:0", "800 games \u00b7 52.5%", false], ["items:1", "300 games \u00b7 50.0%", false]]],
+  ["Runes, games and win rate", [["runes:0", "700 games \u00b7 51.4%", false], ["runes:1", "60 games", false]]]], "no win rate for few games");
+assert.ok(lists.every((s) => s.rows.every((r) => r.icons.every(Boolean) && r.id.length <= 12 && r.note.length <= 24)));
+act("pick", "items:1");
+assert.deepStrictEqual(get("[BUILD_STATE.build.core, BUILD_STATE.build.boots, BUILD_STATE.build.runes.primary[0], BUILD_STATE.build.spells]"), [[6655, 3157, 3135], [3020], 8112, [4, 14]], "the runes stay those of the usual build");
+act("pick", "runes:0");
+assert.strictEqual(get("BUILD_STATE.build.runes.primary[0]"), 8214);
+assert.strictEqual(get(`BUILD_STATE.variants.filter((v) => v.picked).length`), 1);
+assert.deepStrictEqual(get(`overlayBuild("select").variants.map((v) => [v.label, v.on])`), [["Popular", false], ["Your pick", true]]);
+assert.strictEqual(get(`overlayBuild("select").source`), "OP.GG: 300 games with these items");
+assert.doesNotMatch(els.buildImportPanel.innerHTML, /NaN|undefined|treat this build/);
+assert.strictEqual(get("overlayBuildRole()"), "Mid");
+act("import");
+const got = last("import-build:");
+assert.deepStrictEqual([got.coreItemIds, got.bootsId, got.selectedPerkIds[0], got.spell1Id, got.selectedPerkIds.length], [[6655, 3157, 3135], 3020, 8214, 4, 9]);
+run(`handleBuildImportResult({ success: true, spellsInjected: true, itemSetInjected: true })`);
+assert.strictEqual(get("overlayImport().done"), true);
+act("pick", "items:0");
+assert.strictEqual(get("overlayImport().done"), false, "another pick is not imported yet");
+act("variant", "0");
+assert.deepStrictEqual([more().open, get("BUILD_STATE.variant")], [false, 0]);
+act("popular");
+assert.strictEqual(sent.filter((m) => m.startsWith("get-popular-builds:")).length, 1, "asked for once");
+assert.ok(more().sections.every((s) => s.rows.every((r) => !r.on)));
+act("pick", "runes:1"); act("pick", "runes:1");
+assert.strictEqual(get("BUILD_STATE.variant"), 0, "pressed again it goes off");
+run(`BUILD_STATE.position = "top"`);
+assert.strictEqual(more().open, false, "another lane has other lists");
+act("popular");
+run(`handleBuildImportMessage({ buildType: "popular-builds", requestId: ${last("get-popular-builds:").requestId}, ok: false })`);
+assert.match(more().note, /no more builds/);
+run(`BUILD_STATE.mode = "aram"`);
+assert.strictEqual(more(), null, "OP.GG has them for ranked lanes only");
 console.log("own builds: ok");

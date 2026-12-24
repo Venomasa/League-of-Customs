@@ -53,13 +53,14 @@ function lolItemIconUrl(id) {
 }
 
 // What each item is built from, from Riot's item data: { "3031": ["1038", "6670"] }. For the build path.
-const LOL_ITEM_RECIPES = { from: {}, asked: "" };
+const LOL_ITEM_RECIPES = { from: {}, names: {}, asked: "" }; // names: of every item, components too
 
 function lolRememberRecipes(itemsObj) {
   if (!itemsObj || typeof itemsObj !== "object") return;
   Object.keys(itemsObj).forEach((id) => {
     const it = itemsObj[id];
     if (it && Array.isArray(it.from) && it.from.length) LOL_ITEM_RECIPES.from[String(id)] = it.from.map(String);
+    if (it && it.name) LOL_ITEM_RECIPES.names[String(id)] = String(it.name).replace(/<[^>]+>/g, "");
   });
 }
 
@@ -97,7 +98,7 @@ function lolItemName(id, fallbackNames) {
       if (it) return it.name;
     }
   }
-  return `Item ${id}`;
+  return LOL_ITEM_RECIPES.names[id] || `Item ${id}`;
 }
 
 function lolSpellById(id) {

@@ -8,7 +8,7 @@
 
 const MIN_MATCHUP_GAMES = 100; // under this a win rate says little
 const LANE_MATCHUPS = {}; // "CHAMPION|lane|OPPONENT" (or "CHAMPION|lane|") -> { list, items, boots, asked, tries }
-const PICKS = { position: null, bans: [] }; // yours in champion select, also before you pick
+const PICKS = { position: null, bans: [], banning: false, wanted: [] }; // champion select: your lane, what is banned, whether you still ban, what teammates want
 
 // OP.GG's page for a champion in a lane. versus: with what is built against foeKey. Null until it is there.
 function matchupPage(champKey, position, foeKey, versus) {
@@ -37,6 +37,30 @@ function handleLaneMatchups(data) {
 
 const championKeyOf = (id) => opggChampionKey(lolChampionById(id));
 const myBuildLane = () => (BUILD_STATE.champKey && BUILD_STATE.mode === "ranked" ? BUILD_STATE.lane || BUILD_STATE.position : null);
+
+// The page needs an opponent to ask about: any champion of that lane will do.
+function anyOfLane(lane, notId) {
+  const first = (c) => String((c.lanes || [])[0]).toLowerCase();
+  return opggChampionKey(LOL_DATA.champions.find((c) => first(c) === lane && Number(c.key) !== Number(notId)));
+}
+
+const matchupOf = ([id, games, wins]) => ({ id, games, wins, rate: Math.round((wins / games) * 100) });
+
+// Your champion against everybody it meets on your lane: { list, hard, easy }, null until OP.GG's page is there.
+// hard and easy leave out the opponents it hardly ever meets (under 1% of the games).
+function laneMatchups() {
+  const lane = myBuildLane();
+  const page = lane && matchupPage(BUILD_STATE.champKey, lane, anyOfLane(lane, BUILD_STATE.champId), false);
+  if (!page) return null;
+  const list = page.list.filter((c) => c[1] >= MIN_MATCHUP_GAMES).map(matchupOf);
+  const all = page.list.reduce((n, c) => n + c[1], 0), met = list.filter((c) => c.games * 100 >= all);
+  const lost = (c) => safeRate(c.games - c.wins, c.games), won = (c) => safeRate(c.wins, c.games);
+  return {
+    list,
+    hard: met.filter((c) => c.wins * 2 < c.games).sort((a, b) => lost(b) - lost(a)),
+    easy: met.filter((c) => c.wins * 2 > c.games).sort((a, b) => won(b) - won(a)),
+  };
+}
 
 // The win rate of your champion against one champion.
 function laneMatchup(championId, enemies) {
@@ -82,6 +106,33 @@ const goneChampions = (data) => new Set(((data && data.allies) || []).filter((p)
 const pgRole = (name) => ({ middle: "mid", bottom: "adc", bot: "adc", utility: "support" })[String(name || "").toLowerCase()] || (["top", "jungle", "mid", "adc", "support"].includes(String(name || "").toLowerCase()) ? String(name).toLowerCase() : null);
 
 // ---------------------------------------------------------------------------
+// Bans, until yours is in
+// ---------------------------------------------------------------------------
+// Your own games, also while the page shows somebody else's profile: { games, puuid }.
+function yourGames() {
+  if (typeof MY_GAMES === "undefined") return { games: [], puuid: "" };
+  const p = currentProfileData;
+  return isMyProfile(p) && allLoadedMatches.length >= MY_GAMES.list.length ? { games: allLoadedMatches, puuid: p.puuid } : { games: MY_GAMES.list, puuid: MY_GAMES.puuid };
+}
+
+// { lost: [{ id, games, losses }], hard: [{ id, rate }], strong: [{ id, rate }], lane } or null. lost: from your own
+// games; hard: against the champion you want; strong: the best of your lane this patch, before you want one.
+// Never what is banned, or what you or a teammate want to play.
+function banChoices(data) {
+  if (window._lcuPhase !== "ChampSelect" || !PICKS.banning || !data) return null;
+  if (typeof lobbyMode === "function" && (lobbyMode(data) || {}).build !== "ranked") return null;
+  const mine = Number(BUILD_STATE.champId) || 0, lane = myPickLane((data.allies || []).find((p) => p.isMe));
+  const out = goneChampions(data);
+  PICKS.wanted.concat(mine).forEach((id) => out.add(Number(id)));
+  const open = (c) => !out.has(Number(c.id));
+  requestTierList(); // what banIdeas weighs with
+  const own = yourGames(), lost = banIdeas(own.games, own.puuid).list.filter(open);
+  const against = mine ? laneMatchups() : null;
+  const strong = !mine && lane && TIER_LIST.lanes ? TIER_LIST.lanes[lane].filter(open) : [];
+  return { lost, hard: against ? against.hard.filter(open) : [], strong, lane };
+}
+
+// ---------------------------------------------------------------------------
 // Picks against them, until you lock in
 // ---------------------------------------------------------------------------
 // The lowest win rate the games still allow (90%): 60% of 100 games counts less than 56% of 5,000.
@@ -109,10 +160,7 @@ function counterPicks(data) {
   const foe = lane && laneOpponent(enemies, lane);
   if (!foe) return null;
   const foeKey = championKeyOf(foe.id);
-  // The page needs an opponent to ask about: any champion of that lane.
-  const lanes = (c) => String((c.lanes || [])[0]).toLowerCase();
-  const any = opggChampionKey(LOL_DATA.champions.find((c) => lanes(c) === lane && Number(c.key) !== foe.id));
-  const page = matchupPage(foeKey, lane, any, false);
+  const page = matchupPage(foeKey, lane, anyOfLane(lane, foe.id), false);
   if (!page) return null;
   const gone = goneChampions(data);
   const yours = championsYouPlay(me);

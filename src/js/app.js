@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.9.4";
+const APP_VERSION = "v0.9.5";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -1413,6 +1413,8 @@ const DEFAULT_SETTINGS = {
   overlayMouse: true, // boolean: the title bar takes clicks in game
   overlayHideKey: "Ctrl+Shift+Z",
   overlayMoveKey: "Ctrl+Shift+X",
+  overlayTabKey: "Ctrl+Shift+A", // the next tab
+  overlaySizeKey: "Ctrl+Shift+S", // small or large
 };
 
 let APP_SETTINGS = Object.assign({}, DEFAULT_SETTINGS);

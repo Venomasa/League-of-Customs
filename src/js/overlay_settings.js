@@ -11,7 +11,7 @@ const OVERLAY_PLACES = [
 ];
 
 // What the example can show in each place.
-const OVERLAY_VIEWS_OF = Object.assign({}, OVERLAY_TABS, { game: OVERLAY_TABS.game.concat([["small", "While playing"]]) });
+const OVERLAY_VIEWS_OF = Object.assign({}, OVERLAY_TABS, { select: OVERLAY_TABS.select.concat([["bans", "Banning"]]), game: OVERLAY_TABS.game.concat([["small", "While playing"]]) });
 
 const OVS = { place: "game", tab: "teams", listening: null, previewId: 0, timer: null };
 
@@ -58,7 +58,7 @@ function ovsRange(label, desc, key, min, max) {
 function ovsKey(label, key) {
   return `<div class="stg-row">
     <div class="stg-text"><span class="stg-label">${label}</span></div>
-    <button type="button" class="stg-btn ovs-key${OVS.listening === key ? " is-listening" : ""}" onclick="listenOverlayKey('${key}')">${OVS.listening === key ? "Press the keys..." : escapeHtml(APP_SETTINGS[key])}</button>
+    <button type="button" class="stg-btn ovs-key${OVS.listening === key ? " is-listening" : ""}" onclick="listenOverlayKey('${key}')">${OVS.listening === key ? "Press the keys..." : escapeHtml(overlayKeysInUse()[OVERLAY_KEY_SETTINGS.find((k) => k[1] === key)[0]] || "Not set")}</button>
   </div>`;
 }
 
@@ -93,6 +93,7 @@ function renderOverlaySettings() {
     ovsToggle("Use the mouse", "Drag the overlay by its title bar, fold it with the arrow, hide it with the X and open its tabs. Clicks go through the rest of it to the game.",
       APP_SETTINGS.overlayMouse !== false, "setOverlaySetting('overlayMouse', this.checked)") +
     ovsKey("Show or hide", "overlayHideKey") + ovsKey("Move, then press again (or click Lock) to lock", "overlayMoveKey") +
+    ovsKey("Next tab (from the small one it opens the large one)", "overlayTabKey") + ovsKey("Small or large", "overlaySizeKey") +
     ovsToggle("Run the app as administrator", "Only needed when League runs as administrator: Windows then keeps the keys from other apps. Windows asks you each time the app opens.",
       OVERLAY_KEYS.always, "setRunAsAdmin(this.checked)");
   const card = (html) => `<div class="stg-card">${html}</div>`;
@@ -165,8 +166,7 @@ function onOverlayKeyDown(e) {
     const text = overlayKeyText(e);
     if (text === "") return;
     if (text === null) return showToast("Use Ctrl or Alt with a letter or number, or F1 to F12", "error");
-    const other = key === "overlayHideKey" ? "overlayMoveKey" : "overlayHideKey";
-    if (APP_SETTINGS[other] === text) return showToast("The other action already uses these keys", "error");
+    if (OVERLAY_KEY_SETTINGS.some(([, other]) => other !== key && APP_SETTINGS[other] === text)) return showToast("Another action already uses these keys", "error");
     setOverlaySetting(key, text);
   }
   OVS.listening = null;
@@ -239,13 +239,18 @@ function overlayExampleModel(view, tab) {
     const items = (list) => list.map(([id, note]) => ({ icon: lolItemIconUrl(id), note }));
     Object.assign(model.build, { versusTitle: "Built against Yasuo, win rate", versus: items([[3006, "52%"], [3047, "53%"], [6676, "52%"], [3031, "55%"], [3036, "50%"]]), fits: items([[3033, "heal"], [3026, "AD"]]) });
   }
-  if (view === "select" && show("suggest")) Object.assign(model, { suggestTitle: "Picks against Yasuo, probably your lane", suggest: [[166, 54, true], [90, 54], [127, 53], [80, 53], [4, 52]].map(([id, rate, here]) => ({ icon: lolChampionIconUrl(id), rate, here: !!here })) });
+  if (view === "select" && tab === "bans" && show("bans")) {
+    model.bans = [
+      { title: "Bans: you lost to", list: [[238, "4 of 5"], [157, "5 of 7"], [84, "3 of 4"]].map(([id, note]) => ({ icon: lolChampionIconUrl(id), note })) },
+      { title: "Hard for Akshan", list: [[517, 46], [115, 47], [8, 47]].map(([id, rate]) => ({ icon: lolChampionIconUrl(id), rate })) },
+    ];
+  } else if (view === "select" && show("suggest")) Object.assign(model, { suggestTitle: "Picks against Yasuo, probably your lane", suggest: [[166, 54, true], [90, 54], [127, 53], [80, 53], [4, 52]].map(([id, rate, here]) => ({ icon: lolChampionIconUrl(id), rate, here: !!here })) });
   if (show("damage")) Object.assign(model, { allyDamage: { p: 4, m: 1, x: 0 }, enemyDamage: { p: 3, m: 1, x: 1 } });
   if (view === "select") {
     if (model.build && show("record")) Object.assign(model.build, { mine: "your 14 games, 3.2 KDA", mineRate: 64, mineGames: 14 });
     allies.forEach((r) => Object.assign(r, { average: "", spells: [], runes: [] }));
     model.allies = show("players") ? allies.slice(3) : [];
-    return overlaySelectTab(model, tab, { ranked: true, combos: overlayExampleCombos, tiers: overlayExampleTiers });
+    return overlaySelectTab(model, tab, { ranked: true, combos: overlayExampleCombos, tiers: overlayExampleTiers, matchups: () => overlayExampleMatchups([[157, 42, 3120], [99, 52, 1460]]) });
   }
   if (!show("labels")) allies.concat(enemies).forEach((r) => (r.tags = []));
   if (!show("loadout")) allies.concat(enemies).forEach((r) => (r.spells = r.runes = []));
@@ -254,7 +259,16 @@ function overlayExampleModel(view, tab) {
   if (show("average")) Object.assign(model, { allyRank: "Average Gold II", enemyRank: "Average Platinum IV" });
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
-  return overlayGameTab(model, tab, true);
+  return overlayGameTab(model, tab, true, () => overlayExampleMatchups([[157, 42, 3120], [99, 52, 1460]]));
+}
+
+function overlayExampleMatchups(picks) {
+  const list = (title, rows, there) => overlayMatchupList(title, rows.map(([id, rate, games]) => ({ id, rate, games })), there);
+  return [
+    list("Their picks, your lane first", picks),
+    list("Hardest for Akshan", [[157, 42, 3120], [115, 43, 940], [8, 44, 1210], [517, 46, 2050], [134, 47, 1730]], [157, 99]),
+    list("Easiest for Akshan", [[81, 56, 1120], [268, 55, 980], [112, 54, 1640], [61, 53, 1410], [99, 52, 1460]], [157, 99]),
+  ];
 }
 
 // Example numbers, like the players.
@@ -291,7 +305,8 @@ function requestOverlayPreview() {
   clearTimeout(OVS.timer);
   OVS.timer = setTimeout(() => {
     if (!(window.chrome && window.chrome.webview)) return;
-    const hint = `${APP_SETTINGS.overlayHideKey} hide     ${APP_SETTINGS.overlayMoveKey} move`;
+    const keys = overlayKeysInUse();
+    const hint = [["hideKey", "hide"], ["moveKey", "move"], ["tabKey", "tab"], ["sizeKey", "size"]].filter(([k]) => keys[k]).map(([k, label]) => `${keys[k]} ${label}`).join("   ");
     window.chrome.webview.postMessage("overlay-preview:" + JSON.stringify({ id: ++OVS.previewId, hint, model: overlayExampleModel(OVS.place, OVS.tab) }));
   }, 80);
 }

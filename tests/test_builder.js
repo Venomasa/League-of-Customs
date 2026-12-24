@@ -208,7 +208,7 @@ assert.deepStrictEqual([reworded.bonusAs.toFixed(1), reworded.runesNotCounted.le
 const els = {}, sent = [], toasts = [];
 const el = (id) => (els[id] = els[id] || { id, innerHTML: "", textContent: "", style: {}, querySelectorAll: () => [], focus() {}, select() {}, classList: { toggle() {} } });
 const asked = [];
-const page = loadScripts(["lol_data.js", "lol_assets.js", "wiki_calc_data.js", "wiki_live.js", "wiki_tooltip.js", "build_import.js", "own_builds.js", "matchups.js", "tier_list.js", "wiki.js", "builder_data.js", "builder_calc.js", "builder_runes.js", "builder_popular.js", "builder_compare.js", "builder.js"], { globals: {
+const page = loadScripts(["lol_data.js", "lol_assets.js", "wiki_calc_data.js", "wiki_live.js", "wiki_tooltip.js", "build_import.js", "own_builds.js", "popular_picks.js", "matchups.js", "tier_list.js", "wiki.js", "builder_data.js", "builder_calc.js", "builder_runes.js", "builder_popular.js", "builder_compare.js", "builder.js"], { globals: {
   chrome: { webview: { postMessage: (m) => sent.push(m), addEventListener() {} } }, _activeAppTab: "builder",
   toOfficialLeaguePatch: (v) => { const [a, b] = v.split("."); return `${Number(a) + 10}.${b}`; }, // app.js
   showToast: (t) => toasts.push(t), confirm: () => true,

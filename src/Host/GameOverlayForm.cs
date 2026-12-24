@@ -22,8 +22,9 @@ namespace LoLRandomizer
     // It never takes the keyboard focus. Drag it by its title bar, fold it with the arrow, close it with the X.
     // Once the game has loaded it is only a strip with the build, until its button brings back the rest.
     // In game only the title bar and the tabs take clicks (OverlayOptions.Mouse); they go through the rest.
-    // Two keys do the same in game (OverlayOptions.HideKey / MoveKey). League does not always let a
-    // registered hotkey through, so the state of those two keys is looked at as well.
+    // Four keys do the same in game: hide, move, next tab, small or large (OverlayOptions). League does not
+    // always let a registered hotkey through, so the state of those keys is looked at as well.
+    // Next to the client the name of an item, rune or champion shows while the mouse is on it.
     // ======================================================================
     internal class GameOverlayForm : Form
     {
@@ -56,7 +57,7 @@ namespace LoLRandomizer
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         private struct OverlayBlend { public byte Op, Flags, Alpha, Format; }
 
-        private const int HotkeyHideId = 0x4C4F, HotkeyMoveId = 0x4C50;
+        private const int HotkeyHideId = 0x4C4F, HotkeyMoveId = 0x4C50, HotkeyTabId = 0x4C51, HotkeySizeId = 0x4C52;
         private const uint ModNoRepeat = 0x4000;
         private const int DockGap = 6, SnapDistance = 18;
         private static readonly IntPtr HwndTopmost = new IntPtr(-1);
@@ -79,7 +80,11 @@ namespace LoLRandomizer
         private DateTime _gameStartUtc = DateTime.MinValue;
         private bool _keysOn, _gameInFront, _gameFolded;
         private bool _keysBlocked;   // League runs as administrator and this app does not: no key press arrives
-        private readonly KeyWatch _hideKey = new KeyWatch(HotkeyHideId), _moveKey = new KeyWatch(HotkeyMoveId);
+        private readonly KeyWatch[] _keys =
+        {
+            new KeyWatch(HotkeyHideId, "Hide", o => o.HideKey), new KeyWatch(HotkeyMoveId, "Move", o => o.MoveKey),
+            new KeyWatch(HotkeyTabId, "Tab", o => o.TabKey) { OnlyInFront = true }, new KeyWatch(HotkeySizeId, "Size", o => o.SizeKey) { OnlyInFront = true }
+        };
         private bool _moveMode;
         private bool? _gameSmall;    // null: small once the game has loaded
         private const double StartX = 0.012, StartY = 0.10;
@@ -95,13 +100,16 @@ namespace LoLRandomizer
         private bool _pressed, _dragging;
         private Point _dragStartCursor, _dragStartLocation;
 
-        // One of the two keys. A press can arrive twice, as a hotkey and as a changed key state: it counts once.
+        // One of the keys. A press can arrive twice, as a hotkey and as a changed key state: it counts once.
         private class KeyWatch
         {
             public readonly int Id;
+            public readonly string Name;
+            public bool OnlyInFront;
+            public readonly Func<OverlayOptions, OverlayKey> Of; // null: no key for it
             public bool Registered, Noted;
             public int HotkeyAt = Environment.TickCount - 5000, StateAt = Environment.TickCount - 5000;
-            public KeyWatch(int id) { Id = id; }
+            public KeyWatch(int id, string name, Func<OverlayOptions, OverlayKey> of) { Id = id; Name = name; Of = of; }
         }
         private const int SamePressMs = 400;
 
@@ -147,7 +155,7 @@ namespace LoLRandomizer
             _keysOn = on;
             if (!on)
             {
-                foreach (var k in new[] { _hideKey, _moveKey })
+                foreach (var k in _keys)
                 {
                     if (k.Registered) UnregisterHotKey(Handle, k.Id);
                     k.Registered = k.Noted = false;
@@ -156,16 +164,35 @@ namespace LoLRandomizer
                 _inputTimer.Stop();
                 return;
             }
-            _hideKey.Registered = RegisterHotKey(Handle, _hideKey.Id, _options.HideKey.Mods | ModNoRepeat, _options.HideKey.Code);
-            _moveKey.Registered = RegisterHotKey(Handle, _moveKey.Id, _options.MoveKey.Mods | ModNoRepeat, _options.MoveKey.Code);
-            AppLog.Info("overlay", "Game: hide " + _options.HideKey.Label + (_hideKey.Registered ? "" : " (used by another program)") + ", move " + _options.MoveKey.Label + (_moveKey.Registered ? "" : " (used by another program)"));
+            var said = new List<string>();
+            foreach (var k in _keys)
+            {
+                var key = k.Of(_options);
+                bool later = k.OnlyInFront && !_gameInFront;
+                k.Registered = key != null && !later && RegisterHotKey(Handle, k.Id, key.Mods | ModNoRepeat, key.Code);
+                said.Add(k.Name.ToLowerInvariant() + " " + (key == null ? "none" : key.Label + (k.Registered || later ? "" : " (used by another program)")));
+            }
+            AppLog.Info("overlay", "Game: " + string.Join(", ", said.ToArray()));
             _keysBlocked = ProcessRights.LeagueKeepsKeys();
             if (_keysBlocked) AppLog.Warn("overlay", "League runs as administrator and this app does not, so Windows keeps the overlay keys from it.");
             _dirty = true;
             // What was typed before the game is still marked as "pressed since the last look": that is no key press now.
-            foreach (int code in new[] { (int)_options.HideKey.Code, (int)_options.MoveKey.Code, 0x10, 0x11, 0x12 }) WasPressed(code);
+            foreach (var k in _keys) if (k.Of(_options) != null) WasPressed((int)k.Of(_options).Code);
+            foreach (int code in new[] { 0x10, 0x11, 0x12 }) WasPressed(code);
             _ctrlBefore = _shiftBefore = _altBefore = false;
             _inputTimer.Start();
+        }
+
+        // Next tab and size are of no use while another window is in front: there the keys stay that program's own.
+        private void SetFrontKeys(bool front)
+        {
+            foreach (var k in _keys)
+            {
+                var key = k.Of(_options);
+                if (!k.OnlyInFront || key == null || k.Registered == front) continue;
+                if (front) k.Registered = RegisterHotKey(Handle, k.Id, key.Mods | ModNoRepeat, key.Code);
+                else { UnregisterHotKey(Handle, k.Id); k.Registered = false; }
+            }
         }
 
         private static bool IsDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
@@ -178,21 +205,30 @@ namespace LoLRandomizer
         private bool _ctrlBefore, _shiftBefore, _altBefore;
         private readonly HashSet<int> _codesDown = new HashSet<int>(); // the letters (or F keys) held at the last look
 
+        private readonly Dictionary<uint, bool> _codesNow = new Dictionary<uint, bool>(); // pressed since the last look
+
         // Every 30 ms while a game runs.
         private void WatchInput()
         {
             try
             {
                 // A press is the letter going down, with exactly the modifiers held at that moment. Letting go of Alt
-                // before X after Ctrl+Alt+X is no press of Ctrl+X. Both actions can use the same letter, and the
+                // before X after Ctrl+Alt+X is no press of Ctrl+X. Two actions can use the same letter, and the
                 // "pressed since the last look" bit is gone after the first read: each letter is read once, and
                 // before the modifiers, which are pressed first.
-                int hide = (int)_options.HideKey.Code, move = (int)_options.MoveKey.Code;
-                bool hidePressed = NewPress(hide), movePressed = move == hide ? hidePressed : NewPress(move);
+                _codesNow.Clear();
+                foreach (var k in _keys)
+                {
+                    var key = k.Of(_options);
+                    if (key != null && !_codesNow.ContainsKey(key.Code)) _codesNow[key.Code] = NewPress((int)key.Code);
+                }
                 bool ctrl = WasPressed(0x11) || _ctrlBefore, shift = WasPressed(0x10) || _shiftBefore, alt = WasPressed(0x12) || _altBefore;
                 _ctrlBefore = IsDown(0x11); _shiftBefore = IsDown(0x10); _altBefore = IsDown(0x12);
-                if (hidePressed && _options.HideKey.Held(ctrl, shift, alt)) StatePress(_hideKey);
-                if (movePressed && _options.MoveKey.Held(ctrl, shift, alt)) StatePress(_moveKey);
+                foreach (var k in _keys)
+                {
+                    var key = k.Of(_options);
+                    if (key != null && _codesNow[key.Code] && key.Held(ctrl, shift, alt)) StatePress(k);
+                }
                 UpdateClickThrough();
             }
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
@@ -219,14 +255,53 @@ namespace LoLRandomizer
         {
             if (watch.Noted) return;
             watch.Noted = true;
-            AppLog.Info("overlay", (watch == _hideKey ? "Hide" : "Move") + " key arrived as " + way + ".");
+            AppLog.Info("overlay", watch.Name + " key arrived as " + way + ".");
         }
 
         private void OnKey(int id)
         {
+            if (id == HotkeyTabId || id == HotkeySizeId)
+            {
+                // They change what is on screen, so there has to be something, and the game in front.
+                if (!_gameInFront || !IsWindowVisible(Handle)) return;
+                if (id == HotkeySizeId) ToggleSize(); else NextTab();
+                return;
+            }
             AppLog.Info("overlay", (id == HotkeyMoveId ? "Move" : "Hide") + " key: " + (id == HotkeyMoveId ? (_moveMode ? "locking" : "moving") : "show/hide") + ".");
             if (id == HotkeyMoveId) SetMoveMode(!_moveMode);
             else SetShown(!(_userVisible && IsWindowVisible(Handle)));
+        }
+
+        // Small or large, like the button. Folded to its title bar it opens first.
+        private void ToggleSize()
+        {
+            if (_look == OverlayLook.Folded) Unfold();
+            else if (OverlayPainter.HasSmall(_model)) _gameSmall = _look != OverlayLook.Small;
+            _dirty = true;
+            UpdateVisibility();
+        }
+
+        // The tab after the open one, the first after the last. The small one and the title bar have no tabs: all of it comes first.
+        private void NextTab()
+        {
+            if (_look != OverlayLook.Full)
+            {
+                Unfold();
+                _gameSmall = false;
+                _dirty = true;
+                UpdateVisibility();
+                return;
+            }
+            var tabs = _model.Tabs;
+            if (tabs.Count < 2 || Pressed == null) return;
+            Pressed("tab", tabs[(tabs.FindIndex(t => t.On) + 1) % tabs.Count].Id);
+        }
+
+        private void Unfold()
+        {
+            if (!_gameFolded) return;
+            _gameFolded = false;
+            SavePosition();
         }
 
         private void SetShown(bool on)
@@ -255,7 +330,7 @@ namespace LoLRandomizer
             if (m.Msg == WM_HOTKEY)
             {
                 int id = m.WParam.ToInt32();
-                var watch = id == _hideKey.Id ? _hideKey : id == _moveKey.Id ? _moveKey : null;
+                var watch = Array.Find(_keys, k => k.Id == id);
                 if (watch != null)
                 {
                     if (Environment.TickCount - watch.StateAt < SamePressMs) return;
@@ -330,9 +405,30 @@ namespace LoLRandomizer
             Capture = true;
         }
 
+        // The name of the picture under the mouse. Not in game, where the mouse belongs to the game.
+        private string _tip = "";
+
+        private void ShowName(Point? at)
+        {
+            var tip = at == null || _view == "game" ? null : _buttons.TipAt(at.Value);
+            string now = tip == null ? "" : tip.Text + tip.Area;
+            if (now == _tip) return;
+            _tip = now;
+            _painter.Mouse = tip == null ? null : at;
+            _dirty = true;
+            UpdateVisibility();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            ShowName(null);
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (!_pressed) ShowName(e.Location);
             var c = Cursor.Position;
             bool onButton = _buttons.Lock.Contains(e.Location) || _buttons.Fold.Contains(e.Location) || _buttons.Close.Contains(e.Location) || _buttons.Resize.Contains(e.Location) || _buttons.SpotAt(e.Location) != null;
             bool movable = _moveMode || (_view != "game" && _buttons.Header.Contains(e.Location));
@@ -450,10 +546,12 @@ namespace LoLRandomizer
             catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
         }
 
+        private static string LabelOf(OverlayKey key) { return key == null ? "" : key.Label; }
+
         // ---- input from the app ----
         public void SetOptions(OverlayOptions options)
         {
-            bool newKeys = options.HideKey.Label != _options.HideKey.Label || options.MoveKey.Label != _options.MoveKey.Label;
+            bool newKeys = Array.Exists(_keys, k => LabelOf(k.Of(options)) != LabelOf(k.Of(_options)));
             _options = options;
             _dirty = true;
             if (newKeys) SetHotkeys(false); // ApplyPhase takes the new ones
@@ -514,6 +612,8 @@ namespace LoLRandomizer
                 _pressed = _dragging = false;
                 _closed = false;
                 _gameInFront = false;
+                _tip = "";
+                _painter.Mouse = null;
             }
             if (view != "game" && _moveMode) SetMoveMode(false);
             SetHotkeys(view == "game");
@@ -598,7 +698,9 @@ namespace LoLRandomizer
                 if (_view == "game" && !_userToggled && _userVisible && _options.AutoHideMinutes > 0 && (DateTime.UtcNow - _gameStartUtc).TotalMinutes > _options.AutoHideMinutes) _userVisible = false;
                 Rectangle target = Rectangle.Empty;
                 bool inFront = _view.Length > 0 && TryGetTarget(out target);
+                bool wasInFront = _gameInFront;
                 _gameInFront = inFront && _view == "game";
+                if (_keysOn && _gameInFront != wasInFront) SetFrontKeys(_gameInFront);
                 bool want = inFront && HasContent() && (_view == "game" ? _userVisible : !_closed);
                 if (!want)
                 {
@@ -654,7 +756,9 @@ namespace LoLRandomizer
         {
             if (_keysBlocked && !_moveMode) return "Keys off: League runs as administrator";
             if (_moveMode) return "Drag, then Lock or " + _options.MoveKey.Label;
-            return _options.HideKey.Label + " hide     " + _options.MoveKey.Label + " move";
+            var parts = new List<string>(); // as in the settings' example (overlay_settings.js)
+            foreach (var k in _keys) if (k.Of(_options) != null) parts.Add(k.Of(_options).Label + " " + k.Name.ToLowerInvariant());
+            return string.Join("   ", parts.ToArray());
         }
 
         // Hands the picture, with its own transparency, to Windows. Nothing is painted between two changes.

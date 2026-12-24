@@ -10,14 +10,20 @@ namespace LoLRandomizer
     // Full, only the build as a strip (in game), or only the title bar.
     internal enum OverlayLook { Full, Small, Folded }
 
-    // Something in the panel to press: "import", "tab" or "lane" with its id.
+    // Something in the panel to press: "import", "tab", "lane", "variant", "popular" or "pick" with its id.
     internal struct OverlaySpot { public RectangleF Area; public string Action, Value; }
+
+    // A picture whose name shows while the mouse is on it.
+    internal class OverlayTip { public RectangleF Area; public string Text; }
 
     // Where the title bar and the buttons are, in pixels of the picture. Resize: empty when there is none.
     internal class OverlayButtons
     {
         public Rectangle Header, Fold, Close, Resize, Tabs, Lock; // Lock: only while it is being moved in game
         public List<OverlaySpot> Spots = new List<OverlaySpot>();
+        public List<OverlayTip> Tips = new List<OverlayTip>();
+
+        public OverlayTip TipAt(Point p) { return Tips.FindLast(t => t.Area.Contains(p)); }
 
         public OverlaySpot? SpotAt(Point p)
         {
@@ -52,6 +58,9 @@ namespace LoLRandomizer
 
         private Graphics _g;
         private readonly List<OverlaySpot> _spots = new List<OverlaySpot>(); // at scale 1
+        private readonly List<OverlayTip> _tips = new List<OverlayTip>(); // the same
+        private Dictionary<string, string> _names = new Dictionary<string, string>();
+        public Point? Mouse; // on the picture: the name of what is under it is drawn too
 
         private static Font Px(string family, float size) { return new Font(family, size, FontStyle.Regular, GraphicsUnit.Pixel); }
 
@@ -89,6 +98,8 @@ namespace LoLRandomizer
             bool collapsed = look == OverlayLook.Folded, resize = !collapsed && HasSmall(m);
             var full = Measure(m, look);
             _spots.Clear();
+            _tips.Clear();
+            _names = m.Names;
             int width = full.Width, height = full.Height;
             int s = ShadowSize(scale);
             var bmp = new Bitmap((int)Math.Ceiling(width * scale) + s * 2, (int)Math.Ceiling(height * scale) + s * 2, PixelFormat.Format32bppPArgb);
@@ -104,6 +115,12 @@ namespace LoLRandomizer
                 Header(m, width, look, resize, moving, hint, game);
                 if (look == OverlayLook.Small) SmallBuild(m.Strip);
                 else if (!collapsed) Content(m, width);
+                if (Mouse != null)
+                {
+                    var at = new PointF((Mouse.Value.X - s) / scale, (Mouse.Value.Y - s) / scale);
+                    var tip = _tips.FindLast(t => t.Area.Contains(at));
+                    if (tip != null) NameTag(tip, width, height);
+                }
             }
             _g = null;
             int bh = (int)(HeaderH * scale), bw = (int)(28 * scale);
@@ -115,9 +132,23 @@ namespace LoLRandomizer
                 Lock = _lock.IsEmpty ? Rectangle.Empty : Rectangle.Round(new RectangleF(s + _lock.X * scale, s + _lock.Y * scale, _lock.Width * scale, _lock.Height * scale))
             };
             foreach (var p in _spots) buttons.Spots.Add(new OverlaySpot { Action = p.Action, Value = p.Value, Area = new RectangleF(s + p.Area.X * scale, s + p.Area.Y * scale, p.Area.Width * scale, p.Area.Height * scale) });
+            foreach (var t in _tips) buttons.Tips.Add(new OverlayTip { Text = t.Text, Area = new RectangleF(s + t.Area.X * scale, s + t.Area.Y * scale, t.Area.Width * scale, t.Area.Height * scale) });
             foreach (var p in buttons.Spots)
                 if (p.Action == "tab") buttons.Tabs = buttons.Tabs.IsEmpty ? Rectangle.Truncate(p.Area) : Rectangle.Union(buttons.Tabs, Rectangle.Truncate(p.Area));
             return bmp;
+        }
+
+        // Above the picture, or under it at the top of the panel; always inside the panel.
+        private void NameTag(OverlayTip tip, int w, int h)
+        {
+            const int high = 22;
+            float tw = Math.Min(Width(tip.Text, _body) + 16, w - 12);
+            float x = Math.Max(6, Math.Min(w - 6 - tw, tip.Area.X + (tip.Area.Width - tw) / 2)), y = tip.Area.Y - high - 3;
+            if (y < HeaderH + 2) y = Math.Min(h - high - 2, tip.Area.Bottom + 3);
+            Fill(Color.FromArgb(252, 3, 8, 14), x, y, tw, high, 4);
+            using (var path = Rounded(x, y, tw, high, 4))
+            using (var pen = new Pen(Gold)) _g.DrawPath(pen, path);
+            WriteIn(tip.Text, _body, Text, x + 8, y + 3, tw - 14);
         }
 
         private void Panel(int w, int h, bool moving)
@@ -163,6 +194,8 @@ namespace LoLRandomizer
             if (colon > 0 && Width(title, _title) > titleRoom) title = title.Substring(colon + 2);
             WriteIn(title, _title, Text, Pad + 17, 8, titleRoom);
             float room = w - side - (Pad + 17 + Width(title, _title) + 14);
+            // As many of the keys as there is room for, the first ones first.
+            for (int cut; Width(hint, _small) > room && (cut = hint.LastIndexOf("   ")) > 0; ) hint = hint.Substring(0, cut);
             if (game && !collapsed && Width(hint, _small) <= room) WriteRight(hint, _small, moving ? Text : Muted, w - side, 9);
             using (var p = new Pen(Gold, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             {
@@ -210,10 +243,12 @@ namespace LoLRandomizer
                 if (m.Note.Length > 0) y = NoteLine(m.Note, y, w);
                 return y + 6;
             }
+            y = Groups(m.Bans, y, w);
             if (m.Suggest.Count > 0) { MatchupGroup(m.SuggestTitle, m.Suggest, Color.Empty, Pad, y); y += 70; }
             if (m.Build != null) y = w >= GameWidth ? GameBuild(m.Build, y, w) : SideBuild(m.Build, y, w);
             y = Groups(m.Groups, y, w);
-            foreach (var l in m.Lists) y = Table(l, y, w);
+            if (w >= GameWidth && m.Lists.Count > 1) y = SideBySide(m.Lists, y, w);
+            else foreach (var l in m.Lists) y = Table(l, y, w);
             if (m.Note.Length > 0) y = NoteLine(m.Note, y, w);
             bool select = m.View == "select";
             if (ShowsTeam(m.Allies, m.AllyDamage)) y = Team(m, false, select ? Known(m.Allies) : m.Allies, Pad, y + 2, w - Pad * 2);
@@ -270,21 +305,28 @@ namespace LoLRandomizer
             return groups.Count > 0 ? y + 70 : y;
         }
 
-        private int Table(OverlayList l, int y, int w)
+        private int SideBySide(List<OverlayList> lists, int y, int w)
+        {
+            int cell = (w - Pad) / lists.Count, bottom = y;
+            for (int i = 0; i < lists.Count; i++) bottom = Math.Max(bottom, Table(lists[i], y, cell + Pad, i * cell));
+            return bottom;
+        }
+
+        private int Table(OverlayList l, int y, int w, int left = 0)
         {
             const int row = 27;
             int col = l.Head.Count > 2 ? 43 : 52;
-            float right = w - Pad;
-            WriteIn(l.Title, _small, Muted, Pad, y, right - Pad - l.Head.Count * col);
+            float right = left + w - Pad;
+            WriteIn(l.Title, _small, Muted, left + Pad, y, right - left - Pad - l.Head.Count * col);
             for (int c = 0; c < l.Head.Count; c++) WriteRight(l.Head[c], _small, Muted, right - 4 - (l.Head.Count - 1 - c) * col, y);
             y += 18;
             bool numbers = l.Rows.Exists(r => r.Number > 0), badges = l.Rows.Exists(r => r.Badge.Length > 0);
             foreach (var r in l.Rows)
             {
-                Fill(r.Me ? Color.FromArgb(34, Gold) : Color.FromArgb(9, 255, 255, 255), Pad, y, w - Pad * 2, row - 2, 3);
-                float x = Pad + 4;
+                Fill(r.Me ? Color.FromArgb(34, Gold) : Color.FromArgb(9, 255, 255, 255), left + Pad, y, w - Pad * 2, row - 2, 3);
+                float x = left + Pad + 4;
                 if (numbers) { string n = r.Number.ToString(); Write(n, _small, Muted, x + (16 - Width(n, _small)) / 2, y + 5); x += 21; }
-                Icon(r.Icon, x, y + 2, 21, 3, r.Here ? Text : GoldLine);
+                Icon(r.Icon, x, y + 2, 21, 3, r.Here ? Text : GoldLine, false);
                 if (r.Here)
                     using (var path = Rounded(x - .5f, y + 1.5f, 22, 22, 3))
                     using (var p = new Pen(Gold, 2f)) _g.DrawPath(p, path);
@@ -362,7 +404,7 @@ namespace LoLRandomizer
             if (line) Line(x, y - 1, x + w, Color.FromArgb(18, 255, 255, 255));
             if (r.IsMe) Fill(Color.FromArgb(24, 200, 170, 110), x, y + 1, w, details ? DetailRow - 3 : 45, 4);
             int size = details ? 44 : 36;
-            Icon(r.Icon, x + 4, y + (details ? 9 : 5), size, 4, GoldLine);
+            Icon(r.Icon, x + 4, y + (details ? 9 : 5), size, 4, GoldLine, false);
             if (r.Role.Length > 0) RoleBadge(r.Role, x + size - 8, y + size - (details ? 3 : 7));
             float tx = x + size + 14, right = x + w - 4;
             if (r.Spells.Count + r.Runes.Count > 0)
@@ -561,13 +603,15 @@ namespace LoLRandomizer
         // ---- builds ----
         private int SideBuild(OverlayBuild b, int y, int w)
         {
-            Icon(b.Icon, Pad, y, 42, 4, GoldLine);
+            Icon(b.Icon, Pad, y, 42, 4, GoldLine, false);
             Write(b.Champ, _name, Text, Pad + 52, y + 2);
             if (b.Role.Length > 0) Write(b.Role, _body, Muted, Pad + 52 + Width(b.Champ, _name) + 7, y + 4);
             WriteIn(b.Source, _small, Muted, Pad + 52, y + 22, w - Pad * 2 - 52);
             y += 50;
             if (b.Variants.Count > 1 || b.Variants.Exists(t => t.Own)) y = Variants(b.Variants, y, w);
+            if (b.More != null && b.More.Label.Length > 0) y = MoreButton(b.More, y, w);
             if (b.Status.Length > 0) y = ImportBar(b, y, w);
+            if (b.More != null && b.More.Open) return MoreList(b.More, y, w);
             if (b.Mine.Length > 0)
             {
                 float mx = Pad;
@@ -622,6 +666,40 @@ namespace LoLRandomizer
                 _spots.Add(new OverlaySpot { Area = new RectangleF(x, y, cell, h), Action = "variant", Value = list[i].Id });
             }
             return y + h + 8;
+        }
+
+        // Opens and closes the list of popular builds.
+        private int MoreButton(OverlayMore m, int y, int w)
+        {
+            const int h = 24;
+            Fill(m.Open ? Color.FromArgb(60, Gold) : Color.FromArgb(14, 255, 255, 255), Pad, y, w - Pad * 2, h, 4);
+            float tw = Width(m.Label, _body), x = (w - tw - 14) / 2, cy = y + h / 2f, d = m.Open ? -2.5f : 2.5f;
+            Write(m.Label, _body, m.Open ? Text : Muted, x, y + 4);
+            using (var p = new Pen(m.Open ? Text : Muted, 1.4f)) _g.DrawLines(p, new[] { new PointF(x + tw + 6, cy - d / 2), new PointF(x + tw + 10, cy + d), new PointF(x + tw + 14, cy - d / 2) });
+            _spots.Add(new OverlaySpot { Area = new RectangleF(Pad, y, w - Pad * 2, h), Action = "popular", Value = "" });
+            return y + h + 8;
+        }
+
+        private int MoreList(OverlayMore m, int y, int w)
+        {
+            const int row = 30;
+            if (m.Note.Length > 0) y = NoteLine(m.Note, y, w);
+            foreach (var s in m.Sections)
+            {
+                Write(s.Title, _small, Muted, Pad, y);
+                y += 17;
+                foreach (var r in s.Rows)
+                {
+                    Fill(r.On ? Color.FromArgb(60, Gold) : Color.FromArgb(9, 255, 255, 255), Pad, y, w - Pad * 2, row - 2, 3);
+                    float x = Pad + 4;
+                    foreach (var u in r.Icons) { Icon(u, x, y + 2, 24, r.Id.StartsWith("runes") ? 0 : 3, GoldLine); x += 28; }
+                    WriteRight(r.Note, _small, r.On ? Text : Muted, w - Pad - 6, y + 6);
+                    _spots.Add(new OverlaySpot { Area = new RectangleF(Pad, y, w - Pad * 2, row), Action = "pick", Value = r.Id });
+                    y += row;
+                }
+                y += 6;
+            }
+            return y;
         }
 
         // The import button; once it is done it says so in green, and can still be pressed.
@@ -797,8 +875,11 @@ namespace LoLRandomizer
             _g.DrawImage(img, x + 3, y + 3, 10, 10);
         }
 
-        private void Icon(string url, float x, float y, float size, float radius, Color frame)
+        // named: false where its name is written next to it.
+        private void Icon(string url, float x, float y, float size, float radius, Color frame, bool named = true)
         {
+            string name;
+            if (named && url.Length > 0 && _names.TryGetValue(url, out name)) _tips.Add(new OverlayTip { Area = new RectangleF(x, y, size, size), Text = name });
             var img = OverlayIcons.Get(url);
             if (radius <= 0) // runes: no frame, no placeholder
             {

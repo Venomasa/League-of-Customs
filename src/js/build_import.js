@@ -340,12 +340,12 @@ function resetBuildState() {
 function buildStateKey() {
   const v = BUILD_STATE.variants[BUILD_STATE.variant], own = BUILD_STATE.own;
   if (own) return `${BUILD_STATE.champKey}|own ${own.id} ${own.at}`; // the same in every lane
-  return `${BUILD_STATE.champKey}|${BUILD_STATE.position}|${BUILD_STATE.mode}${BUILD_STATE.variant && v ? `|${v.lane}` : ""}`;
+  return `${BUILD_STATE.champKey}|${BUILD_STATE.position}|${BUILD_STATE.mode}${BUILD_STATE.variant && v ? `|${v.key || v.lane}` : ""}`;
 }
 
 function handleMyChampSelect(data) {
   if (!data || !data.inChampSelect) return;
-  Object.assign(PICKS, { position: pgRole(data.assignedPosition), bans: data.bans || [] });
+  Object.assign(PICKS, { position: pgRole(data.assignedPosition), bans: data.bans || [], banning: !!data.banning, wanted: data.wanted || [] });
   const champ = lolChampionById(data.championId);
   const gameMode = buildGameMode(data);
   const mode = gameMode.build;
@@ -526,17 +526,19 @@ function buildStyle(b, facts) {
 // The builds to choose from: [{ index, label, title, on, own }], empty when there is only one: OP.GG's, then your own.
 function buildChoices() {
   const popular = popularBuildChoices(), own = ownBuildChoices();
-  if (own.length && !popular.length && BUILD_STATE.variants.length) popular.push({ index: 0, label: "Popular", title: "The usual build on OP.GG", on: !BUILD_STATE.own });
+  const pick = BUILD_STATE.variants.findIndex((v) => v.picked);
+  if ((own.length || pick >= 0) && !popular.length && BUILD_STATE.variants.length) popular.push({ index: 0, label: "Popular", title: "The usual build on OP.GG", on: !BUILD_STATE.own && !BUILD_STATE.variant });
+  if (pick >= 0) popular.splice(3, popular.length, { index: pick, label: "Your pick", title: "What you took from the popular builds", on: !BUILD_STATE.own && BUILD_STATE.variant === pick });
   return popular.concat(own);
 }
 
 // A build of the same style as one before it, or with two of the same core items, is left out.
 function popularBuildChoices() {
-  const facts = BUILD_STATE.variants.length > 1 ? itemFacts() : null;
+  const facts = BUILD_STATE.variants.filter((v) => !v.picked).length > 1 ? itemFacts() : null;
   if (!facts) return []; // what kind of build each one is comes from Riot's item list, a moment later
   const kept = [];
   // Your lane first, then the others by how many play them: the order answers come in does not count.
-  const order = BUILD_STATE.variants.map((v, index) => ({ v, index }));
+  const order = BUILD_STATE.variants.map((v, index) => ({ v, index })).filter((x) => !x.v.picked);
   order.slice(1).sort((a, b) => (Number(b.v.build.games) || 0) - (Number(a.v.build.games) || 0) || a.v.lane.localeCompare(b.v.lane)).forEach((x, i) => (order[i + 1] = x));
   order.forEach(({ v, index }) => {
     const style = buildStyle(v.build, facts), core = (v.build.core || []).map(Number);
@@ -585,7 +587,7 @@ function importCurrentBuild(isAuto, replacePageId = 0) {
   const blocks = [
     { type: "Starter Items", items: b.starter },
     { type: "Boots", items: b.boots },
-    { type: "Core Build (most winning)", items: b.core },
+    { type: b.picked && b.picked.items ? "Core Build (popular)" : "Core Build (most winning)", items: b.core },
     { type: "Situational", items: b.situational },
   ].filter((blk) => blk.items && blk.items.length);
   if (b.skillOrder.length) {
@@ -654,7 +656,7 @@ function handleBuildImportMessage(data) {
     if (Number(data.requestId) > BUILDER_ASK_FROM) handlePopularBuild(data);
     else handleChampionBuild(data);
   }
-  else if (data.buildType === "popular-builds") handlePopularBuilds(data);
+  else if (data.buildType === "popular-builds") (Number(data.requestId) > PICKS_ASK_FROM ? handlePopularPicks : handlePopularBuilds)(data);
   else if (data.buildType === "lane-matchups") handleLaneMatchups(data);
   else if (data.buildType === "tier-list") handleTierList(data);
   else if (data.buildType === "synergies" || data.buildType === "pro-games") handleChampionExtra(data);
@@ -702,7 +704,7 @@ function renderBuildPanel() {
   else if (!BUILD_STATE.locked && buildImportsItself()) status = `<span class="bi-status">Imports when you lock in</span>`;
 
   const own = b && b.own;
-  const few = b && !own && b.games < MIN_BUILD_GAMES;
+  const few = b && !own && !b.picked && b.games < MIN_BUILD_GAMES;
   let body;
   if (BUILD_STATE.loading && !own) {
     body = `<div class="bi-empty">Loading the best ${escapeHtml(champ.name)} build from OP.GG...</div>`;
@@ -755,7 +757,7 @@ function renderBuildPanel() {
       <img class="bi-champ" src="${icon}" alt="${escapeHtml(champ.name)}">
       <div class="bi-title">
         <div class="bi-name">${escapeHtml(champ.name)} <span class="bi-pos">${escapeHtml(posLabel)}</span></div>
-        <div class="bi-meta">${own ? escapeHtml(ownBuildTitle(own)) : b ? `Win ${pct(b.winRate)} &bull; Pick ${pct(b.pickRate)} &bull; ${Number(b.games).toLocaleString()} games &bull; OP.GG` : "Recommended build"}</div>
+        <div class="bi-meta">${own ? escapeHtml(ownBuildTitle(own)) : b && b.picked ? escapeHtml(popularPickTitle(b)) : b ? `Win ${pct(b.winRate)} &bull; Pick ${pct(b.pickRate)} &bull; ${Number(b.games).toLocaleString()} games &bull; OP.GG` : "Recommended build"}</div>
       </div>
       <div class="bi-actions">
         ${status}

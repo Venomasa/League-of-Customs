@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "current_lobby.js", "build_import.js", "own_builds.js", "matchups.js", "tier_list.js", "insights.js", "champion_extras.js", "compare.js", "replay.js", "profile_stats.js", "profile_overview.js", "mastery_page.js", "rank_history.js", "profile_matches.js", "match_find.js", "match_rating.js", "match_timeline.js", "profile.js"]);
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "current_lobby.js", "build_import.js", "own_builds.js", "popular_picks.js", "matchups.js", "tier_list.js", "insights.js", "champion_extras.js", "compare.js", "replay.js", "profile_stats.js", "profile_overview.js", "mastery_page.js", "rank_history.js", "profile_matches.js", "match_find.js", "match_rating.js", "match_timeline.js", "profile.js"]);
 const run = (code) => vm.runInContext(code, ctx);
 const get = (code) => JSON.parse(run(`JSON.stringify(${code})`));
 run(`var WIKI_STATE = { allItems: { 1026: { name: "Blasting Wand" }, 221026: { name: "Blasting Wand" } }, patch: "16.24.1" }; var sent = [];

@@ -14,6 +14,7 @@ const OVERLAY_TABS = {
 const OVERLAY_TAB = { view: "", id: "", lane: null }; // open now ("": the first one); the lane chosen in the tier list
 const OVERLAY_TIER_ROWS = 20; // the whole top of the lane, not only the first dozen
 const OVERLAY_CHAMPION_ROWS = 8;
+const OVERLAY_MATCHUP_ROWS = 5;
 const OVERLAY_TIER_COLORS = ["#ff8a65", "#f0c75e", "#7fd6a3", "#7cc4ea", "#a9b3bf", "#8a929c"]; // as in the Wiki
 
 // Every place starts with its first tab.
@@ -35,15 +36,44 @@ function overlayMatchupGroups(b) {
     { title: "Your win rate in lane against their picks", list: b.picks }, // a pick usually played in another lane has no numbers here
     { title: b.versusTitle, list: b.versus },
     { title: "Fits against their team", list: b.fits },
-    { title: "Good against", list: b.good, tone: "good" },
+    { title: "Good against", list: b.good, tone: "good" }, // these two while there is no list (overlayMatchupLists)
     { title: "Hard against", list: b.bad, tone: "bad" },
   ].filter((g) => (g.list || []).length);
+}
+
+// Your champion against their picks, the one on your lane first, then who is hardest and who is easiest for it.
+// null where OP.GG has no such numbers, or not yet.
+function overlayMatchupLists(enemies) {
+  const all = laneMatchups();
+  if (!all) return null;
+  const foe = laneOpponent(enemies, myBuildLane()), name = lolChampionName(BUILD_STATE.champId);
+  const there = (enemies || []).map((p) => lolBaseChampionId(p.championId)).filter((id) => id > 0);
+  const picks = there.map((id) => all.list.find((c) => c.id === id)).filter(Boolean);
+  if (foe) picks.sort((a, b) => (b.id === foe.id) - (a.id === foe.id));
+  return [
+    overlayMatchupList(foe && picks.length && picks[0].id === foe.id ? "Their picks, your lane first" : "Their picks", picks),
+    overlayMatchupList(`Hardest for ${name}`, all.hard.slice(0, OVERLAY_MATCHUP_ROWS), there),
+    overlayMatchupList(`Easiest for ${name}`, all.easy.slice(0, OVERLAY_MATCHUP_ROWS), there),
+  ].filter((l) => l.rows.length);
+}
+
+// list: [{ id, rate, games }]. there: champions to frame.
+function overlayMatchupList(title, list, there = []) {
+  return { title, head: ["Win", "Games"], rows: list.map((c) => ({ icon: lolChampionIconUrl(c.id), name: lolChampionName(c.id), rate: c.rate, cells: [`${c.rate}%`, matchupGames(c.games)], here: there.includes(c.id) })) };
+}
+
+// The Matchups tab: the lists in place of the small groups they say more than.
+function overlayMatchupTab(groups, lists) {
+  if (!lists || !lists.length) return { groups };
+  const more = ["Good against", "Hard against", "Your win rate in lane against their picks"];
+  return { groups: groups.filter((g) => !more.includes(g.title)), lists };
 }
 
 const withoutMatchups = (build) => Object.assign({}, build, { good: [], bad: [], picks: [], versus: [], fits: [], lane: null });
 
 // The three functions below split the whole model of a place and keep the open tab.
-// parts: { ranked: played on lanes with OP.GG's numbers, combos, tiers, champions: () => ({ groups, lists, lanes, note }) }
+// parts: { ranked: played on lanes with OP.GG's numbers, combos, tiers, champions: () => ({ groups, lists, lanes, note }),
+//          matchups: () => lists or null }
 function overlaySelectTab(model, open, parts) {
   const show = (part) => overlayShows("select", part);
   const groups = overlayMatchupGroups(model.build || {});
@@ -55,10 +85,11 @@ function overlaySelectTab(model, open, parts) {
   });
   const out = { view: "select", title: model.title, allies: [], enemies: [], build: null, note: "", tabs };
   if (id === "build") {
-    return Object.assign(out, { build: model.build && withoutMatchups(model.build), note: model.note, suggestTitle: model.suggestTitle, suggest: model.suggest });
+    return Object.assign(out, { build: model.build && withoutMatchups(model.build), note: model.note, bans: model.bans || [], suggestTitle: model.suggestTitle, suggest: model.suggest });
   }
   if (id === "matchups") {
-    return Object.assign(out, { groups, note: groups.length ? "" : model.build ? "No matchup numbers for this pick yet" : model.note || "Pick a champion to see its matchups" });
+    const tab = overlayMatchupTab(groups, parts.ranked && show("matchups") ? parts.matchups() : null);
+    return Object.assign(out, tab, { note: tab.groups.length || tab.lists ? "" : model.build ? "No matchup numbers for this pick yet" : model.note || "Pick a champion to see its matchups" });
   }
   if (id === "tiers") return Object.assign(out, parts.tiers());
   if (parts.ranked && show("combos")) Object.assign(out, parts.combos());
@@ -67,7 +98,7 @@ function overlaySelectTab(model, open, parts) {
   return out;
 }
 
-function overlayGameTab(model, open, ranked) {
+function overlayGameTab(model, open, ranked, matchups = () => null) {
   const show = (part) => overlayShows("game", part);
   const b = model.build, groups = overlayMatchupGroups(b || {});
   const teams = [model.allies, model.enemies].filter((t) => t.length).length;
@@ -81,7 +112,10 @@ function overlayGameTab(model, open, ranked) {
   const out = { view: "game", title: model.title, playing: model.playing, small: model.small, teams, tabs, allies: [], enemies: [], build: null };
   if (filled("core", "options", "skills", "order")) out.strip = { core: b.core, boots: b.boots, path: b.path || [], pathTitle: b.pathTitle || "", options: b.options, optionsTitle: b.optionsTitle || "", skills: b.skills, order: b.order };
   if (id === "build") return Object.assign(out, { build: withoutMatchups(b) });
-  if (id === "matchups") return Object.assign(out, { groups, note: groups.length ? "" : "No matchup numbers for this game yet" });
+  if (id === "matchups") {
+    const tab = overlayMatchupTab(groups, ranked && show("matchups") ? matchups() : null);
+    return Object.assign(out, tab, { note: tab.groups.length || tab.lists ? "" : "No matchup numbers for this game yet" });
+  }
   return Object.assign({}, model, out, { allies: model.allies, enemies: model.enemies });
 }
 

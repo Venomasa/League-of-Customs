@@ -12,7 +12,7 @@ No ads. No paid features.
 [![Downloads](https://img.shields.io/github/downloads/Venomasa/League-of-Customs/total?style=flat-square&color=0ac8b9&labelColor=0a1428)](https://github.com/Venomasa/League-of-Customs/releases)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%2F%2011-c8aa6e?style=flat-square&labelColor=0a1428)
 
-### [Download the installer](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.4/LeagueOfCustoms-Setup-v0.9.4.exe) &nbsp;·&nbsp; [Portable ZIP](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.4/LeagueOfCustoms-v0.9.4-Portable.zip)
+### [Download the installer](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.5/LeagueOfCustoms-Setup-v0.9.5.exe) &nbsp;·&nbsp; [Portable ZIP](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.5/LeagueOfCustoms-v0.9.5-Portable.zip)
 
 [Features](#features) · [Install](#install) · [Getting started](#getting-started) · [Data sources](#data-sources) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md)
 
@@ -86,8 +86,8 @@ The overlay shows only what is known before the game starts. It does not track c
 
 | Version | Download |
 |---|---|
-| **Installer** (recommended) | [LeagueOfCustoms-Setup-v0.9.4.exe](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.4/LeagueOfCustoms-Setup-v0.9.4.exe) |
-| **Portable** | [LeagueOfCustoms-v0.9.4-Portable.zip](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.4/LeagueOfCustoms-v0.9.4-Portable.zip), extract it anywhere and run `LeagueOfCustoms.exe` |
+| **Installer** (recommended) | [LeagueOfCustoms-Setup-v0.9.5.exe](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.5/LeagueOfCustoms-Setup-v0.9.5.exe) |
+| **Portable** | [LeagueOfCustoms-v0.9.5-Portable.zip](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.5/LeagueOfCustoms-v0.9.5-Portable.zip), extract it anywhere and run `LeagueOfCustoms.exe` |
 
 You need Windows 10 or 11 with the [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/), which is usually already installed.
 
@@ -107,8 +107,10 @@ The app checks for new versions by itself.
 |---|---|
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | Hide or show the overlay |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> | Move the overlay |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> | Open the overlay's next tab |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Switch between the small and the large overlay |
 
-Both can be changed in Settings. The app can also wait next to the clock, open by itself with the League client, and start with Windows.
+All of them can be changed in Settings. The app can also wait next to the clock, open by itself with the League client, and start with Windows.
 
 ## Data sources
 

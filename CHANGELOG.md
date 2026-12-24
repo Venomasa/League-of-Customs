@@ -2,6 +2,17 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.9.5] — 2026-12-25
+
+### Added
+- **More popular builds on the overlay.** A button on the Build tab in champion select opens OP.GG's other item paths and rune pages for your champion and lane, with their games and win rates. Take one of each and press Import. For ranked lanes, where OP.GG has these lists.
+- **Ban ideas on the overlay.** Until your ban is in, the Build tab shows who you lose to in your own games and who is hard for the champion you want to play, or the strongest champions of your lane while you have not chosen one. Champions that are banned, or that you or a teammate want, are left out.
+- **Two more keys in game:** Ctrl+Shift+A opens the next tab, Ctrl+Shift+S switches between the small and the large overlay. Change them in Settings > Overlay.
+- **Names on the overlay.** In the lobby and champion select, rest the mouse on an item, rune, spell or champion to see its name.
+
+### Changed
+- **The Matchups tab is a list** with names, win rates and games: the enemy picks with your lane first, then the five hardest and five easiest opponents for your champion. Opponents it hardly ever meets are left out.
+
 ## [v0.9.4] — 2026-12-24
 
 ### Added

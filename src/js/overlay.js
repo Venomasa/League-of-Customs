@@ -38,11 +38,12 @@ const OVERLAY_PARTS = {
     ["items", "Items", "Boots, core items and others to choose from."],
     ["skills", "Skill order", "Which skill to max first."],
     ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
+    ["bans", "Ban ideas", "Until your ban is in: who you lose to, and who is hard for the champion you want to play."],
     ["suggest", "Picks against your opponent", "Until you lock in. A frame marks champions you play."],
     ["tiers", "Tier list", "The best champions of your lane that are still open."],
     ["combos", "Combos with your team", "How your pick does together with your teammates' picks, and what goes well with them."],
     ["versus", "Items for this game", "What is built against your lane opponent, and what fits against their team."],
-    ["matchups", "Matchups", "Who your champion does well and badly against, and your win rate against the enemy picks."],
+    ["matchups", "Matchups", "Your champion's win rate against the enemy picks, and who is hardest and easiest for it."],
     ["damage", "Damage types", "How much physical and magic damage both teams have."],
     ["players", "Teammates", "Rank and champion record, when the game shows their names."],
     ["season", "Ranked season", "A line more for each teammate: ranked record this season, last season's rank, main roles."],
@@ -60,7 +61,7 @@ const OVERLAY_PARTS = {
     ["levels", "Skill for every level", "Levels 1 to 18 in a row."],
     ["lane", "Your lane", "Your champion's win rate against your lane opponent's."],
     ["versus", "Items for this game", "What is built against your lane opponent, and what fits against their team."],
-    ["matchups", "Matchups", "Who your champion does well and badly against. A frame marks those in this game."],
+    ["matchups", "Matchups", "Your champion's win rate against them, and who is hardest and easiest for it. A frame marks those in this game."],
   ],
 };
 
@@ -279,7 +280,8 @@ function overlayBuild(view = "select", players = {}) {
     icon: lolChampionIconUrl(BUILD_STATE.champId),
     role: overlayBuildRole(),
     variants: view === "select" ? overlayBuildChoices() : [],
-    source: b.own ? ownBuildTitle(b.own) : BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : BUILD_STATE.variant && BUILD_STATE.variants[BUILD_STATE.variant] ? `How ${POSITION_LABELS[BUILD_STATE.variants[BUILD_STATE.variant].lane]} players build it` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
+    more: view === "select" ? overlayPopularPicks() : null,
+    source: b.own ? ownBuildTitle(b.own) : b.picked ? popularPickTitle(b) : BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : BUILD_STATE.variant && BUILD_STATE.variants[BUILD_STATE.variant] ? `How ${POSITION_LABELS[BUILD_STATE.variants[BUILD_STATE.variant].lane]} players build it` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
     ...overlayImport(),
     runes: (runes.primary || []).slice(0, 4).map(rune),
     tree: runes.secondaryTreeId ? rune(runes.secondaryTreeId) : "",
@@ -343,7 +345,7 @@ function overlayBuildChoices() {
 
 // "Top", or with another build chosen "Top · AP".
 function overlayBuildRole() {
-  const chosen = BUILD_STATE.variant && !BUILD_STATE.own ? buildChoices().find((c) => c.on) : null;
+  const chosen = BUILD_STATE.variant && !BUILD_STATE.own && !popularPickOn() ? buildChoices().find((c) => c.on) : null;
   return chosen ? `${buildModeLabel()} · ${chosen.label.split(" · ")[0]}` : buildModeLabel();
 }
 
@@ -369,7 +371,9 @@ function handleOverlayAction(data) {
   if (data.overlayAction === "tab" && (OVERLAY_TABS[overlayView()] || []).some(([id]) => id === value)) OVERLAY_TAB.id = value;
   else if (data.overlayAction === "lane" && TIER_LANES.some(([id]) => id === value)) OVERLAY_TAB.lane = value;
   else if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
-  else if (data.overlayAction === "variant" && overlayView() === "select") chooseBuildVariant(value);
+  else if (data.overlayAction === "variant" && overlayView() === "select") { POPULAR_PICKS.open = false; chooseBuildVariant(value); }
+  else if (data.overlayAction === "popular" && overlayView() === "select") togglePopularPicks();
+  else if (data.overlayAction === "pick" && overlayView() === "select") takePopularPick(value.split(":")[0], Number(value.split(":")[1]));
   pushOverlayModel();
 }
 
@@ -390,6 +394,20 @@ function overlaySuggest(data) {
     suggestTitle: `Picks against ${lolChampionName(c.foe)}${c.sure ? "" : ", probably your lane"}`,
     suggest: c.picks.map((p) => ({ icon: lolChampionIconUrl(p.id), rate: p.rate, here: p.yours })),
   };
+}
+
+// Up to two short rows of champions, side by side when they fit.
+function overlayBans(data) {
+  const c = banChoices(data);
+  if (!c) return [];
+  const icon = (id) => lolChampionIconUrl(id), wide = c.lost.length ? 3 : 6;
+  const groups = [
+    { title: "you lost to", list: c.lost.slice(0, 3).map((x) => ({ icon: icon(x.id), note: `${x.losses} of ${x.games}` })) },
+    { title: `hard for ${lolChampionName(BUILD_STATE.champId)}`, list: c.hard.slice(0, wide).map((x) => ({ icon: icon(x.id), rate: x.rate })) },
+    { title: `strong ${POSITION_LABELS[c.lane] || ""} now`, list: c.strong.slice(0, wide).map((x) => ({ icon: icon(x.id), note: `${x.rate.toFixed(1)}%` })) },
+  ].filter((g) => g.list.length);
+  groups.forEach((g, i) => (g.title = i ? g.title.charAt(0).toUpperCase() + g.title.slice(1) : `Bans: ${g.title}`));
+  return groups;
 }
 
 // You against the enemy with the same role.
@@ -508,6 +526,7 @@ function overlayModel(view, data) {
   }
   if (view === "select") {
     model.note = overlaySelectNote();
+    if (show("bans") && fits) model.bans = overlayBans(data);
     if (show("suggest") && fits) Object.assign(model, overlaySuggest(data));
     // The game hides who the enemies are until the loading screen (Riot policy: never look them up), but their
     // picks are there: a row for each with what is known of the champion, nothing of the player.
@@ -519,7 +538,7 @@ function overlayModel(view, data) {
     if (!model.details) rows.forEach((r) => (r.season = ""));
     if (!show("players")) model.allies = model.enemies = [];
     else if (model.build && model.build.mine) model.allies = model.allies.filter((r) => !r.isMe); // on the build already
-    return overlaySelectTab(model, OVERLAY_TAB.id, { ranked: fits && !!mode && mode.build === "ranked", combos: () => overlayCombos(data), tiers: () => overlayTiers(data) });
+    return overlaySelectTab(model, OVERLAY_TAB.id, { ranked: fits && !!mode && mode.build === "ranked", combos: () => overlayCombos(data), tiers: () => overlayTiers(data), matchups: () => overlayMatchupLists(enemies) });
   }
   if (!show("labels")) rows.forEach((r) => (r.tags = []));
   if (!show("loadout")) rows.forEach((r) => (r.spells = r.runes = []));
@@ -531,7 +550,31 @@ function overlayModel(view, data) {
   }
   if (!show("allies")) Object.assign(model, { allies: [], allyDamage: null });
   if (!show("enemies")) Object.assign(model, { enemies: [], enemyDamage: null });
-  return overlayGameTab(model, OVERLAY_TAB.id, !!mode && mode.build === "ranked");
+  return overlayGameTab(model, OVERLAY_TAB.id, !!mode && mode.build === "ranked", () => overlayMatchupLists(enemies));
+}
+
+// The name of every picture in the model, for the label the mouse brings up: { address: name }.
+const OVERLAY_NAMES = { key: "", map: {} };
+
+function overlayNames(model) {
+  const key = `${lolDdragonVersion()} ${(LOL_DATA.runes || []).length} ${(LOL_DATA.spells || []).length}`;
+  if (OVERLAY_NAMES.key !== key) {
+    const map = {}, add = (x, url) => x && x.name && url && (map[url] = x.name);
+    (LOL_DATA.runes || []).forEach((t) => [t].concat(t.keystones || [], ...(t.slots || [])).forEach((r) => add(r, lolRuneIconUrl(r))));
+    Object.values(LOL_DATA.shards || {}).forEach((row) => row.forEach((r) => add(r, lolRuneIconUrl(r))));
+    (LOL_DATA.spells || []).forEach((s) => add(s, lolSpellIconUrl(s.key)));
+    Object.assign(OVERLAY_NAMES, { key, map });
+  }
+  const names = {};
+  const look = (x) => {
+    if (x && typeof x === "object") return Object.values(x).forEach(look);
+    if (typeof x !== "string" || !x.startsWith("https://") || names[x]) return;
+    const item = /\/img\/item\/(\d+)\.png$/.exec(x), champ = /\/champion-icons\/(\d+)\.png$/.exec(x);
+    const name = item ? lolItemName(item[1]) : champ ? (lolChampionById(champ[1]) || {}).name : OVERLAY_NAMES.map[x];
+    if (name && !/^Item \d+$/.test(name)) names[x] = name;
+  };
+  look(model);
+  return names;
 }
 
 // Of the ranks everybody can look up, and only when most of the team has one.
@@ -559,7 +602,9 @@ function pushOverlayModel() {
     if (!players && _overlayGameShown) return;
     if (players) _overlayGameShown = true;
   }
-  const json = JSON.stringify(overlayModel(view, data));
+  const model = overlayModel(view, data);
+  if (view !== "game") model.names = overlayNames(model); // in game the mouse belongs to the game
+  const json = JSON.stringify(model);
   if (json === _overlayLastJson) return;
   _overlayLastJson = json;
   try {
@@ -567,10 +612,22 @@ function pushOverlayModel() {
   } catch (e) {}
 }
 
+// The keys in game, by what they do. A key that an action before it has already does nothing here ("").
+const OVERLAY_KEY_SETTINGS = [["hideKey", "overlayHideKey"], ["moveKey", "overlayMoveKey"], ["tabKey", "overlayTabKey"], ["sizeKey", "overlaySizeKey"]];
+
+function overlayKeysInUse() {
+  const keys = {};
+  OVERLAY_KEY_SETTINGS.forEach(([name, setting]) => {
+    const key = APP_SETTINGS[setting] || "";
+    keys[name] = Object.values(keys).includes(key) ? "" : key;
+  });
+  return keys;
+}
+
 function syncOverlaySettings() {
   if (!(typeof window !== "undefined" && window.chrome && window.chrome.webview)) return;
   const s = APP_SETTINGS;
-  const options = { mouse: s.overlayMouse !== false, size: s.overlaySize, opacity: s.overlayOpacity, autoHide: s.overlayAutoHide, small: s.overlaySmall !== false, hideKey: s.overlayHideKey, moveKey: s.overlayMoveKey };
+  const options = { mouse: s.overlayMouse !== false, size: s.overlaySize, opacity: s.overlayOpacity, autoHide: s.overlayAutoHide, small: s.overlaySmall !== false, ...overlayKeysInUse() };
   Object.keys(OVERLAY_SETTINGS).forEach((view) => (options[view] = overlayOn(view)));
   const json = JSON.stringify(options);
   try {
