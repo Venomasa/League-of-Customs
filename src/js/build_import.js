@@ -555,6 +555,7 @@ function maybeAutoImport() {
   if (!BUILD_STATE.build || !BUILD_STATE.locked || BUILD_STATE.importing) return;
   if (!buildImportsItself()) return;
   if (BUILD_STATE.importedFor === buildStateKey()) return;
+  if (typeof ownBuildSentFor === "function" && ownBuildSentFor(BUILD_STATE.champId)) return;
   importCurrentBuild(true);
 }
 
@@ -633,7 +634,11 @@ function handleBuildImportResult(data) {
 function handleBuildImportMessage(data) {
   if (!data) return;
   if (data.buildType === "my-champ-select") handleMyChampSelect(data);
-  else if (data.buildType === "champion-build") handleChampionBuild(data);
+  else if (data.buildType === "champion-build") {
+    if (Number(data.requestId) > BUILDER_ASK_FROM) handlePopularBuild(data);
+    else handleChampionBuild(data);
+  }
+  else if (data.buildType === "popular-builds") handlePopularBuilds(data);
   else if (data.buildType === "lane-matchups") handleLaneMatchups(data);
   else if (data.buildType === "tier-list") handleTierList(data);
   else if (data.buildType === "synergies" || data.buildType === "pro-games") handleChampionExtra(data);

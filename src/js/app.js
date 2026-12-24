@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.9.2";
+const APP_VERSION = "v0.9.3";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -31,6 +31,7 @@ function switchAppTab(tab) {
     { id: "randomizer", btn: "navTabRandomizer", page: "pageRandomizer" },
     { id: "wiki", btn: "navTabWiki", page: "pageWiki" },
     { id: "lore", btn: "navTabLore", page: "pageLore" },
+    { id: "builder", btn: "navTabBuilder", page: "pageBuilder" },
   ];
   const mainContent = document.querySelector(".main-content");
   // Every tab shares one scroll container, so remember where each tab was
@@ -72,6 +73,9 @@ function switchAppTab(tab) {
   }
   if (normalized === "lore" && typeof initLoreTab === "function") {
     initLoreTab();
+  }
+  if (normalized === "builder" && typeof initBuilder === "function") {
+    initBuilder();
   }
 }
 
@@ -120,6 +124,8 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handleBuildImportMessage === "function") handleBuildImportMessage(data);
       } else if (data && data.injectType === "build-import") {
         if (typeof handleBuildImportResult === "function") handleBuildImportResult(data);
+      } else if (data && data.injectType === "builder-import") {
+        handleBuilderImport(data);
       } else if (data && data.injectType === "solo-loadout") {
         handleInjectResult(data);
       } else if (data && data.lobbyType === "current-lobby-data") {

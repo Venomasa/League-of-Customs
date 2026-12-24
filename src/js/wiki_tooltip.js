@@ -195,9 +195,10 @@ function showItemHover(el) {
   _itemHoverEl = el;
   const id = el.getAttribute("data-item-tip");
   if (!Object.keys(WIKI_STATE.allItems).length) initWiki(); // not loaded at startup: refreshItemHover() runs when it arrives
-  const item = WIKI_STATE.allItems[id] || (el.hasAttribute("title") ? null : findShopItem(id));
+  const rune = el.hasAttribute("data-rune-tip") ? builderRuneById(Number(el.getAttribute("data-rune-tip"))) : null;
+  const item = rune ? null : WIKI_STATE.allItems[id] || (el.hasAttribute("title") ? null : findShopItem(id));
   let box = document.getElementById("gtHover");
-  if (!item) {
+  if (!item && !rune) {
     if (box) box.style.display = "none";
     return;
   }
@@ -207,7 +208,7 @@ function showItemHover(el) {
     document.body.appendChild(box);
   }
   el.removeAttribute("title");
-  box.innerHTML = itemCardHtml(item);
+  box.innerHTML = rune ? runeCardHtml({ ...rune, longDesc: rune.longDesc || rune.text }, lolRuneIconUrl(rune), "") : itemCardHtml(item);
   box.style.display = "block";
   const at = el.getBoundingClientRect();
   const w = box.offsetWidth;
@@ -228,7 +229,7 @@ function hideItemHover() {
 }
 
 document.addEventListener("mouseover", (e) => {
-  const el = e.target && e.target.closest ? e.target.closest("[data-item-tip]") : null;
+  const el = e.target && e.target.closest ? e.target.closest("[data-item-tip], [data-rune-tip]") : null;
   if (!el) hideItemHover();
   else if (el !== _itemHoverEl) showItemHover(el);
 });

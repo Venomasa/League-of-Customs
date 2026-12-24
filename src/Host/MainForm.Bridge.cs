@@ -131,6 +131,11 @@ namespace LoLRandomizer
                     string buildReq = msg.Substring("get-champion-build:".Length);
                     Task.Run(() => PostToWeb(FetchChampionBuildJson(buildReq)));
                 }
+                else if (msg.StartsWith("get-popular-builds:"))
+                {
+                    string popularReq = msg.Substring("get-popular-builds:".Length);
+                    Task.Run(() => PostToWeb(FetchPopularBuildsJson(popularReq)));
+                }
                 else if (msg.StartsWith("get-lane-matchups:"))
                 {
                     string matchupReq = msg.Substring("get-lane-matchups:".Length);
@@ -148,6 +153,15 @@ namespace LoLRandomizer
                     {
                         string json = InjectSoloLoadoutJson(importPayload);
                         PostToWeb(json.Replace("\"injectType\":\"solo-loadout\"", "\"injectType\":\"build-import\""));
+                    });
+                }
+                else if (msg.StartsWith("import-builder:")) // a build of the Builder tab
+                {
+                    string builderPayload = msg.Substring("import-builder:".Length);
+                    Task.Run(() =>
+                    {
+                        string json = InjectSoloLoadoutJson(builderPayload);
+                        PostToWeb(json.Replace("\"injectType\":\"solo-loadout\"", "\"injectType\":\"builder-import\""));
                     });
                 }
                 else if (msg == "lcu-events-subscribe")

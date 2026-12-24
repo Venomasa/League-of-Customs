@@ -309,7 +309,7 @@ function injectSoloLoadoutToClient(replacePageId = 0) {
   if (btn) {
     btn.classList.add("loading");
 
-    if (txt) txt.innerText = "INJECTING...";
+    if (txt) txt.innerText = "IMPORTING...";
   }
 
   const r = soloState.runes;
@@ -398,7 +398,7 @@ function handleInjectResult(data) {
   if (btn) {
     btn.classList.remove("loading");
 
-    if (txt) txt.innerText = "INJECT TO CLIENT";
+    if (txt) txt.innerText = "IMPORT TO LEAGUE";
   }
 
   if (data && data.requiresPageSelection) {

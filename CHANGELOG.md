@@ -2,6 +2,23 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.9.3] — 2026-12-24
+
+### Added
+- **Builder**, a new tab. Pick a champion, a level and items, and see its stats, the damage of its abilities on a target you set, and the gold.
+  - **Runes** with their stat shards, counted in the stats. What is not counted is named.
+  - **Popular builds:** a window with several item paths, rune pages and boots from OP.GG for each lane, with their games and win rates. Choose what you like and put it in build 1 or build 2.
+  - **Compare:** build 1 next to build 2, every stat and ability, with the difference.
+  - **Saved builds** stay on your computer. Open them later, use them on another champion, or press Import to League.
+  - **Any champion:** a build without a champion, to save and use on whoever you play.
+  - The numbers follow each patch: they are read from Riot's Data Dragon and the game's own files. When a newer file cannot be reached, the page says which patch its numbers are from.
+
+### Changed
+- The Randomizer's "Inject to client" button is now called "Import to League".
+
+### Fixed
+- **Attack damage per level** on the wiki's champion pages is now the game's own number.
+
 ## [v0.9.2] — 2026-12-24
 
 ### Fixed

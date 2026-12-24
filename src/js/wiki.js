@@ -316,6 +316,7 @@ function processChampionsData(dataObj) {
   const badge = document.getElementById('wikiChampCountBadge');
   if (badge) badge.innerText = list.length + ' Champions';
   filterAndRenderChampions();
+  if (typeof refreshBuilder === 'function') refreshBuilder();
 }
 
 const WIKI_ROLE_ICONS = {
@@ -762,6 +763,17 @@ function refreshWikiLanes() {
   if (WIKI_STATE.champions.length) filterAndRenderChampions();
 }
 
+// Data Dragon writes 0 for every champion's attack damage per level: the game's own file has it.
+function adPerLevelText(c) {
+  const file = _championFiles[c.id];
+  if (file) return `(+${file.adPerLevel})`;
+  loadChampionFile(c.id).then((f) => {
+    const el = document.getElementById('wikiAdPerLevel');
+    if (f && el && WIKI_STATE.activeChampModalId === c.id) el.textContent = `(+${f.adPerLevel})`;
+  });
+  return c.stats && c.stats.attackdamageperlevel ? `(+${c.stats.attackdamageperlevel})` : '';
+}
+
 function renderChampionDetailModal(c) {
   const body = document.getElementById('wikiChampDetailContent');
   if (!body) return;
@@ -855,7 +867,7 @@ function renderChampionDetailModal(c) {
             </div>
             <div class="wiki-stat-cell">
               <span class="st-label">${STAT_ICONS.ad} Attack Damage</span>
-              <span class="st-val">${st.attackdamage || 0} <small class="st-grow">(+${st.attackdamageperlevel || 0})</small></span>
+              <span class="st-val">${st.attackdamage || 0} <small class="st-grow" id="wikiAdPerLevel">${adPerLevelText(c)}</small></span>
             </div>
             <div class="wiki-stat-cell">
               <span class="st-label">${STAT_ICONS.armor} Armor</span>
@@ -1266,6 +1278,7 @@ function processItemsData(dataObj) {
   });
   renderLolShop();
   refreshItemHover();
+  if (typeof refreshBuilder === 'function') refreshBuilder();
 }
 
 // ==========================================================================

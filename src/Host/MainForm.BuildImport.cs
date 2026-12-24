@@ -256,6 +256,116 @@ namespace LoLRandomizer
             return ser.Serialize(res);
         }
 
+        // What a champion builds in a lane, more than one way: { paths, boots, runes: [[id, ...], games, wins], lanes, against }.
+        // OP.GG has such lists only for games against a named opponent, so those of the five it meets most are added up.
+        public static string FetchPopularBuildsJson(string paramJson)
+        {
+            var ser = NewBigSerializer();
+            var req = ser.Deserialize<Dictionary<string, object>>(paramJson) ?? new Dictionary<string, object>();
+            string champion = LcuStr(req, "champion"), position = LcuStr(req, "position"), start = LcuStr(req, "opponent");
+            int requestId = LcuInt(req, "requestId");
+            var res = new Dictionary<string, object> { { "buildType", "popular-builds" }, { "requestId", requestId }, { "champion", champion }, { "position", position }, { "ok", false } };
+            if (!Regex.IsMatch(champion, "^[A-Z0-9_]{2,40}$") || !Regex.IsMatch(start, "^[A-Z0-9_]{2,40}$") || !Regex.IsMatch(position, "^(top|mid|jungle|adc|support)$")) return ser.Serialize(res);
+            string file = Path.Combine(GetWikiCacheDir(), "popular_" + champion + "_" + position + ".json");
+            Func<double, string> saved = hours =>
+            {
+                try
+                {
+                    var info = new FileInfo(file);
+                    double age = info.Exists ? (DateTime.UtcNow - info.LastWriteTimeUtc).TotalHours : double.MaxValue;
+                    if (age > hours) return null;
+                    var old = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(file, Encoding.UTF8));
+                    old["requestId"] = requestId;
+                    if (age > 24) old["savedDays"] = (int)(age / 24);
+                    return ser.Serialize(old);
+                }
+                catch (Exception ex) { AppLog.Swallowed(ex); return null; }
+            };
+            string fresh = saved(12);
+            if (fresh != null) return fresh;
+            try
+            {
+                var first = OpggMatchup(champion, start, position);
+                var often = (LcuList(first, "counters") ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>()
+                    .Where(c => LcuInt(c, "play") > 0).OrderByDescending(c => LcuInt(c, "play")).Take(5).ToList();
+                if (often.Count == 0) throw new InvalidDataException("no opponents listed");
+                var asked = often.Select(c => Task.Run(() =>
+                {
+                    string key = OpggKey(LcuStr(c, "champion_name"));
+                    if (key == start) return first;
+                    try { return OpggMatchup(champion, key, position); }
+                    catch (Exception ex) { AppLog.Swallowed(ex); return null; }
+                })).ToArray();
+                Task.WaitAll(asked);
+                var paths = new Dictionary<string, object[]>(); var boots = new Dictionary<string, object[]>(); var runes = new Dictionary<string, object[]>();
+                var against = new List<object>();
+                for (int i = 0; i < asked.Length; i++)
+                {
+                    var data = asked[i].Result;
+                    if (data == null) continue;
+                    against.Add(LcuInt(often[i], "champion_id"));
+                    foreach (var depth in (LcuList(data, "combination_items") ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>())
+                        AddOpggCounts(paths, LcuList(depth, "items"), x => OpggIds(x, "ids"), 3);
+                    AddOpggCounts(boots, LcuList(data, "boots"), x => OpggIds(x, "ids"), 1);
+                    foreach (var page in (LcuList(data, "rune_pages") ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>())
+                        AddOpggCounts(runes, LcuList(page, "builds"), x =>
+                            new[] { LcuInt(x, "primary_page_id"), LcuInt(x, "secondary_page_id") }.Concat(OpggIds(x, "primary_rune_ids")).Concat(OpggIds(x, "secondary_rune_ids")).Concat(OpggIds(x, "stat_mod_ids")).ToArray(), 11);
+                }
+                if (paths.Count == 0 || runes.Count == 0) throw new InvalidDataException("no item paths or rune pages");
+                res["paths"] = paths.Values; res["boots"] = boots.Values; res["runes"] = runes.Values; res["against"] = against;
+                res["lanes"] = (LcuList(LcuDict(first, "summary"), "positions") ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>()
+                    .Select(p => new object[] { LcuStr(p, "name").ToLowerInvariant(), LcuInt(LcuDict(p, "stats"), "play") }).ToList();
+                res["ok"] = true;
+                string text = ser.Serialize(res);
+                if (against.Count == often.Count) File.WriteAllText(file, text, new UTF8Encoding(false));
+                return text;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("build", "popular " + champion + " " + position + ": " + ex.Message);
+                return saved(24 * 30) ?? ser.Serialize(res);
+            }
+        }
+
+        private static Dictionary<string, object> OpggMatchup(string champion, string opponent, string position)
+        {
+            var ser = NewBigSerializer();
+            var rpc = ser.Deserialize<Dictionary<string, object>>(OpggAnswer(PostOpggJsonRpc("lol_get_lane_matchup_guide", new Dictionary<string, object> {
+                { "my_champion", champion }, { "opponent_champion", opponent }, { "position", position }
+            }, 12000)));
+            var content = LcuList(LcuDict(rpc, "result"), "content");
+            string text = content != null && content.Count > 0 ? LcuStr(content[0] as Dictionary<string, object>, "text") : "";
+            var data = text.StartsWith("{") ? LcuDict(ser.Deserialize<Dictionary<string, object>>(text), "data") : null;
+            if (data == null) throw new InvalidDataException("no data against " + opponent);
+            return data;
+        }
+
+        // "Dr. Mundo" -> DR_MUNDO, like opggChampionKey() of the page.
+        private static string OpggKey(string name)
+        {
+            return Regex.Replace(Regex.Replace(name ?? "", "[^A-Za-z ]", "").Trim(), " +", "_").ToUpperInvariant();
+        }
+
+        private static int[] OpggIds(Dictionary<string, object> entry, string key)
+        {
+            return (LcuList(entry, key) ?? new System.Collections.ArrayList()).OfType<int>().ToArray();
+        }
+
+        // Adds [ids, games, wins] of the lists that are at least this long; the same ids in the same order are one entry.
+        private static void AddOpggCounts(Dictionary<string, object[]> sums, System.Collections.ArrayList list, Func<Dictionary<string, object>, int[]> ids, int least)
+        {
+            foreach (var x in (list ?? new System.Collections.ArrayList()).OfType<Dictionary<string, object>>())
+            {
+                int[] all = ids(x);
+                if (all.Length < least || LcuInt(x, "play") <= 0) continue;
+                string key = string.Join("-", all);
+                object[] sum;
+                if (!sums.TryGetValue(key, out sum)) sums[key] = sum = new object[] { all, 0, 0 };
+                sum[1] = (int)sum[1] + LcuInt(x, "play");
+                sum[2] = (int)sum[2] + LcuInt(x, "win");
+            }
+        }
+
         // OP.GG did not answer: the last build it gave for this champion and lane, up to a month old, is better than none.
         private static string BuildFailure(JavaScriptSerializer ser, Dictionary<string, object> res, string savedFile, string error)
         {

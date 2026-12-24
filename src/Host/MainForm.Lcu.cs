@@ -575,7 +575,10 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                     runePageName = runePageName.Substring(0, 25).Trim();
                 }
 
-                var runePage = RunePages.Import((method, path, body) => LcuRequest(lcuPort, lcuPass, method, path, body), new Dictionary<string, object>
+                // A build without runes only sends its items, and one without items only its runes.
+                bool wantRunes = selectedPerkIds.Count > 0;
+                bool wantItems = customBlocks != null || starterId > 0 || bootsId > 0 || coreItemIds.Count > 0;
+                var runePage = !wantRunes ? new RunePages.Result() : RunePages.Import((method, path, body) => LcuRequest(lcuPort, lcuPass, method, path, body), new Dictionary<string, object>
                 {
                     { "name", runePageName },
                     { "primaryStyleId", primaryTreeId },
@@ -597,7 +600,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 }
                 bool runesSuccess = runePage.Ok;
                 int targetPageId = runePage.Ok ? runePage.PageId : -1;
-                if (!runesSuccess) AppLog.Warn("runes", runePage.Error);
+                if (wantRunes && !runesSuccess) AppLog.Warn("runes", runePage.Error);
 
                 // --- 2. BUILD (ITEM SET) INJECTION & SINGLE SET GUARANTEE ---
                 bool itemSetSuccess = false;
@@ -631,7 +634,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 // 2.A LCU API Item Set (Overwrites any previous LoC item set)
                 try
                 {
-                    string curSummJson = LcuRequest(lcuPort, lcuPass, "GET", "/lol-summoner/v1/current-summoner");
+                    string curSummJson = wantItems ? LcuRequest(lcuPort, lcuPass, "GET", "/lol-summoner/v1/current-summoner") : "ERROR:";
                     if (!curSummJson.StartsWith("ERROR:"))
                     {
                         var summDict = serializer.Deserialize<Dictionary<string, object>>(curSummJson);
@@ -813,7 +816,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 return serializer.Serialize(new
                 {
                     injectType = "solo-loadout",
-                    success = runesSuccess,
+                    success = wantRunes ? runesSuccess : itemSetSuccess,
                     championName = champName,
                     pageId = targetPageId,
                     runesInjected = runesSuccess,
@@ -822,7 +825,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                     spellsInjected = spellsSuccess,
                     champHovered = champHovered,
                     inChampSelect = inChampSelect,
-                    message = runesSuccess ? ("Successfully injected " + champName + " loadout into League Client.") : runePage.Error
+                    message = (wantRunes ? runesSuccess : itemSetSuccess) ? ("Successfully injected " + champName + " loadout into League Client.") : runePage.Error ?? "The League client did not take the items."
                 });
             }
             catch (Exception ex)

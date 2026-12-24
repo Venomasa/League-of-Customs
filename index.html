@@ -9835,6 +9835,176 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 .ph-box.is-narrow .ph-head { margin-top: 6px; font-size: .78rem; }
 .ph-box.is-narrow .ph-changes { font-size: .8rem; }
 
+/* Builder */
+.bd-root { width: 100%; max-width: 1280px; margin: 0 auto; color: #c9c4b4; font-family: 'Nunito Sans', sans-serif; }
+.bd-root button { font-family: inherit; cursor: pointer; }
+.bd-root :is(button, input):focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+.bd-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 90px 20px; text-align: center; }
+.bd-btn { padding: 6px 12px; border: 1px solid var(--gold-3); border-radius: 2px; background: #0b1826; color: var(--gold-1); font-size: .8rem; font-weight: 700; }
+.bd-btn:hover:not(:disabled) { border-color: var(--gold-2); background: #13263a; }
+.bd-btn:disabled { opacity: .6; cursor: default; }
+.bd-search { min-width: 0; padding: 7px 10px; border: 1px solid var(--gold-4); border-radius: 2px; background: #050e1a; color: var(--gold-1); font: inherit; font-size: .84rem; }
+.bd-search::selection { background: var(--gold-3); color: #fff; }
+.bd-pick-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.bd-pick-head h2 { margin: 0 auto 0 0; color: var(--gold-1); font: 700 1.15rem 'Cinzel', serif; }
+.bd-pick-head .bd-search { width: 260px; }
+.bd-champions { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 6px; }
+.bd-champions button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px 0; border: 0; background: none; color: #c9c4b4; font-size: .76rem; }
+.bd-champions img { border: 1px solid var(--gold-3); }
+.bd-champions button:hover { color: var(--gold-1); }
+.bd-champions button:hover img { border-color: var(--gold-2); }
+.bd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid rgba(200, 155, 60, .22); }
+.bd-champ { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; text-align: left; }
+.bd-champ img { border: 1px solid var(--gold-2); }
+.bd-champ b { display: block; color: var(--gold-1); font: 700 1.2rem 'Cinzel', serif; }
+.bd-champ small { color: #a9a493; font-size: .78rem; }
+.bd-champ:hover small { color: var(--gold-1); text-decoration: underline; }
+.bd-level { display: flex; flex: 1 1 200px; flex-direction: column; gap: 6px; max-width: 320px; font-size: .82rem; }
+.bd-level b { color: var(--gold-1); font-size: 1rem; }
+.bd-level input { width: 100%; accent-color: var(--gold-2); cursor: pointer; }
+.bd-role { display: flex; flex-direction: column; gap: 5px; font-size: .82rem; }
+.bd-check { display: inline-flex; align-items: center; gap: 7px; font-size: .82rem; cursor: pointer; }
+.bd-check input { accent-color: var(--gold-2); }
+.bd-seg { display: inline-flex; border: 1px solid var(--gold-4); }
+.bd-seg button { padding: 5px 11px; border: 0; border-left: 1px solid var(--gold-4); background: #071524; color: #a9a493; font-size: .78rem; font-weight: 700; }
+.bd-seg button:first-child { border-left: 0; }
+.bd-seg button:hover { color: var(--gold-1); }
+.bd-seg button.active { background: rgba(200, 155, 60, .2); color: var(--gold-1); }
+.bd-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: start; gap: 26px; }
+.bd-build-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.bd-gold { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-1); font-weight: 700; font-variant-numeric: tabular-nums; }
+.bd-gold img { width: 16px; height: 16px; }
+.bd-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.bd-slots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.bd-slot { display: block; width: 50px; height: 50px; padding: 0; border: 1px solid var(--gold-3); background: #050e1a; }
+.bd-slot img { display: block; width: 100%; height: 100%; }
+.bd-slot.is-boots { margin-left: 8px; border-style: dashed; }
+button.bd-slot:hover { border-color: #e84057; }
+button.bd-slot:hover img { opacity: .55; }
+.bd-note { min-height: 1.3em; margin: 8px 0; color: #e0b25a; font-size: .8rem; line-height: 1.3; }
+.bd-shop-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.bd-shop-bar .bd-search { flex: 1 1 130px; max-width: 220px; }
+.bd-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0; }
+.bd-filters button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; background: #071524; }
+.bd-filters img { width: 18px; height: 18px; opacity: .75; }
+.bd-filters button:hover img, .bd-filters button.active img { opacity: 1; }
+.bd-filters button.active { border-color: var(--gold-2); background: rgba(200, 155, 60, .2); }
+.bd-items { max-height: max(260px, calc(100vh - 400px)); padding: 2px 6px 2px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-3) transparent; display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px 4px; }
+.bd-items button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: #a9a493; font-size: .7rem; font-variant-numeric: tabular-nums; }
+.bd-items img { border: 1px solid var(--gold-4); }
+.bd-items button:hover { color: var(--gold-1); }
+.bd-items button:hover img { border-color: var(--gold-2); }
+.bd-none { grid-column: 1 / -1; margin: 12px 0; color: #a9a493; font-size: .84rem; }
+.bd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 26px; padding-top: 14px; }
+.bd-stats section + section { margin-top: 16px; }
+.bd-stats h3 { margin: 0 0 4px; color: var(--gold-2); font: 700 .8rem 'Nunito Sans', sans-serif; }
+.bd-stat { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid rgba(200, 155, 60, .1); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.bd-stat > span { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; }
+.bd-stat img { width: 15px; height: 15px; }
+.bd-stat b { color: #f0e6d3; white-space: nowrap; }
+.bd-stat b small { margin-left: 5px; color: var(--gold-2); font-weight: 600; }
+.bd-dps { display: flex; align-items: baseline; gap: 10px; margin-top: 14px; padding: 9px 12px; background: #071524; font-size: .84rem; }
+.bd-dps span { margin-right: auto; }
+.bd-dps b { color: var(--gold-1); font-size: 1.05rem; }
+.bd-notes { margin-top: 12px; color: #a9a493; font-size: .78rem; line-height: 1.5; }
+.bd-notes p { margin: 0 0 4px; }
+.bd-notes [data-item-tip] { color: #d8d0bb; border-bottom: 1px dotted var(--gold-3); }
+.bd-target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; font-size: .84rem; }
+.bd-target b { color: var(--gold-1); }
+.bd-target label { display: inline-flex; align-items: center; gap: 6px; }
+.bd-target img { width: 16px; height: 16px; }
+.bd-target input { width: 72px; padding: 5px 7px; border: 1px solid var(--gold-4); border-radius: 2px; background: #050e1a; color: var(--gold-1); font: inherit; }
+.bd-spell { padding: 10px 0; border-top: 1px solid rgba(200, 155, 60, .16); }
+.bd-spell h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--gold-1); font: 700 .9rem 'Nunito Sans', sans-serif; }
+.bd-spell h3 img { border: 1px solid var(--gold-3); }
+.bd-spell kbd { color: var(--gold-2); font: inherit; }
+.bd-spell table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.bd-spell th { width: 38%; padding: 3px 8px 3px 0; color: #b9b09c; font-weight: 400; text-align: left; }
+.bd-spell td { padding: 3px 0; color: #f0e6d3; font-weight: 700; }
+.bd-spell small { color: #a9a493; font-weight: 400; }
+.bd-spell .is-physical td { color: #ff9d5c; }
+.bd-spell .is-magic td { color: #6fc3f7; }
+.bd-spell tr:hover { background: rgba(200, 155, 60, .08); }
+.bd-spell td.bd-formula { color: #a9a493; font-weight: 400; }
+.bd-btn.is-main { border-color: var(--gold-2); background: rgba(200, 155, 60, .2); }
+.bd-btn.is-main:hover:not(:disabled) { background: rgba(200, 155, 60, .34); }
+.bd-btn.is-quiet { border-color: transparent; background: none; color: #a9a493; }
+.bd-btn.is-quiet:hover { border-color: #e84057; background: none; color: #ff7c8b; }
+.bd-save { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.bd-save .bd-search { flex: 1 1 180px; }
+.bd-runes { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; padding-top: 14px; }
+.bd-tree h3 { margin: 0 0 8px; color: var(--gold-1); font: 700 .9rem 'Nunito Sans', sans-serif; }
+.bd-trees { display: flex; gap: 4px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(200, 155, 60, .22); }
+.bd-trees button { width: 34px; height: 34px; padding: 5px; border: 1px solid transparent; background: none; }
+.bd-trees button.active { border-color: var(--gold-2); background: rgba(200, 155, 60, .16); }
+.bd-trees img, .bd-rune-row img { display: block; width: 100%; height: 100%; }
+.bd-rune-row { display: flex; gap: 10px; margin-bottom: 12px; }
+.bd-rune-row button { width: 38px; height: 38px; padding: 2px; border: 1px solid transparent; border-radius: 50%; background: #050e1a; }
+.bd-tree.is-main .bd-rune-row:first-of-type { margin-bottom: 16px; }
+.bd-tree.is-main .bd-trees + .bd-rune-row button { width: 50px; height: 50px; background: none; }
+.bd-trees button:not(.active) img, .bd-rune-row button:not(.active) img { filter: grayscale(1); opacity: .5; }
+.bd-trees button:hover img, .bd-rune-row button:hover img { filter: none; opacity: 1; }
+.bd-rune-row button.active { border-color: var(--gold-2); }
+.bd-shards { margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(200, 155, 60, .22); }
+.bd-shards .bd-rune-row { margin-bottom: 8px; }
+.bd-shards .bd-rune-row button { width: 28px; height: 28px; }
+.bd-rune-bar { display: flex; align-items: center; gap: 14px; font-size: .84rem; }
+.bd-rune-bar select { padding: 5px 7px; border: 1px solid var(--gold-4); border-radius: 2px; background: #050e1a; color: var(--gold-1); font: inherit; }
+.bd-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid rgba(200, 155, 60, .16); }
+.bd-saved > div { flex: 1 1 200px; min-width: 0; }
+.bd-saved b { display: block; overflow: hidden; color: var(--gold-1); font-size: .92rem; text-overflow: ellipsis; white-space: nowrap; }
+.bd-saved small { display: block; color: #a9a493; font-size: .78rem; }
+.bd-saved-champ { border: 1px solid var(--gold-3); }
+.bd-saved-items { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.bd-saved-items img { width: 26px; height: 26px; }
+.bd-saved-list { margin-bottom: 18px; }
+.bd-saved-list summary { color: var(--gold-1); font-weight: 700; cursor: pointer; }
+.loc-modal-card.bd-pop { max-width: 860px; margin: 0; outline: 0; }
+.bd-pop .loc-modal-title-row img { border: 1px solid var(--gold-3); }
+.bd-pop-lanes { padding: 12px 20px 0; }
+.bd-pop-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; min-height: 150px; padding: 14px 20px; overflow-y: auto; }
+.bd-pop-body > .bd-btn { justify-self: start; align-self: start; }
+.bd-pop h3 { margin: 0 0 8px; color: var(--gold-2); font: 700 .84rem 'Nunito Sans', sans-serif; }
+.bd-pop-list + h3 { margin-top: 16px; }
+.bd-pop-list { display: flex; flex-direction: column; gap: 5px; }
+.bd-pop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid var(--gold-4); border-radius: 2px; background: #071524; color: #c9c4b4; text-align: left; }
+.bd-pop-row:hover { border-color: var(--gold-2); }
+.bd-pop-row.active { border-color: var(--gold-2); background: rgba(200, 155, 60, .2); box-shadow: inset 3px 0 0 var(--gold-2); }
+.bd-pop-row small { display: flex; flex-direction: column; align-items: flex-end; color: #a9a493; font-size: .76rem; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-pop-row small b { color: #f0e6d3; }
+.bd-pop-row small span { display: block; }
+.bd-pop-icons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.bd-pop-icons img, .bd-pop-boots img { width: 32px; height: 32px; }
+.bd-pop-icons.is-runes img { width: 24px; height: 24px; }
+.bd-pop-icons.is-runes img.is-key { width: 34px; height: 34px; }
+.bd-pop-icons.is-runes i { width: 1px; height: 22px; margin: 0 4px; background: var(--gold-4); }
+.bd-pop-boots { display: flex; flex-wrap: wrap; gap: 5px; }
+.bd-pop-row.is-boots { flex-direction: column; gap: 3px; padding: 6px; }
+.bd-pop-row.is-boots.active { box-shadow: inset 0 -3px 0 var(--gold-2); }
+.bd-pop-foot { display: flex; align-items: center; gap: 18px; padding: 12px 20px; border-top: 1px solid rgba(200, 155, 60, .2); background: rgba(0, 0, 0, .3); }
+.bd-pop-foot > div { min-width: 0; }
+.bd-pop-foot p { margin: 7px 0 0; color: #a9a493; font-size: .76rem; line-height: 1.4; }
+.bd-pop-foot .bd-actions { flex: none; flex-direction: column; }
+.bd-cmp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 14px; }
+.bd-cmp-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; padding: 9px 11px; background: #071524; }
+.bd-cmp-card > b { color: var(--gold-1); }
+.bd-cmp-card .bd-saved-items { flex-basis: 100%; }
+.bd-cmp-card img.is-tree { padding: 5px; }
+.bd-cmp { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.bd-cmp :is(td, th) { padding: 4px 0 4px 10px; border-top: 1px solid rgba(200, 155, 60, .1); text-align: right; font-weight: 400; white-space: nowrap; }
+.bd-cmp tbody th { padding-left: 0; text-align: left; white-space: normal; }
+.bd-cmp tbody th span { display: inline-flex; align-items: center; gap: 7px; }
+.bd-cmp th img { flex: none; width: 15px; height: 15px; }
+.bd-cmp thead :is(td, th) { border-top: 0; color: #a9a493; font-size: .78rem; }
+.bd-cmp .bd-cmp-group th { padding-top: 14px; border-top: 0; color: var(--gold-2); font-weight: 700; }
+.bd-cmp kbd { color: var(--gold-2); font: inherit; font-weight: 700; }
+.bd-cmp .is-best { color: #f0e6d3; font-weight: 700; }
+.bd-cmp .is-up { color: #34d399; font-weight: 700; }
+.bd-cmp .is-down { color: #ff7c8b; font-weight: 700; }
+.bd-cmp .is-same { color: #8d8878; }
+.bd-cmp-empty { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0; font-size: .86rem; }
+.bd-cmp-empty p { flex-basis: 100%; margin: 0 0 4px; }
+
 /* Narrow windows */
 .solo-toolbar-main { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 @media (max-width: 1180px) {
@@ -9845,6 +10015,11 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
   .solo-champ-title { white-space: normal; }
   .lore-map-badge { display: none; }
   .ov-form-stats { grid-template-columns: repeat(5, minmax(0, auto)); }
+}
+@media (max-width: 1080px) {
+  .client-nav-tab { padding: 0 13px; letter-spacing: 1.4px; }
+  .bd-cols { gap: 18px; }
+  .bd-stats { gap: 14px 16px; }
 }
 
 </style>
@@ -10090,7 +10265,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             <span>About</span>
           </button>
-          <div class="settings-nav-version" id="modalFooterVersion">v0.9.2 <span class="v-patch">(LoL 26.24)</span></div>
+          <div class="settings-nav-version" id="modalFooterVersion">v0.9.3 <span class="v-patch">(LoL 26.24)</span></div>
         </nav>
 
         <div class="settings-body" id="settingsBody">
@@ -10336,7 +10511,7 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
             <img src="data:image/png;base64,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" width="48" height="48" alt="">
             <div class="stg-text">
               <span class="about-name">League of Customs</span>
-              <span class="stg-desc about-update-meta">v0.9.2</span>
+              <span class="stg-desc about-update-meta">v0.9.3</span>
               <span class="stg-desc" id="aboutUpdateStatus" role="status"></span>
             </div>
             <button type="button" class="stg-btn" id="btnCheckUpdate" onclick="onUpdateButton()">Check for updates</button>
@@ -10416,6 +10591,10 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 
     <button class="client-nav-tab" id="navTabLore" onclick="switchAppTab('lore')">
       <span>Lore</span>
+    </button>
+
+    <button class="client-nav-tab" id="navTabBuilder" onclick="switchAppTab('builder')">
+      <span>Builder</span>
     </button>
   </div>
 
@@ -11057,11 +11236,11 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
 
               </div>
 
-              <button class="solo-inject-btn" id="btnSoloInject" onclick="injectSoloLoadoutToClient()" title="Inject Runes, Build, and Spells directly into the League Client (Overwrites previous LoC setup)">
+              <button class="solo-inject-btn" id="btnSoloInject" onclick="injectSoloLoadoutToClient()" title="Send these runes, items and spells to the League client. The app's earlier rune page is replaced.">
 
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
 
-                <span id="btnSoloInjectText">INJECT TO CLIENT</span>
+                <span id="btnSoloInjectText">IMPORT TO LEAGUE</span>
 
               </button>
 
@@ -11820,6 +11999,9 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
     </div>
   </div>
 
+  <!-- Builder: a champion's stats and damage with chosen items (builder.js) -->
+  <div class="view-page" id="pageBuilder"><div class="bd-root" id="builderRoot"></div></div>
+
   <!-- PAGE 4: Hextech Wiki (Champions, Items, Runes) -->
   <div class="view-page" id="pageWiki">
     <!-- Wiki Sub-Nav Header (icons: the League client's own) -->
@@ -12230,6 +12412,9 @@ a.profile-dropdown-item svg { color: var(--gold-2); }
     <div class="cmp-body" id="compareBody"></div>
   </div>
 </div>
+
+<!-- Popular builds of the Builder (builder_popular.js) -->
+<div id="popularBuildsModal" class="loc-modal-overlay" onclick="closePopularBuilds()"></div>
 
 <!-- Rune Page Replacement Modal -->
 
@@ -13638,7 +13823,7 @@ function handleAutoUpdateMessage(data) {
 </script>
   <script>
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.9.2";
+const APP_VERSION = "v0.9.3";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -13670,6 +13855,7 @@ function switchAppTab(tab) {
     { id: "randomizer", btn: "navTabRandomizer", page: "pageRandomizer" },
     { id: "wiki", btn: "navTabWiki", page: "pageWiki" },
     { id: "lore", btn: "navTabLore", page: "pageLore" },
+    { id: "builder", btn: "navTabBuilder", page: "pageBuilder" },
   ];
   const mainContent = document.querySelector(".main-content");
   // Every tab shares one scroll container, so remember where each tab was
@@ -13711,6 +13897,9 @@ function switchAppTab(tab) {
   }
   if (normalized === "lore" && typeof initLoreTab === "function") {
     initLoreTab();
+  }
+  if (normalized === "builder" && typeof initBuilder === "function") {
+    initBuilder();
   }
 }
 
@@ -13759,6 +13948,8 @@ if (window.chrome && window.chrome.webview) {
         if (typeof handleBuildImportMessage === "function") handleBuildImportMessage(data);
       } else if (data && data.injectType === "build-import") {
         if (typeof handleBuildImportResult === "function") handleBuildImportResult(data);
+      } else if (data && data.injectType === "builder-import") {
+        handleBuilderImport(data);
       } else if (data && data.injectType === "solo-loadout") {
         handleInjectResult(data);
       } else if (data && data.lobbyType === "current-lobby-data") {
@@ -15760,7 +15951,7 @@ function injectSoloLoadoutToClient(replacePageId = 0) {
   if (btn) {
     btn.classList.add("loading");
 
-    if (txt) txt.innerText = "INJECTING...";
+    if (txt) txt.innerText = "IMPORTING...";
   }
 
   const r = soloState.runes;
@@ -15849,7 +16040,7 @@ function handleInjectResult(data) {
   if (btn) {
     btn.classList.remove("loading");
 
-    if (txt) txt.innerText = "INJECT TO CLIENT";
+    if (txt) txt.innerText = "IMPORT TO LEAGUE";
   }
 
   if (data && data.requiresPageSelection) {
@@ -17183,6 +17374,7 @@ function maybeAutoImport() {
   if (!BUILD_STATE.build || !BUILD_STATE.locked || BUILD_STATE.importing) return;
   if (!buildImportsItself()) return;
   if (BUILD_STATE.importedFor === buildStateKey()) return;
+  if (typeof ownBuildSentFor === "function" && ownBuildSentFor(BUILD_STATE.champId)) return;
   importCurrentBuild(true);
 }
 
@@ -17261,7 +17453,11 @@ function handleBuildImportResult(data) {
 function handleBuildImportMessage(data) {
   if (!data) return;
   if (data.buildType === "my-champ-select") handleMyChampSelect(data);
-  else if (data.buildType === "champion-build") handleChampionBuild(data);
+  else if (data.buildType === "champion-build") {
+    if (Number(data.requestId) > BUILDER_ASK_FROM) handlePopularBuild(data);
+    else handleChampionBuild(data);
+  }
+  else if (data.buildType === "popular-builds") handlePopularBuilds(data);
   else if (data.buildType === "lane-matchups") handleLaneMatchups(data);
   else if (data.buildType === "tier-list") handleTierList(data);
   else if (data.buildType === "synergies" || data.buildType === "pro-games") handleChampionExtra(data);
@@ -47100,7 +47296,10 @@ function handleLiveWikiPage(msg) {
   e.patch = msg.patch || "";
   e.data = data;
   e.history = history;
-  if (msg.kind === "champion") refreshWikiSpells(msg.id);
+  if (msg.kind === "champion") {
+    refreshWikiSpells(msg.id);
+    if (typeof refreshBuilder === "function") refreshBuilder(msg.id);
+  }
   else if (msg.kind === "history") refreshPatchHistory(msg.kind, msg.id);
   else if (String(LOL_SHOP_STATE.selectedItemId) === String(msg.id)) renderShopRightPane();
 }
@@ -47650,9 +47849,10 @@ function showItemHover(el) {
   _itemHoverEl = el;
   const id = el.getAttribute("data-item-tip");
   if (!Object.keys(WIKI_STATE.allItems).length) initWiki(); // not loaded at startup: refreshItemHover() runs when it arrives
-  const item = WIKI_STATE.allItems[id] || (el.hasAttribute("title") ? null : findShopItem(id));
+  const rune = el.hasAttribute("data-rune-tip") ? builderRuneById(Number(el.getAttribute("data-rune-tip"))) : null;
+  const item = rune ? null : WIKI_STATE.allItems[id] || (el.hasAttribute("title") ? null : findShopItem(id));
   let box = document.getElementById("gtHover");
-  if (!item) {
+  if (!item && !rune) {
     if (box) box.style.display = "none";
     return;
   }
@@ -47662,7 +47862,7 @@ function showItemHover(el) {
     document.body.appendChild(box);
   }
   el.removeAttribute("title");
-  box.innerHTML = itemCardHtml(item);
+  box.innerHTML = rune ? runeCardHtml({ ...rune, longDesc: rune.longDesc || rune.text }, lolRuneIconUrl(rune), "") : itemCardHtml(item);
   box.style.display = "block";
   const at = el.getBoundingClientRect();
   const w = box.offsetWidth;
@@ -47683,7 +47883,7 @@ function hideItemHover() {
 }
 
 document.addEventListener("mouseover", (e) => {
-  const el = e.target && e.target.closest ? e.target.closest("[data-item-tip]") : null;
+  const el = e.target && e.target.closest ? e.target.closest("[data-item-tip], [data-rune-tip]") : null;
   if (!el) hideItemHover();
   else if (el !== _itemHoverEl) showItemHover(el);
 });
@@ -47963,6 +48163,1657 @@ function tierChipsHtml(slug) {
     const c = TIER_LIST.lanes[lane].find((x) => x.slug === slug);
     return c ? `<span class="tier-chip" title="OP.GG, ranked from Emerald up: place ${c.rank} of ${TIER_LIST.lanes[lane].length} on this lane, ${tierPercent(c.rate, 1)} win rate">${label} ${tierBadge(c.tier)}</span>` : "";
   }).join("");
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Builder: the numbers of the running patch
+// Data Dragon has the item stats, the base stats and the rune texts. What it leaves out is read from the
+// game's own files on CommunityDragon, in the folder of the same patch, once per patch and then kept.
+// ============================================================================
+
+// Where each number is in the game's item file: a named value, or a part of a named calculation.
+const BUILDER_ITEM_SOURCES = {
+  3003: { ap: ["APFromMana"] },
+  3040: { ap: ["APFromMana"] },
+  3004: { ad: ["BonusADFromMana", 0] },
+  3042: { ad: ["BonusADFromMana", 0] },
+  3119: { hp: ["BonusHPFromMana", 0] },
+  3121: { hp: ["BonusHPFromMana", 0] },
+  3053: { ad: ["ADtoAD"] },
+  2517: { flat: ["{e4d9f16b}", 0], melee: ["{e4d9f16b}", 1], ranged: ["{87892572}", 1] },
+  2526: { healPower: ["BonusHSPCalc", 0] },
+  2530: { healPower: ["BonusHSPCalc", 0] },
+  3170: { adaptive: ["MSAdaptiveRatio"] },
+  1206: { share: ["BonusADAP"] }, // the mid quest's reward
+};
+
+// The same numbers as they were in this patch, for when the files cannot be reached.
+const BUILDER_SAVED_NUMBERS = {
+  patch: "16.24",
+  items: {
+    3003: { ap: 0.01 }, 3040: { ap: 0.02 }, 3004: { ad: 0.02 }, 3042: { ad: 0.02 }, 3119: { hp: 0.15 }, 3121: { hp: 0.15 }, 3053: { ad: 0.5 },
+    2517: { flat: 5, melee: 0.13, ranged: 0.1 }, 2526: { healPower: 0.005 }, 2530: { healPower: 0.005 }, 3170: { adaptive: 0.05 }, 1206: { share: 0.08 },
+  },
+  // Items of one group cannot be owned together.
+  groups: [
+    ["3033", "3035", "3036", "3071", "3302", "6694"],
+    ["1001", "3006", "3008", "3009", "3020", "3047", "3111", "3158", "3168", "3170", "3171", "3172", "3173", "3174", "3175"],
+    ["3119", "3121"],
+    ["2526", "2530"],
+    ["3135", "3137", "3302", "4630", "8010"],
+    ["3068", "6660", "6664"],
+    ["1054", "1055", "1056", "1086", "1101", "1102", "1103", "1105", "1106", "1107", "1120", "3865", "3869", "3870", "3871", "3876", "3877"],
+    ["2420", "2421"],
+    ["3102", "3814", "4632"],
+    ["2525", "3003", "3040", "3053", "3155", "3156", "6673"],
+    ["3074", "3077", "3748", "6631", "6698"],
+    ["2510", "3057", "3078", "3100", "3508", "3877", "6662"],
+    ["3599", "3600"],
+    ["2003", "2031"],
+    ["3803", "6657"],
+    ["2051", "3112", "3177", "3184"],
+    ["3075", "3076"],
+    ["2526", "3003", "3004", "3070", "3119"],
+    ["1082", "3041"],
+    ["3004", "3042"],
+    ["3139", "3140"],
+  ],
+  shards: [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]],
+  shardTexts: {
+    5001: "+10-180 Health (based on level)", 5005: "+10% Attack Speed", 5007: "+8 Ability Haste", 5008: "+9 Adaptive Force",
+    5010: "+2.5% Move Speed", 5011: "+65 Health", 5013: "+15% Tenacity and Slow Resist",
+  },
+};
+
+// The numbers in use, and which of them the file of their own patch did not have.
+const BUILDER_NUMBERS = { ...BUILDER_SAVED_NUMBERS, missing: [], asked: "", loading: false };
+const BUILDER_NUMBERS_KEY = "loc_builder_numbers";
+const BUILDER_NUMBERS_AGE = 2 * 86400000; // Riot also changes numbers in the middle of a patch
+
+const cleanFloat = (x) => Math.round(x * 100000) / 100000; // 0.019999999552965164 -> 0.02
+const formulaPart = (calculation, i) => ((calculation && calculation.mFormulaParts) || [])[i];
+
+// The game's item file -> { items, groups, missing }, or null when it is something else.
+function readItemFile(json) {
+  const items = {}, missing = [];
+  Object.keys(BUILDER_ITEM_SOURCES).forEach((id) => {
+    const record = json && json["Items/" + id], found = {};
+    Object.entries(BUILDER_ITEM_SOURCES[id]).forEach(([key, [name, part]]) => {
+      let n;
+      if (part === undefined) n = (((record && record.mDataValues) || []).find((v) => v.mName === name) || {}).mValue;
+      else {
+        const p = formulaPart(((record && record.mItemCalculations) || {})[name], part) || {};
+        n = Number.isFinite(p.mCoefficient) ? p.mCoefficient : p.mNumber;
+      }
+      if (Number.isFinite(n)) found[key] = cleanFloat(n);
+    });
+    const whole = Object.keys(found).length === Object.keys(BUILDER_ITEM_SOURCES[id]).length;
+    items[id] = whole ? found : BUILDER_SAVED_NUMBERS.items[id];
+    if (!whole) missing.push(id);
+  });
+  const members = {};
+  Object.keys(json || {}).forEach((key) => {
+    const id = /^Items\/(\d{4})$/.exec(key);
+    if (id) (json[key].mItemGroups || []).forEach((g) => (members[g] = members[g] || []).push(id[1]));
+  });
+  const groups = Object.keys(members).filter((g) => json[g] && json[g].mMaxGroupOwnable === 1 && members[g].length > 1).map((g) => members[g]);
+  return groups.length ? { items, groups, missing } : null;
+}
+
+// Riot's lists of runes and rune trees -> the stat shards: which can be chosen in each row, and their texts.
+function readShardFiles(perks, styles) {
+  const rows = (((styles && styles.styles) || [])[0] || { slots: [] }).slots.filter((s) => s.type === "kStatMod").map((s) => s.perks);
+  const shardTexts = {};
+  rows.flat().forEach((id) => {
+    const p = (Array.isArray(perks) ? perks : []).find((x) => x.id === id);
+    if (p) shardTexts[id] = builderPlain(p.longDesc);
+  });
+  return rows.length === 3 && rows.flat().every((id) => shardTexts[id]) ? { shards: rows, shardTexts } : null;
+}
+
+const gamePatchOf = (version) => String(version || "").split(".").slice(0, 2).join(".");
+
+function fetchGameFile(patch, path) {
+  // no-cache: ask whether the kept copy is still the current one
+  return fetch(`https://raw.communitydragon.org/${patch}/${path}`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+}
+
+function useBuilderNumbers(n) {
+  if (!n || !n.items || !Array.isArray(n.groups) || !Array.isArray(n.shards) || !n.shardTexts) return false;
+  Object.assign(BUILDER_NUMBERS, { patch: n.patch, items: n.items, groups: n.groups, shards: n.shards, shardTexts: n.shardTexts, missing: n.missing || [] });
+  return true;
+}
+
+// Called when the Builder opens and when the app moves to a new patch. done: draw the page again.
+function loadBuilderNumbers(version, done) {
+  const patch = gamePatchOf(version);
+  if (!/^\d+\.\d+$/.test(patch) || BUILDER_NUMBERS.asked === patch) return;
+  BUILDER_NUMBERS.asked = patch;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(BUILDER_NUMBERS_KEY) || "null"); } catch (e) {}
+  useBuilderNumbers(saved);
+  if (saved && saved.patch === patch && Date.now() - saved.at < BUILDER_NUMBERS_AGE) return;
+  BUILDER_NUMBERS.loading = true;
+  const lists = "plugins/rcp-be-lol-game-data/global/default/v1/";
+  Promise.all([fetchGameFile(patch, "game/items.cdtb.bin.json"), fetchGameFile(patch, lists + "perks.json"), fetchGameFile(patch, lists + "perkstyles.json")])
+    .then(([itemFile, perks, styles]) => {
+      const items = readItemFile(itemFile), shards = readShardFiles(perks, styles);
+      if (!items || !shards) throw new Error("the game files look different");
+      if (BUILDER_NUMBERS.asked !== patch) return;
+      const numbers = { patch, at: Date.now(), ...items, ...shards };
+      useBuilderNumbers(numbers);
+      safeLocalStorageSet(BUILDER_NUMBERS_KEY, JSON.stringify(numbers));
+    })
+    .catch(() => {
+      if (BUILDER_NUMBERS.asked === patch) setTimeout(() => { if (BUILDER_NUMBERS.asked === patch) BUILDER_NUMBERS.asked = ""; }, 60000); // ask again later
+    })
+    .then(() => {
+      BUILDER_NUMBERS.loading = false;
+      done();
+    });
+}
+
+// ---------------------------------------------------------------------------
+// The game's champion file
+// ---------------------------------------------------------------------------
+// "4% at level 1, +1% per level, +2% from 10 on": the way the game writes a number that grows by level.
+function readLevelSteps(part) {
+  if (!part || !Number.isFinite(part.mLevel1Value)) return null;
+  return {
+    first: cleanFloat(part.mLevel1Value), per: cleanFloat(part.mInitialBonusPerLevel || 0),
+    steps: (part.mBreakpoints || []).map((b) => [b.mLevel, Number.isFinite(b.mBonusPerLevelAtAndAfter) ? cleanFloat(b.mBonusPerLevelAtAndAfter) : null, cleanFloat(b.mAdditionalBonusAtThisLevel || 0)]),
+  };
+}
+
+function levelStepsAt(s, level) {
+  let n = s.first, per = s.per;
+  for (let i = 2; i <= Math.min(level, 18); i++) {
+    const step = s.steps.find((x) => x[0] === i);
+    if (step && step[1] !== null) per = step[1];
+    n += per + (step ? step[2] : 0);
+  }
+  return n;
+}
+
+// Champion -> [the spell its numbers are in, how to read them]
+const BUILDER_PASSIVE_READERS = {
+  Hecarim: ["HecarimPassive", (value, part) => ({ share: readLevelSteps((part("BonusAD", 0) || {}).mSubpart) })],
+  Pyke: ["PykePassive", (value) => ({ hpPerAd: value("HPPerBAD") })],
+  Rammus: ["RammusP", (value) => ({ armor: value("ArmorRatio"), mr: value("MagicResistRatio") })],
+  Vladimir: ["VladimirBloodGorged", (value) => ({ hpPerAp: value("HPforAP"), hpFromAp: value("APRatioBonusHP") })],
+  Jhin: ["JhinPassive", (value, part) => ({
+    share: readLevelSteps(part("TotalADPercent", 0)), crit: (part("TotalADPercent", 1) || {}).mCoefficient, as: (part("TotalADPercent", 2) || {}).mCoefficient,
+    critDamage: 1 - value("CritReductionPercent"), asPerLevel: value("PercentAttackSpeedPerLevel"),
+  })],
+  Yasuo: ["YasuoPassive", (value) => ({ critDamage: value("CritDamageMod"), critTimes: 1 + value("CritChanceMultiplier"), adPerCrit: value("YasuoCritToAD") / 100 })],
+  Yone: ["YonePassive", (value) => ({ critDamage: value("CritDamageMod"), critTimes: 1 + value("CritChanceMultiplier"), adPerCrit: value("YoneCritToAD") / 100 })],
+  Senna: ["SennaPassive", (value) => ({ critDamage: value("CritDamageMod") })],
+  Zeri: ["ZeriQ", (value) => ({ attackSpeedCap: value("AttackSpeedCap") })],
+};
+
+function readChampionPassive(champ, json) {
+  const [spell, read] = BUILDER_PASSIVE_READERS[champ] || [];
+  const key = spell && Object.keys(json).find((k) => k.endsWith("/" + spell) && json[k] && json[k].mSpell);
+  if (!key) return null;
+  const s = json[key].mSpell;
+  const value = (name) => ((((s.DataValues || []).find((v) => v.name === name) || {}).values) || [])[1]; // [0] is the ability before it is learned
+  const got = read(value, (calculation, i) => formulaPart((s.mSpellCalculations || {})[calculation], i));
+  Object.keys(got).forEach((k) => { if (typeof got[k] === "number") got[k] = cleanFloat(got[k]); });
+  return Object.values(got).every((x) => (typeof x === "number" ? Number.isFinite(x) : !!x)) ? got : null;
+}
+
+// What Data Dragon does not have of a champion.
+function readChampionFile(json, champ) {
+  const key = Object.keys(json || {}).find((k) => /^Characters\/[^/]+\/CharacterRecords\/Root$/i.test(k));
+  const r = key && json[key];
+  const n = (x) => (x && typeof x === "object" ? x.baseValue : x);
+  if (!r || !Number.isFinite(n(r.baseDamageModifiable))) return null;
+  const round = (x) => Math.round(x * 1000) / 1000;
+  return {
+    adPerLevel: round(n(r.damagePerLevelModifiable) || 0), asRatio: round(n(r.attackSpeedRatioModifiable) || 0), critDamage: round(n(r.critDamageMultiplier) || 2),
+    adaptiveAp: (r.mAdaptiveForceToAbilityPowerWeight || 0) >= 0.5, passive: readChampionPassive(champ, json),
+  };
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Builder: the numbers
+// Base stats, item stats and rune texts are Riot's (Data Dragon). What Data Dragon leaves out comes from
+// the game's own files (builder_data.js).
+// Rules: https://wiki.leagueoflegends.com/en-us/Champion_statistic , /Attack_speed , /Movement_speed , /Armor_penetration
+// ============================================================================
+
+const BUILDER_ROLES = {
+  none: { label: "None", text: "No role quest" },
+  top: { label: "Top", text: "Level cap 20" },
+  mid: { label: "Mid", text: "More bonus AD and AP, tier 3 boots" },
+  bot: { label: "ADC", text: "Boots get their own slot" },
+};
+
+// "+45% Attack Speed" -> which sum it goes to
+const BUILDER_STAT_NAMES = {
+  "attack damage": "ad", "ability power": "ap", "health": "hp", "mana": "mana", "armor": "armor", "magic resist": "mr",
+  "ability haste": "haste", "attack speed%": "as", "critical strike chance%": "crit", "critical strike damage%": "critDamage",
+  "move speed": "ms", "move speed%": "msPct", "lethality": "lethality", "magic penetration": "magicPen",
+  "base health regen%": "hpRegenPct", "base mana regen%": "manaRegenPct", "life steal%": "lifesteal", "omnivamp%": "omnivamp",
+  "heal and shield power%": "healPower", "gold per 10 seconds": "gold10",
+};
+const BUILDER_PRODUCT_STATS = { "armor penetration%": "armorPen", "magic penetration%": "magicPenPct", "tenacity%": "tenacity" };
+
+function builderPlain(html) {
+  return String(html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function builderItemStats(item) {
+  const sums = {}, unknown = [];
+  extractItemStats(item || {}).forEach((s) => {
+    const n = parseFloat(String(s.val).replace("+", ""));
+    const key = s.name.trim().toLowerCase() + (/%/.test(s.val) ? "%" : "");
+    const id = BUILDER_STAT_NAMES[key] || BUILDER_PRODUCT_STATS[key];
+    if (!id || !Number.isFinite(n)) unknown.push(`${s.val} ${s.name}`);
+    else sums[id] = (sums[id] || 0) + n;
+  });
+  return { sums, unknown };
+}
+
+// Growth is slower on the first levels than on the last ones.
+function builderGrowth(perLevel, level) {
+  const n = level - 1;
+  return (perLevel || 0) * n * (0.7025 + 0.0175 * n);
+}
+
+function builderMoveSpeed(raw) {
+  if (raw > 490) return 415 + 75 * 0.8 + (raw - 490) * 0.5;
+  return raw > 415 ? 415 + (raw - 415) * 0.8 : raw;
+}
+
+// Passives that are plain stats: `t` is the item's own text, `n` its numbers from the game's item file.
+// Each returns what it adds, from the sums before it; `counted` are the passive names it covers.
+// base: needs the champion's own stats, or whether it is melee: not counted in a build for any champion.
+// innate: stats the game counts as the item's own (Jack of All Trades).
+const BUILDER_PASSIVES = {
+  3089: { counted: ["Magical Opus"], first: true, add: (s, t) => ({ apPct: textNumber(t, /by (\d+)%/) }) },
+  2501: { counted: ["Tyranny"], add: (s, t) => ({ ad: (s.bonusHp * textNumber(t, /([\d.]+)% of your bonus Health/i)) / 100 }) },
+  4633: { counted: ["Void Infusion"], add: (s, t) => ({ ap: (s.bonusHp * textNumber(t, /([\d.]+)% of your bonus Health/i)) / 100 }) },
+  3083: { counted: ["Warmog's Vitality"], first: true, add: (s, t) => ({ hp: (s.itemHp * textNumber(t, /([\d.]+)% of your Item Health/i)) / 100 }) },
+  3003: { counted: ["Awe"], add: (s, t, n) => ({ ap: s.bonusMana * n.ap }) },
+  3040: { counted: ["Awe"], add: (s, t, n) => ({ ap: s.bonusMana * n.ap }) },
+  3004: { base: true, counted: ["Awe"], add: (s, t, n) => ({ ad: s.maxMana * n.ad }) },
+  3042: { base: true, counted: ["Awe"], add: (s, t, n) => ({ ad: s.maxMana * n.ad }) },
+  3119: { counted: ["Awe"], first: true, add: (s, t, n) => ({ hp: s.bonusMana * n.hp }) },
+  3121: { counted: ["Awe"], first: true, add: (s, t, n) => ({ hp: s.bonusMana * n.hp }) },
+  2526: { counted: ["Harmony"], add: (s, t, n) => ({ healPower: s.bonusMana * n.healPower }) },
+  2530: { counted: ["Harmony"], add: (s, t, n) => ({ healPower: s.bonusMana * n.healPower }) },
+  3053: { base: true, counted: ["The Claws that Catch"], innate: "ad", add: (s, t, n) => ({ ad: s.baseAd * n.ad }) },
+  3170: { base: true, counted: ["Noxian Fervor"], add: (s, t, n) => ({ adaptiveMs: n.adaptive }) },
+  2517: { base: true, counted: ["Famine"], last: true, add: (s, t, n) => ({ haste: n.flat + s.bonusAd * (s.ranged ? n.ranged : n.melee) }) },
+  6621: { counted: ["First Light"], add: (s, t) => ({
+    ap: (s.manaRegenPct / 100) * textNumber(t, /(\d+) Ability Power per/i),
+    healPower: (s.manaRegenPct / 100) * textNumber(t, /([\d.]+)% Heal and Shield/i) }) },
+  // Only with "full stacks"
+  6657: { stacks: true, counted: ["Timeless"], first: true, add: (s, t) => {
+    const n = textNumber(t, /up to (\d+) times/i);
+    return { hp: n * textNumber(t, /(\d+) Health/i), mana: n * textNumber(t, /(\d+) Mana/i), ap: n * textNumber(t, /(\d+) Ability Power/i) };
+  } },
+  3032: { stacks: true, counted: ["Practice Makes Lethal"], innate: "crit", first: true, add: (s, t) => ({ crit: textNumber(t, /up to (\d+)%/i) }) },
+  1082: { stacks: true, counted: ["Glory"], add: (s, t) => ({ ap: textNumber(t, /up to (\d+)/i) * textNumber(t, /(\d+) Ability Power per/i) }) },
+  3041: { stacks: true, counted: ["Glory"], first: true, add: (s, t) => ({ ap: textNumber(t, /up to (\d+)/i) * textNumber(t, /(\d+) Ability Power per/i), msPct: textNumber(t, /(\d+)% Move Speed/i) }) },
+  3008: { stacks: true, counted: ["Slay"], add: (s, t) => ({ omnivamp: textNumber(t, /Gain ([\d.]+)%/i) * textNumber(t, /up to (\d+) times/i) }) },
+  3168: { stacks: true, counted: ["Slay"], add: (s, t) => ({ omnivamp: textNumber(t, /Gain ([\d.]+)%/i) * textNumber(t, /up to (\d+) times/i) }) },
+};
+
+// Champion passives that change these stats all the time. `p` are their numbers: `saved` here, replaced by the
+// ones in the champion's current game file (readChampionPassive).
+const BUILDER_CHAMPION_PASSIVES = {
+  Hecarim: { name: "Warpath", saved: { share: { first: 0.12, per: 0, steps: [3, 6, 9, 12, 15, 18].map((l) => [l, null, 0.02]) } }, add: (s, p) => ({ ad: s.bonusMs * levelStepsAt(p.share, s.level) }) },
+  Pyke: { name: "Gift of the Drowned Ones", saved: { hpPerAd: 14 }, add: (s, p) => ({ ad: s.bonusHp / p.hpPerAd, hp: -s.bonusHp }) },
+  Rammus: { name: "Rolling Armordillo", saved: { armor: 0.15, mr: 0.15 }, add: (s, p) => ({ ad: p.armor * s.armor + p.mr * s.mr }) },
+  Vladimir: { name: "Crimson Pact", saved: { hpPerAp: 30, hpFromAp: 1.6 }, add: (s, p) => ({ ap: s.bonusHp / p.hpPerAp, hp: p.hpFromAp * s.ap }) },
+  Jhin: { name: "Whisper", saved: { share: { first: 0.04, per: 0.01, steps: [[10, 0.02, 0], [12, 0.04, 0]] }, crit: 0.35, as: 0.3, critDamage: 0.75, asPerLevel: 0.03 },
+    adPct: (s, p) => 100 * levelStepsAt(p.share, s.level) + p.crit * s.crit + p.as * s.bonusAs },
+  Yasuo: { name: "Way of the Wanderer", saved: { critDamage: 0.95, critTimes: 2, adPerCrit: 0.5 } },
+  Yone: { name: "Way of the Hunter", saved: { critDamage: 0.95, critTimes: 2, adPerCrit: 0.5 } },
+  Ashe: { name: "Frost Shot", saved: {}, critBase: 2 }, // her crits add nothing, but her crit chance raises every attack by as much
+  // Only the rule for these: their stacks are not counted
+  Senna: { saved: { critDamage: 0.8 } },
+  Belveth: { saved: { attackSpeedCap: Infinity } },
+  Zeri: { saved: { attackSpeedCap: 1.5 } },
+};
+
+// NaN when the text does not have it (Riot worded it differently): nothing is counted then, and the page says so.
+function textNumber(text, re) {
+  const m = re.exec(text);
+  return m ? parseFloat(m[1]) : NaN;
+}
+
+// ---------------------------------------------------------------------------
+// Runes: every number is read from the rune's own text (Data Dragon).
+// first: health and mana, before what is worked out from them. last: shares of the finished stats.
+// stacks: what "full stacks" adds. More than one rule is a list.
+// ---------------------------------------------------------------------------
+const byLevelRange = (t, re, level) => {
+  const m = re.exec(t);
+  return m ? parseFloat(m[1]) + ((parseFloat(m[2]) - parseFloat(m[1])) * (Math.min(level, 18) - 1)) / 17 : NaN;
+};
+const meleeOrRanged = (t, unit, ranged) => textNumber(t, new RegExp(ranged ? `([\\d.]+)${unit} Ranged\\]` : `\\[([\\d.]+)${unit} Melee`, "i"));
+
+const BUILDER_RUNES = {
+  // Stat shards
+  5001: { first: true, add: (t, s) => ({ hp: byLevelRange(t, /([\d.]+)\s*-\s*([\d.]+) Health/i, s.level) }) },
+  5005: { add: (t) => ({ as: textNumber(t, /([\d.]+)% Attack Speed/i) }) },
+  5007: { add: (t) => ({ haste: textNumber(t, /([\d.]+) Ability Haste/i) }) },
+  5008: { add: (t) => ({ adaptive: textNumber(t, /([\d.]+) Adaptive Force/i) }) },
+  5010: { add: (t) => ({ msPct: textNumber(t, /([\d.]+)% Move Speed/i) }) },
+  5011: { first: true, add: (t) => ({ hp: textNumber(t, /([\d.]+) Health/i) }) },
+  5013: { add: (t) => ({ tenacity: textNumber(t, /([\d.]+)% Tenacity/i) }) },
+  // Precision
+  8008: { stacks: true, base: true, add: (t, s) => ({ as: meleeOrRanged(t, "%", s.ranged) * textNumber(t, /up to (\d+)/i) }) },
+  8010: { stacks: true, add: (t, s) => ({ adaptive: byLevelRange(t, /([\d.]+)\s*-\s*([\d.]+) Adaptive Force per stack/i, s.level) * textNumber(t, /up to (\d+) times/i) }) },
+  9104: [{ add: (t) => ({ as: textNumber(t, /Gain ([\d.]+)% attack speed/i) }) },
+    { stacks: true, add: (t) => ({ as: textNumber(t, /additional ([\d.]+)%/i) * textNumber(t, /max (\d+) stacks/i) }) }],
+  9105: { stacks: true, add: (t) => ({ basicHaste: textNumber(t, /([\d.]+) basic ability haste/i) * textNumber(t, /max (\d+) stacks/i) }) },
+  9103: { stacks: true, first: true, add: (t) => ({ lifesteal: textNumber(t, /([\d.]+)% Life Steal/i) * textNumber(t, /max (\d+) stacks/i), hp: textNumber(t, /gain ([\d.]+) max health/i) }) },
+  // Domination
+  8106: [{ add: (t) => ({ ultHaste: textNumber(t, /gains ([\d.]+) Ability Haste/i) }) },
+    { stacks: true, add: (t) => ({ ultHaste: 5 * textNumber(t, /additional ([\d.]+) Ability Haste per/i) }) }], // one stack for each of 5 enemies
+  // Sorcery
+  8226: { stacks: true, first: true, add: (t) => ({ mana: textNumber(t, /up to ([\d.]+) mana/i) }) },
+  8210: { add: (t, s) => ({ haste: [...t.matchAll(/Level (\d+): \+([\d.]+) Ability Haste/gi)].reduce((n, m) => (Number.isNaN(n) ? 0 : n) + (s.level >= Number(m[1]) ? parseFloat(m[2]) : 0), NaN) }) },
+  8234: { last: true, add: (t, s) => {
+    // The 7% goes to the percent bonuses only when the others are over 5% (wiki, Celerity).
+    const more = textNumber(t, /([\d.]+)% more effective/i) / 100, own = textNumber(t, /gain ([\d.]+)% Move Speed/i);
+    return { ms: s.flatMs * more, msPct: own + (s.msPct > 5 ? (s.msPct + own) * more : 0) };
+  } },
+  8233: { add: (t, s) => {
+    const low = textNumber(t, /or ([\d.]+) Ability Power at level 1/i), high = textNumber(t, /up to [\d.]+ Attack Damage or ([\d.]+) Ability Power/i);
+    return { adaptive: low + ((high - low) * (Math.min(s.level, 18) - 1)) / 17 };
+  } },
+  8236: { time: true, add: (t, s) => ({ adaptive: s.minutes < 10 ? 0 : textNumber(t, new RegExp(`\\b${Math.floor(s.minutes / 10) * 10} min\\s*:\\s*\\+\\s*([\\d.]+) AP`, "i")) }) },
+  // Resolve
+  8429: { time: true, base: true, last: true, add: (t, s) => {
+    const on = s.minutes >= textNumber(t, /After (\d+) min/i) ? 1 : 0, share = textNumber(t, /Magic Resist by ([\d.]+)%/i) / 100;
+    const armor = textNumber(t, /\+([\d.]+) Armor/i), mr = textNumber(t, /\+([\d.]+) Magic Resist/i);
+    return { armor: on * (armor + (s.armor + armor) * share), mr: on * (mr + (s.mr + mr) * share) };
+  } },
+  8451: [{ stacks: true, first: true, add: (t) => ({ hp: (textNumber(t, /absorbed (\d+)/i) / textNumber(t, /for every (\d+)/i)) * textNumber(t, /gaining ([\d.]+) maximum health/i) }) },
+    { stacks: true, first: true, share: true, base: true, add: (t, s) => ({ hp: (s.maxHp * textNumber(t, /additional ([\d.]+)% maximum health/i)) / 100 }) }],
+  8453: { add: (t) => ({ healPower: textNumber(t, /Gain ([\d.]+)% Heal and Shield Power/i) }) },
+  // Inspiration
+  8304: { add: (t, s) => ({ ms: s.boots ? textNumber(t, /additional ([\d.]+) Move Speed/i) : 0 }) },
+  8345: { stacks: true, first: true, add: (t) => ({ hp: Math.floor(textNumber(t, /until (\d+) min/i) / textNumber(t, /every (\d+) mins/i)) * textNumber(t, /max health by ([\d.]+)/i) }) },
+  8316: { add: (t, s) => {
+    const m = /Gain ([\d.]+) or ([\d.]+) bonus Adaptive Force at (\d+) and (\d+) stacks/i.exec(t) || [];
+    return { haste: s.itemStats * textNumber(t, /grants you ([\d.]+) Ability Haste/i), adaptive: !m[1] ? NaN : s.itemStats >= Number(m[4]) ? Number(m[2]) : s.itemStats >= Number(m[3]) ? Number(m[1]) : 0 };
+  } },
+};
+const builderRuneRules = (id) => [].concat(BUILDER_RUNES[id] || []);
+const allNumbers = (o) => Object.values(o).every(Number.isFinite);
+
+function builderPassiveText(item) {
+  return builderPlain(String((item && item.description) || "").replace(/<stats>.*?<\/stats>/is, ""));
+}
+
+// A build without a champion: only what the items and runes themselves add.
+const ANY_CHAMPION = { id: "", name: "Any champion", partype: "Mana", stats: {}, any: true };
+
+// champ: { id, stats, partype } of Data Dragon, or ANY_CHAMPION. game: readChampionFile()'s answer, or null while it is not known.
+// opts: { level, role, fullStacks, allItems, runes: [{ id, name, text }], minutes }
+function computeBuild(champ, game, items, opts) {
+  const st = champ.stats || {};
+  const level = opts.level, g = game || {};
+  const usesMana = /mana/i.test(champ.partype || "");
+  const upgrades = opts.fullStacks ? builderFullItems(opts.allItems) : {};
+  const full = items.filter(Boolean).map((i) => upgrades[i.id] || i);
+  const add = {}, product = { armorPen: 1, magicPenPct: 1, tenacity: 1 }, notCounted = [], runesCounted = [], runesNotCounted = [];
+  const v = (k) => add[k] || 0;
+  const plus = (o) => Object.keys(o).forEach((k) => {
+    if (product[k] !== undefined) product[k] *= 1 - o[k] / 100; // these multiply
+    else if (usesMana || (k !== "mana" && k !== "manaRegenPct")) add[k] = v(k) + o[k];
+  });
+
+  const itemStats = new Set();
+  full.forEach((item) => {
+    const { sums, unknown } = builderItemStats(item);
+    Object.keys(sums).forEach((k) => itemStats.add(k));
+    if ((BUILDER_PASSIVES[item.id] || {}).innate) itemStats.add(BUILDER_PASSIVES[item.id].innate);
+    plus(sums);
+    unknown.forEach((u) => notCounted.push({ item, name: u }));
+  });
+  const itemHp = v("hp");
+
+  const base = {
+    hp: (st.hp || 0) + builderGrowth(st.hpperlevel, level),
+    mana: usesMana ? (st.mp || 0) + builderGrowth(st.mpperlevel, level) : 0,
+    ad: (st.attackdamage || 0) + builderGrowth(g.adPerLevel || st.attackdamageperlevel, level),
+    armor: (st.armor || 0) + builderGrowth(st.armorperlevel, level),
+    mr: (st.spellblock || 0) + builderGrowth(st.spellblockperlevel, level),
+    hpRegen: (st.hpregen || 0) + builderGrowth(st.hpregenperlevel, level),
+    manaRegen: usesMana ? (st.mpregen || 0) + builderGrowth(st.mpregenperlevel, level) : 0,
+    ms: st.movespeed || 0,
+  };
+  const ranged = (st.attackrange || 0) >= 325;
+  const moveSpeed = () => builderMoveSpeed((base.ms + v("ms")) * (1 + v("msPct") / 100));
+
+  const itemsDone = new Set();
+  const runItems = (phase) => full.forEach((item) => {
+    const p = BUILDER_PASSIVES[item.id];
+    if (!p || (p.base && champ.any) || (p.stacks && !opts.fullStacks) || (p.first ? 0 : p.last ? 2 : 1) !== phase) return;
+    const got = p.add({
+      itemHp, bonusHp: v("hp"), bonusMana: v("mana"), maxMana: base.mana + v("mana"), baseAd: base.ad, bonusAd: v("ad"), manaRegenPct: v("manaRegenPct"), ranged,
+    }, builderPassiveText(item), BUILDER_NUMBERS.items[item.id] || {});
+    if (!allNumbers(got)) return;
+    itemsDone.add(item);
+    plus(got);
+  });
+
+  // Adaptive force goes to whichever of the two is higher already; on a draw the champion decides.
+  const plusAdaptive = () => {
+    const ap = v("ap") * (1 + v("apPct") / 100), force = v("adaptive");
+    if (champ.any && ap === v("ad")) return; // it stays adaptive force
+    add.adaptive = 0;
+    if (force) plus(ap > v("ad") || (ap === v("ad") && g.adaptiveAp) ? { ap: force } : { ad: 0.6 * force });
+  };
+
+  const runes = opts.runes || [], runeState = {};
+  const runRunes = (phase) => runes.forEach((rune, at) => builderRuneRules(rune.id).forEach((rule) => {
+    if ((rule.first ? (rule.share ? 1 : 0) : rule.last ? 3 : 2) !== phase) return;
+    const got = (rule.stacks && !opts.fullStacks) || (rule.base && champ.any) ? null : rule.add(rune.text, {
+      level, ranged, minutes: opts.minutes || 0, maxHp: base.hp + v("hp"), armor: base.armor + v("armor"), mr: base.mr + v("mr"),
+      flatMs: v("ms"), msPct: v("msPct"), itemStats: itemStats.size, boots: full.some((i) => i.shopCategory === "boots"),
+    });
+    if (!got || !allNumbers(got)) return;
+    runeState[at] = true;
+    plus(got);
+  }));
+
+  runItems(0);
+  runRunes(0);
+  runRunes(1);
+  runItems(1);
+  runRunes(2);
+  runRunes(3);
+  plusAdaptive();
+  if (v("adaptiveMs")) { // after every other source of move speed
+    plus({ adaptive: moveSpeed() * v("adaptiveMs") });
+    plusAdaptive();
+  }
+  runes.forEach((rune, at) => (runeState[at] ? runesCounted : runesNotCounted).push(rune));
+
+  const own = BUILDER_CHAMPION_PASSIVES[champ.id] || { saved: {} };
+  const p = { ...own.saved, ...(g.passive || {}) };
+  const quest = opts.role === "mid" ? BUILDER_NUMBERS.items[1206].share : 0;
+  plus({ apPct: 100 * quest });
+  if (own.add) {
+    plus(own.add({
+      level, bonusHp: v("hp"), armor: base.armor + v("armor"), mr: base.mr + v("mr"), ap: v("ap") * (1 + v("apPct") / 100), bonusMs: moveSpeed() - base.ms,
+    }, p));
+  }
+  plus({ ad: v("ad") * quest });
+  runItems(2);
+
+  full.forEach((item) => {
+    const counted = itemsDone.has(item) ? BUILDER_PASSIVES[item.id].counted : [];
+    new Set(riotItemEffects(item.description).map((e) => e.name)).forEach((name) => { if (name && !counted.includes(name)) notCounted.push({ item, name }); });
+  });
+
+  const bonusAs = v("as") + builderGrowth(st.attackspeedperlevel, level);
+  const ratio = game && Number.isFinite(game.asRatio) ? game.asRatio : st.attackspeed || 0.625;
+  // Jhin: items never change it, his levels do (by the same growth).
+  const attackSpeed = ratio === 0 ? (st.attackspeed || 0.625) * (1 + builderGrowth(p.asPerLevel || 0, level)) : Math.min(p.attackSpeedCap || 3, (st.attackspeed || 0.625) + (ratio * bonusAs) / 100);
+  const critSum = v("crit") * (p.critTimes || 1);
+  const crit = Math.min(100, critSum);
+  if (p.adPerCrit) plus({ ad: Math.max(0, critSum - 100) * p.adPerCrit });
+  if (own.adPct) plus({ ad: ((base.ad + v("ad")) * own.adPct({ level, crit, bonusAs }, p)) / 100 });
+  const critDamage = ((own.critBase || g.critDamage || 2) * 100 + v("critDamage")) * (p.critDamage || 1);
+  const ad = base.ad + v("ad"), ap = v("ap") * (1 + v("apPct") / 100);
+  const hp = base.hp + v("hp"), armor = base.armor + v("armor"), mr = base.mr + v("mr");
+  return {
+    level, notCounted, usesMana, runesCounted, runesNotCounted,
+    gold: items.filter(Boolean).reduce((n, i) => n + ((i.gold && i.gold.total) || 0), 0),
+    hp, bonusHp: v("hp"), mana: base.mana + v("mana"), bonusMana: v("mana"),
+    ad, baseAd: base.ad, bonusAd: v("ad"), ap, adaptive: v("adaptive"),
+    addedAs: v("as"), addedCritDamage: v("critDamage"), addedMs: v("ms"), addedMsPct: v("msPct"), addedHpRegen: v("hpRegenPct"), addedManaRegen: v("manaRegenPct"),
+    armor, bonusArmor: v("armor"), mr, bonusMr: v("mr"),
+    attackSpeed, bonusAs, fixedAttackSpeed: ratio === 0, crit, critDamage,
+    haste: v("haste"), cooldownCut: (100 * v("haste")) / (100 + v("haste")), basicHaste: v("basicHaste"), ultHaste: v("ultHaste"),
+    lethality: v("lethality"), armorPen: 100 * (1 - product.armorPen), magicPen: v("magicPen"), magicPenPct: 100 * (1 - product.magicPenPct),
+    lifesteal: v("lifesteal"), omnivamp: v("omnivamp"), healPower: v("healPower"), tenacity: 100 * (1 - product.tenacity),
+    championPassive: own.name || "",
+    ms: moveSpeed(), range: st.attackrange || 0,
+    hpRegen: base.hpRegen * (1 + v("hpRegenPct") / 100), manaRegen: base.manaRegen * (1 + v("manaRegenPct") / 100),
+    physicalHp: (hp * (100 + armor)) / 100, magicHp: (hp * (100 + mr)) / 100,
+    dpsRaw: ad * (1 + (crit / 100) * (critDamage / 100 - 1)) * attackSpeed,
+  };
+}
+
+// Item -> what it turns into when it is full (Tear items), from Data Dragon's own link between the two.
+function builderFullItems(allItems) {
+  const out = {}, list = Object.entries(allItems || {});
+  const goesOn = new Set(list.map(([, it]) => String(it.specialRecipe))); // the support item changes twice, and gives other stats each time
+  list.forEach(([id, it]) => {
+    const from = allItems[it.specialRecipe];
+    if (id.length === 4 && from && it.inStore === false && from.inStore !== false && !goesOn.has(id)) out[it.specialRecipe] = it;
+  });
+  return out;
+}
+
+// Boots -> their tier 3 pair, which only the mid quest gives.
+function builderQuestBoots(allItems) {
+  const out = {};
+  Object.entries(allItems || {}).forEach(([id, it]) => {
+    const from = (it.from || [])[0], own = allItems[from];
+    if (id.length === 4 && it.from && it.from.length === 1 && own && (own.from || []).length && (own.tags || []).includes("Boots") && own.inStore !== false && (it.maps || {})["11"]) out[from] = id;
+  });
+  return out;
+}
+
+// How much of the damage gets through: percent penetration first, then the flat part.
+function damageTaken(type, build, target) {
+  if (type === "true") return 1;
+  const isMagic = type === "magic";
+  const start = isMagic ? target.mr : target.armor;
+  let r = start;
+  if (r > 0) r = Math.max(0, r * (1 - (isMagic ? build.magicPenPct : build.armorPen) / 100) - (isMagic ? build.magicPen : build.lethality));
+  return r >= 0 ? 100 / (100 + r) : 2 - 100 / (100 - r);
+}
+
+// "45 / 75 / 105" or "12.5%" -> [45, 75, 105]
+function rankNumbers(text) {
+  const m = /^\d[\d.]*%?(?:\s*\/\s*\d[\d.]*%?)*$/.exec(String(text).trim());
+  return m ? String(text).split("/").map((x) => parseFloat(x)) : null;
+}
+
+const BUILDER_RATIO_UNITS = [
+  [/^AP$/i, (b) => b.ap], [/^bonus AD$/i, (b) => b.bonusAd], [/^AD$/i, (b) => b.ad],
+  [/^bonus health$/i, (b) => b.bonusHp], [/^(?:max(?:imum)? )?health$/i, (b) => b.hp],
+  [/^bonus armor$/i, (b) => b.bonusArmor], [/^(?:total )?armor$/i, (b) => b.armor],
+  [/^bonus (?:magic resist(?:ance)?|MR)$/i, (b) => b.bonusMr], [/^(?:total )?(?:magic resist(?:ance)?|MR)$/i, (b) => b.mr],
+  [/^bonus mana$/i, (b) => b.bonusMana], [/^max(?:imum)? mana$/i, (b) => b.mana],
+];
+
+function ratioUnit(text) {
+  const unit = text.replace(/^of\s+/i, "").replace(/^(?:his|her|their|its|(?!the\s+target)(?:[A-Z][\w'. ]*?)'s?)\s+/, "").trim();
+  const hit = BUILDER_RATIO_UNITS.find(([re]) => re.test(unit));
+  return hit ? hit[1] : null;
+}
+
+const TARGET_HEALTH = /^(?:of\s+)?(?:the\s+)?target'?s\s+(max(?:imum)?|current|missing)\s+health$/i;
+
+// The damage of one line of an ability at every rank, before resistances. null = the app cannot work it out.
+// The target is at full health, so "missing health" adds nothing.
+function abilityDamage(val, build, target) {
+  const text = String(val || "").replace(/\u2013/g, "-");
+  const v = splitRankValue(text);
+  const base = v.ranks ? rankNumbers(v.ranks.join(" / ")) : v.text ? rankNumbers(v.text) : [0];
+  if (!base || (v.ranks && v.text)) return null;
+  if (/%/.test(v.ranks ? v.ranks.join("") : v.text)) return null;
+  const parts = [base];
+  let share = null; // percent of the target's health
+  const extra = []; // "+3% per 100 AP" beside it
+  for (const raw of v.ratios) {
+    const nested = [];
+    const flat = raw.replace(/^\+\s*/, "").replace(/\(\s*\+\s*([\d./\s%]+?)\s+per\s+(\d+)%?\s+([^()]+)\)/gi, (m, n, per, unit) => { nested.push([n, per, unit]); return " "; }).replace(/\s+/g, " ").trim();
+    const m = /^(\d[\d.]*%?(?:\s*\/\s*\d[\d.]*%?)*)\s*(.*)$/.exec(flat);
+    if (!m || /[()]/.test(flat) || !/%/.test(m[1])) return null;
+    const nums = rankNumbers(m[1]);
+    const per = /^per\s+(\d+)\s+(.+)$/i.exec(m[2]);
+    if (!nums) return null;
+    if (per) { extra.push([nums, Number(per[1]), per[2]]); continue; }
+    let pct = [nums];
+    for (const [n, step, unit] of nested) {
+      const f = ratioUnit(unit), k = rankNumbers(n);
+      if (!f || !k) return null;
+      pct.push(k.map((x) => (x * f(build)) / Number(step)));
+    }
+    const hp = TARGET_HEALTH.exec(m[2]);
+    if (hp) {
+      if (share) return null;
+      share = { pct, missing: /missing/i.test(hp[1]) };
+    } else {
+      const f = ratioUnit(m[2]);
+      if (!f) return null;
+      pct.forEach((p) => parts.push(p.map((x) => (x * f(build)) / 100)));
+    }
+  }
+  if (extra.length && !share) return null;
+  for (const [nums, step, unit] of extra) {
+    const f = ratioUnit(unit);
+    if (!f) return null;
+    share.pct.push(nums.map((x) => (x * f(build)) / step));
+  }
+  if (share && !share.missing) share.pct.forEach((p) => parts.push(p.map((x) => (x * target.hp) / 100)));
+  const ranks = Math.max(...parts.map((p) => p.length));
+  if (parts.some((p) => p.length !== 1 && p.length !== ranks)) return null;
+  return Array.from({ length: ranks }, (_, i) => parts.reduce((n, p) => n + (p.length === 1 ? p[0] : p[i]), 0));
+}
+
+const BUILDER_SKIP_ROWS = /minion|monster|champion damage$|turret|structure|reduction|reduced damage|modifier|attack damage$|mitigated|damage cap$|outgoing|with infinity edge|increase$|effectiveness|critical|transmission|stored|threshold/i;
+
+function damageTypeOf(label, ability) {
+  const named = /\b(physical|magic|true)\b/i.exec(label);
+  if (/mixed/i.test(label)) return null;
+  if (named) return named[1].toLowerCase();
+  const html = (ability.effects || []).map((e) => e.html || e.desc || "").join(" ");
+  const kinds = ["physical", "magic", "true"].filter((k) => new RegExp(`\\b${k} damage`, "i").test(builderPlain(html)));
+  return kinds.length === 1 ? kinds[0] : null;
+}
+
+// Every damage line of Q, W, E and R: [{ key, name, label, type, formula, damage: [per rank] | null }]
+function abilityRows(abilities, build, target) {
+  const rows = [];
+  ["Q", "W", "E", "R"].forEach((key) => ((abilities && abilities[key]) || []).forEach((ab) => {
+    const seen = new Set();
+    (ab.effects || []).forEach((e) => (e.leveling || []).forEach((r) => {
+      if (!/damage/i.test(r.label) || BUILDER_SKIP_ROWS.test(r.label) || seen.has(r.label + r.val)) return;
+      seen.add(r.label + r.val);
+      const type = damageTypeOf(r.label, ab);
+      const raw = abilityDamage(r.val, build, target);
+      const cut = type ? damageTaken(type, build, target) : 1;
+      rows.push({ key, name: ab.name, label: r.label, type, formula: r.val, damage: raw && raw.map((x) => x * cut) });
+    }));
+  }));
+  return rows;
+}
+
+// Why an item cannot be added, or "".
+function builderItemProblem(item, others) {
+  const own = others.filter(Boolean), id = String(item.id), name = (i) => builderPlain(i.name);
+  for (const ids of BUILDER_NUMBERS.groups) {
+    const other = ids.includes(id) && own.find((o) => ids.includes(String(o.id)));
+    if (!other) continue;
+    if (item.shopCategory === "boots" && other.shopCategory === "boots") return "You can only have one pair of boots";
+    return String(other.id) === id ? `You already have ${name(item)}` : `${name(item)} cannot be owned together with ${name(other)}`;
+  }
+  if (item.shopCategory === "legendary" && own.some((o) => String(o.id) === id)) return `You already have ${name(item)}`;
+  return "";
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Builder: the Runes tab, saved builds, and sending a build to the League client.
+// ============================================================================
+
+const BUILDER_SAVED_KEY = "loc_builder_saved";
+const noRunes = () => ({ primaryTreeId: 0, secondaryTreeId: 0, primary: [0, 0, 0, 0], secondary: [0, 0], shards: [0, 0, 0] });
+const builderRunes = () => BUILDER.runes[BUILDER.open];
+
+// Riot's trees, or the app's saved list of them, as { id, name, icon, rows: [[rune]] }; the first row is the keystones.
+function builderTrees() {
+  return (WIKI_STATE.runes || []).map((t) => ({
+    id: t.id, name: t.name, icon: t.icon,
+    rows: t.keystones ? [t.keystones, ...(t.slots || [])] : (t.slots || []).map((s) => s.runes),
+  }));
+}
+const builderTree = (id) => builderTrees().find((t) => t.id === id);
+
+function builderRuneById(id) {
+  if (BUILDER_NUMBERS.shardTexts[id]) {
+    const text = BUILDER_NUMBERS.shardTexts[id];
+    return { id, name: text.replace(/\s*\(based on level\)/i, ""), text, icon: (lolRuneById(id) || {}).icon };
+  }
+  for (const t of builderTrees()) for (const row of t.rows) for (const r of row) if (r.id === id) return { ...r, text: builderPlain(r.longDesc) };
+  return null;
+}
+
+const builderRuneIds = (r) => [...r.primary, ...r.secondary, ...r.shards].filter(Boolean);
+const builderRuneList = (r) => builderRuneIds(r).map(builderRuneById).filter(Boolean);
+const builderRunesDone = (r) => builderRuneList(r).length === 9; // all nine, and all still in the game
+
+function cleanBuilderRunes(r) {
+  const ids = (list, n) => Array.from({ length: n }, (_, i) => (Array.isArray(list) && Number.isInteger(list[i]) && list[i] > 0 ? list[i] : 0));
+  if (!r || typeof r !== "object") return noRunes();
+  const [[primaryTreeId], [secondaryTreeId]] = [ids([r.primaryTreeId], 1), ids([r.secondaryTreeId], 1)];
+  return { primaryTreeId, secondaryTreeId, primary: ids(r.primary, 4), secondary: ids(r.secondary, 2), shards: ids(r.shards, 3) };
+}
+
+// ---------------------------------------------------------------------------
+// Choosing runes
+// ---------------------------------------------------------------------------
+function runesChanged() {
+  BUILDER.note = "";
+  saveBuilder();
+  renderBuilderResults();
+}
+
+function pickRuneTree(id, second) {
+  const r = builderRunes();
+  if (second) {
+    if (r.secondaryTreeId !== id) Object.assign(r, { secondaryTreeId: id, secondary: [0, 0] });
+  } else if (r.primaryTreeId !== id) {
+    Object.assign(r, { primaryTreeId: id, primary: [0, 0, 0, 0] });
+    if (r.secondaryTreeId === id) Object.assign(r, { secondaryTreeId: 0, secondary: [0, 0] });
+  }
+  runesChanged();
+}
+
+// The chosen rune again takes it out.
+function pickRune(id, row) {
+  const r = builderRunes();
+  r.primary[row] = r.primary[row] === id ? 0 : id;
+  runesChanged();
+}
+
+// Two runes of two different rows: a third one replaces the older.
+function pickSecondRune(id) {
+  const r = builderRunes(), t = builderTree(r.secondaryTreeId);
+  const rowOf = (x) => t.rows.findIndex((row) => row.some((y) => y.id === x));
+  const kept = r.secondary.filter((x) => x && x !== id && rowOf(x) !== rowOf(id));
+  const next = r.secondary.includes(id) ? kept : [...kept.slice(-1), id];
+  r.secondary = [next[0] || 0, next[1] || 0];
+  runesChanged();
+}
+
+function pickShard(id, row) {
+  const r = builderRunes();
+  r.shards[row] = r.shards[row] === id ? 0 : id;
+  runesChanged();
+}
+
+function clearBuilderRunes() {
+  BUILDER.runes[BUILDER.open] = noRunes();
+  runesChanged();
+}
+
+function setBuilderMinutes(v) {
+  BUILDER.minutes = clampNumber(v, 0, 60, 30);
+  saveBuilder();
+  renderBuilderResults();
+}
+
+function builderRunesHtml(result) {
+  const r = builderRunes(), trees = builderTrees();
+  if (!trees.length) return '<p class="bd-none">Loading the runes...</p>';
+  const button = (rune, on, click) => `<button type="button" class="${on ? "active" : ""}" aria-pressed="${on}" data-rune-tip="${rune.id}" aria-label="${escapeHtml(rune.name)}" onclick="${click}"><img src="${lolRuneIconUrl(rune)}" alt="" loading="lazy"></button>`;
+  const treeBar = (chosen, second) => `<div class="bd-trees" role="group" aria-label="${second ? "Second tree" : "Main tree"}">${trees.filter((t) => !second || t.id !== r.primaryTreeId).map((t) =>
+    `<button type="button" class="${t.id === chosen ? "active" : ""}" aria-pressed="${t.id === chosen}" title="${escapeHtml(t.name)}" aria-label="${escapeHtml(t.name)}" onclick="pickRuneTree(${t.id}, ${!!second})"><img src="${lolRuneIconUrl(t)}" alt=""></button>`).join("")}</div>`;
+  const main = builderTree(r.primaryTreeId), second = builderTree(r.secondaryTreeId);
+  const rows = (list, on, click) => list.map((row, i) => `<div class="bd-rune-row">${row.map((x) => button(x, on(x.id, i), click(x.id, i))).join("")}</div>`).join("");
+  const shards = BUILDER_NUMBERS.shards.map((row) => row.map(builderRuneById).filter(Boolean));
+  const timed = builderRuneIds(r).some((id) => builderRuneRules(id).some((x) => x.time));
+  const names = (list) => [...new Set(list.map((x) => x.name))].map((n) => escapeHtml(n) + (list.filter((x) => x.name === n).length > 1 ? " (twice)" : "")).join(", ");
+  const later = result.runesNotCounted.filter((x) => !BUILDER.stacks && !(builderChamp().any && builderRuneRules(x.id).every((y) => y.base)) && builderRuneRules(x.id).some((y) => y.stacks));
+  const byChampion = builderChamp().any ? result.runesNotCounted.filter((x) => builderRuneRules(x.id).length && builderRuneRules(x.id).every((y) => y.base)) : [];
+  const never = result.runesNotCounted.filter((x) => !later.includes(x) && !byChampion.includes(x));
+  const partly = BUILDER.stacks ? [] : result.runesCounted.filter((x) => builderRuneRules(x.id).some((y) => y.stacks));
+  return `<div class="bd-runes">
+      <div class="bd-tree is-main"><h3>${main ? escapeHtml(main.name) : "Main tree"}</h3>${treeBar(r.primaryTreeId)}
+        ${main ? rows(main.rows, (id, i) => r.primary[i] === id, (id, i) => `pickRune(${id}, ${i})`) : '<p class="bd-none">Choose a tree to see its runes.</p>'}</div>
+      <div class="bd-tree"><h3>${second ? escapeHtml(second.name) : "Second tree"}</h3>${treeBar(r.secondaryTreeId, true)}
+        ${second ? rows(second.rows.slice(1), (id) => r.secondary.includes(id), (id) => `pickSecondRune(${id})`) : '<p class="bd-none">Choose a tree to see its runes.</p>'}
+        <div class="bd-shards">${rows(shards, (id, i) => r.shards[i] === id, (id, i) => `pickShard(${id}, ${i})`)}</div></div>
+    </div>
+    <div class="bd-rune-bar">
+      ${timed ? `<label>Game time <select onchange="setBuilderMinutes(this.value)" aria-label="Game time">${[0, 10, 20, 30, 40, 50, 60].map((m) => `<option value="${m}" ${m === BUILDER.minutes ? "selected" : ""}>${m} min</option>`).join("")}</select></label>` : ""}
+      ${builderRuneIds(r).length ? '<button type="button" class="bd-btn" onclick="clearBuilderRunes()">Clear runes</button>' : ""}
+    </div>
+    <div class="bd-notes">
+      ${result.runesCounted.length ? `<p>In the stats: ${names(result.runesCounted)}.</p>` : ""}
+      ${later.length || partly.length ? `<p>Turn on "Full stacks" to count ${names(later.concat(partly))}${partly.length && !later.length ? " in full" : ""}.</p>` : ""}
+      ${byChampion.length ? `<p>Counted once there is a champion: ${names(byChampion)}.</p>` : ""}
+      ${never.length ? `<p>Not in the stats, because they do damage, heal, or work only for a moment: ${names(never)}.</p>` : ""}
+    </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Saved builds: kept on this computer until they are deleted.
+// ---------------------------------------------------------------------------
+function savedBuilds() {
+  let list = null;
+  try { list = JSON.parse(localStorage.getItem(BUILDER_SAVED_KEY) || "[]"); } catch (e) {}
+  return (Array.isArray(list) ? list : []).filter((b) => b && b.id && (b.champ === "" || isChampionId(b.champ))).map((b) => ({ ...builderRecord(b), id: String(b.id).replace(/\W/g, ""), at: Number(b.at) || 0 }));
+}
+
+const builderItemIds = (b) => Array.from({ length: 7 }, (_, i) => (Array.isArray(b) && /^\d{4}$/.test(b[i]) ? String(b[i]) : null));
+const builderRecord = (b) => ({
+  name: String(b.name || "").slice(0, 40), champ: b.champ, role: BUILDER_ROLES[b.role] ? b.role : "none", level: clampNumber(b.level, 1, 20, 18), stacks: !!b.stacks,
+  minutes: clampNumber(b.minutes, 0, 60, 30), items: builderItemIds(b.items), runes: cleanBuilderRunes(b.runes),
+});
+
+function currentBuilderBuild(name) {
+  return builderRecord({ ...BUILDER, name, items: BUILDER.builds[BUILDER.open], runes: builderRunes() });
+}
+
+function openBuilderSave(on) {
+  BUILDER.saving = on;
+  BUILDER.note = "";
+  if (on && !BUILDER.saveName) {
+    const taken = savedBuilds().filter((b) => b.champ === BUILDER.champ).map((b) => b.name);
+    const role = BUILDER.role === "none" ? "" : ` ${BUILDER_ROLES[BUILDER.role].label}`;
+    for (let n = 1; !BUILDER.saveName || taken.includes(BUILDER.saveName); n++) BUILDER.saveName = `${builderChamp().name}${role} ${n}`;
+  }
+  renderBuilderResults();
+  const box = document.getElementById("builderSaveName");
+  if (on && box) { box.focus(); box.select(); }
+}
+
+function saveBuilderBuild() {
+  const name = BUILDER.saveName.trim().replace(/\s+/g, " ").slice(0, 40);
+  if (!name) { BUILDER.note = "Write a name for the build."; return renderBuilderResults(); }
+  const list = savedBuilds(), same = list.findIndex((b) => b.champ === BUILDER.champ && b.name.toLowerCase() === name.toLowerCase());
+  const build = { ...currentBuilderBuild(name), id: same >= 0 ? list[same].id : Date.now().toString(36), at: Date.now() };
+  if (same >= 0) list.splice(same, 1);
+  if (!safeLocalStorageSet(BUILDER_SAVED_KEY, JSON.stringify([build, ...list]))) BUILDER.note = "The build could not be saved: the app's storage is full.";
+  else Object.assign(BUILDER, { saving: false, saveName: name, note: `${same >= 0 ? "Updated" : "Saved"} "${name}". It is in the Saved tab.` });
+  renderBuilderResults();
+}
+
+function deleteSavedBuild(id) {
+  const b = savedBuilds().find((x) => x.id === id);
+  if (!b || !confirm(`Delete the saved build "${b.name}"?`)) return;
+  safeLocalStorageSet(BUILDER_SAVED_KEY, JSON.stringify(savedBuilds().filter((x) => x.id !== id)));
+  if (BUILDER.saveName === b.name) BUILDER.saveName = "";
+  refreshBuilder();
+}
+
+// Puts a saved build in the open one of the two. keep: for the champion that is open now, whoever it was saved for.
+function openSavedBuild(id, keep) {
+  const b = savedBuilds().find((x) => x.id === id);
+  if (!b) return;
+  if (b.role !== BUILDER.role) setBuilderRole(b.role);
+  const gone = b.items.filter((x) => x && !builderItem(x));
+  BUILDER.builds[BUILDER.open] = b.items.map((x) => (gone.includes(x) ? null : x));
+  const known = (x) => (x && builderRuneById(x) ? x : 0), r = b.runes, goneRunes = builderTrees().length ? builderRuneIds(r).filter((x) => !known(x)).length : 0;
+  BUILDER.runes[BUILDER.open] = goneRunes ? { ...r, primary: r.primary.map(known), secondary: r.secondary.map(known), shards: r.shards.map(known) } : r;
+  const level = BUILDER.level;
+  pickBuilderChampion(keep ? BUILDER.champ : b.champ);
+  Object.assign(BUILDER, { level: keep ? level : b.level, stacks: b.stacks, minutes: b.minutes, saving: false, saveName: b.name, note: gone.length + goneRunes ? `${[gone.length && `${gone.length} item${gone.length > 1 ? "s" : ""}`, goneRunes && `${goneRunes} rune${goneRunes > 1 ? "s" : ""}`].filter(Boolean).join(" and ")} of this build left the game since you saved it.` : "" });
+  saveBuilder();
+  renderBuilder();
+}
+
+function savedBuildsHtml() {
+  const list = savedBuilds(), here = BUILDER.picking ? null : builderChamp();
+  return list.map((b) => {
+    const c = !b.champ ? ANY_CHAMPION : (WIKI_STATE.championsMap || {})[b.champ] || { name: b.champ }, key = b.runes.primary[0] && builderRuneById(b.runes.primary[0]);
+    const facts = [c.name, `level ${b.level}`, b.role === "none" ? "" : `${BUILDER_ROLES[b.role].label} quest`].filter(Boolean).join(", ");
+    return `<article class="bd-saved">
+      <img class="bd-saved-champ" src="${builderChampIcon(b.champ)}" alt="" width="44" height="44">
+      <div><b>${escapeHtml(b.name)}</b><small>${escapeHtml(facts)}</small>
+        <span class="bd-saved-items">${key ? `<img src="${lolRuneIconUrl(key)}" alt="${escapeHtml(key.name)}" data-rune-tip="${key.id}">` : ""}${b.items.filter(Boolean).map((id) => `<img src="${lolItemIconUrl(id)}" alt="${escapeHtml(builderPlain(lolItemName(id)))}" data-item-tip="${id}">`).join("")}</span></div>
+      <span class="bd-actions"><button type="button" class="bd-btn" onclick="openSavedBuild('${b.id}')">Open</button>${here && !here.any && here.id !== b.champ ? `<button type="button" class="bd-btn" onclick="openSavedBuild('${b.id}', true)" title="Put these items and runes on ${escapeHtml(here.name)}">Use on ${escapeHtml(here.name)}</button>` : ""}<button type="button" class="bd-btn" onclick="importSavedBuild('${b.id}')" ${BUILDER.importing ? "disabled" : ""}>Import to League</button><button type="button" class="bd-btn is-quiet" onclick="deleteSavedBuild('${b.id}')">Delete</button></span>
+    </article>`;
+  }).join("") || '<p class="bd-none">Nothing saved yet. Build something and press Save.</p>';
+}
+
+// ---------------------------------------------------------------------------
+// Sending a build to the League client: its rune page and an item set. Nothing is picked or locked in.
+// ---------------------------------------------------------------------------
+function importSavedBuild(id) {
+  importBuilderBuild(savedBuilds().find((x) => x.id === id));
+}
+
+const builderBuildChampion = (b) => (b.champ ? lolChampionBySlug(b.champ) : { name: b.name || ANY_CHAMPION.name, key: 0 });
+
+function importBuilderBuild(b, replacePageId = 0) {
+  if (!b || BUILDER.importing) return;
+  const champ = builderBuildChampion(b), withRunes = builderRunesDone(b.runes);
+  const items = b.items.filter((id) => id && builderItem(id)), boots = items.filter(builderIsBoots);
+  if (!items.length && !withRunes) return showToast(builderRuneIds(b.runes).length ? "Some runes are missing: choose all of them and the three stat shards." : "This build is empty.");
+  const payload = {
+    championName: champ.name, championId: Number(champ.key) || 0,
+    primaryTreeId: b.runes.primaryTreeId, secondaryTreeId: b.runes.secondaryTreeId, selectedPerkIds: withRunes ? builderRuneIds(b.runes) : [],
+    spell1Id: 0, spell2Id: 0, starterId: 0, bootsId: Number(boots[0]) || 0, coreItemIds: items.map(Number),
+    itemBlocks: [{ type: "Build", items: items.filter((id) => !boots.includes(id)).map(Number) }, { type: "Boots", items: boots.map(Number) }].filter((x) => x.items.length),
+    setTitle: `LoC: ${b.name || champ.name}`, skipHover: true, replacePageId,
+  };
+  BUILDER.importing = b;
+  try {
+    window.chrome.webview.postMessage("import-builder:" + JSON.stringify(payload));
+  } catch (e) {
+    BUILDER.importing = null;
+    showToast("Only available in the desktop app");
+  }
+  refreshBuilder();
+}
+
+function handleBuilderImport(data) {
+  const b = BUILDER.importing;
+  BUILDER.importing = null;
+  refreshBuilder();
+  if (!b) return;
+  if (data.success) {
+    const champ = builderBuildChampion(b), sent = [data.runesInjected && "runes", data.itemSetInjected && "items"].filter(Boolean).join(" and ");
+    BUILDER.sent = { champId: Number(champ.key), at: Date.now() };
+    const half = !builderRunesDone(b.runes) && builderRuneIds(b.runes).length ? ". The runes are not complete, so they were left out" : data.runesInjected && b.items.some(Boolean) && !data.itemSetInjected ? ". The items could not be sent" : "";
+    showToast(`${b.name || champ.name}: ${sent} imported${half}`);
+  } else if (data.requiresPageSelection) openRunePageSelectModal(data.pages, data.championName, (id) => importBuilderBuild(b, id));
+  else showToast(data.error || data.message || "Import failed");
+}
+
+// Import on lock-in leaves a champion alone that just got a build of your own. One for any champion counts for all.
+function ownBuildSentFor(champId) {
+  return !!BUILDER.sent && (!BUILDER.sent.champId || BUILDER.sent.champId === Number(champId)) && Date.now() - BUILDER.sent.at < 20 * 60000;
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Builder: the window with a champion's popular builds. Items, boots and runes are chosen
+// one by one, as OP.GG counts them, then put in build 1 or build 2.
+// ============================================================================
+
+const BUILDER_ASK_FROM = 900000; // champion select counts its own requests from 1
+const BUILDER_OPGG_LANES = { top: "top", mid: "mid", bot: "adc" };
+// OP.GG has more than one build only on its pages about an opponent. The host starts at one of these and finds the common ones there.
+const POPULAR_FIRST = { top: ["AATROX", "JAX"], jungle: ["LEE_SIN", "VI"], mid: ["AHRI", "SYNDRA"], adc: ["JINX", "CAITLYN"], support: ["THRESH", "NAUTILUS"] };
+const POPULAR = { open: false, lane: "", askId: 0, loading: false, error: "", list: null, build: 0, boots: 0, runes: 0, from: null };
+
+function lolChampionBySlug(slug) {
+  return (LOL_DATA.champions || []).find((c) => c.id === slug) || builderChamp();
+}
+
+function askPopularBuild() {
+  const champ = lolChampionBySlug(BUILDER.champ);
+  if (!champ || champ.any) return;
+  POPULAR.open = true;
+  POPULAR.from = document.activeElement;
+  askPopularLane(BUILDER_OPGG_LANES[BUILDER.role] || lcuToOpggPosition("", champ));
+  const box = document.getElementById("popularCard");
+  if (box) box.focus();
+}
+
+function closePopularBuilds() {
+  if (!POPULAR.open) return;
+  Object.assign(POPULAR, { open: false, loading: false, askId: POPULAR.askId + 1 });
+  renderPopularBuilds();
+  const back = document.getElementById("builderPopular") || POPULAR.from; // the page may have been drawn again
+  if (back && back.focus) back.focus();
+}
+
+function askPopularLane(lane) {
+  const key = opggChampionKey(lolChampionBySlug(BUILDER.champ));
+  Object.assign(POPULAR, { lane, askId: POPULAR.askId + 1, loading: true, error: "", list: null, build: 0, boots: 0, runes: 0 });
+  postPopular("get-popular-builds:", { champion: key, position: lane, opponent: POPULAR_FIRST[lane].find((x) => x !== key) });
+  renderPopularBuilds();
+}
+
+function postPopular(message, req) {
+  try {
+    window.chrome.webview.postMessage(message + JSON.stringify({ requestId: BUILDER_ASK_FROM + POPULAR.askId, ...req }));
+  } catch (e) {
+    Object.assign(POPULAR, { loading: false, error: "The builds could not be loaded." });
+  }
+}
+
+// The shop's id of an item: Muramana and the quest's boots are built as Manamune and plain boots.
+function builderPlainId(id) {
+  const { boots, full } = builderLinks();
+  return Object.keys(full).find((k) => full[k].id === String(id)) || Object.keys(boots).find((k) => boots[k] === String(id)) || String(id);
+}
+
+// data: { paths: [[ids in the order they were bought, games, wins]], boots, runes: [[main tree, second tree, 4 + 2 + 3 ids], ...] }
+// -> { builds: [{ items, later, games, wins }], boots: [{ id, games }], runes: [{ runes, games, wins }] }, the most played first.
+function popularChoices(data) {
+  const paths = data.paths.map(([ids, games, wins]) => ({ ids: ids.map(builderPlainId), games, wins })).filter((p) => p.ids.length >= 3 && p.ids.every(builderItem));
+  const sums = (list, keyOf, make) => {
+    const all = new Map();
+    list.forEach((x) => {
+      const key = keyOf(x), sum = all.get(key) || all.set(key, { ...make(x), games: 0, wins: 0, best: 0 }).get(key);
+      if (x.games > sum.best) Object.assign(sum, make(x), { best: x.games }); // shown as its most played form
+      sum.games += x.games;
+      sum.wins += x.wins;
+    });
+    return Array.from(all.values()).sort((a, b) => b.games - a.games);
+  };
+  const some = (list, n) => list.filter((x, i) => !i || (x.games >= 10 && x.games >= list[0].games * 0.02)).slice(0, n);
+  const first = (p) => p.ids.slice(0, 3);
+  const setOf = (p) => first(p).sort().join("-"); // the same three in another order are the same build
+  const builds = some(sums(paths.filter((p) => p.ids.length === 3), setOf, (p) => ({ items: p.ids })), 8);
+  builds.forEach((b) => { b.later = popularLater(b.items, paths, first); });
+  const boots = some(sums(data.boots.map(([ids, games, wins]) => ({ id: builderPlainId(ids[0]), games, wins })).filter((x) => builderIsBoots(x.id)), (x) => x.id, (x) => ({ id: x.id })), 4);
+  const pages = data.runes.map(([ids, games, wins]) => ({ runes: cleanBuilderRunes({ primaryTreeId: ids[0], secondaryTreeId: ids[1], primary: ids.slice(2, 6), secondary: ids.slice(6, 8), shards: ids.slice(8, 11) }), games, wins }))
+    .filter((p) => !builderTrees().length || builderRunesDone(p.runes));
+  const runes = some(sums(pages, (p) => `${p.runes.primary[0]}-${p.runes.secondaryTreeId}`, (p) => ({ runes: p.runes })), 6);
+  return { builds, boots, runes };
+}
+
+// What was bought after these three; where few games got that far, what goes along with two of them.
+function popularLater(items, paths, first) {
+  const shared = (p) => first(p).filter((id) => items.includes(id)).length;
+  const count = (list) => {
+    const n = {};
+    list.forEach((p) => p.ids.forEach((id) => { if (!items.includes(id)) n[id] = (n[id] || 0) + p.games; }));
+    return Object.keys(n).sort((a, b) => n[b] - n[a]);
+  };
+  return Array.from(new Set([...count(paths.filter((p) => p.ids.length > 3 && shared(p) === 3)), ...count(paths.filter((p) => shared(p) === 2))])).slice(0, 12); // some cannot be owned together
+}
+
+function handlePopularBuilds(data) {
+  if (!POPULAR.open || !POPULAR.loading || Number(data.requestId) !== BUILDER_ASK_FROM + POPULAR.askId) return; // closed, or another lane by now
+  let list = null;
+  try {
+    if (data.ok) list = { ...popularChoices(data), against: data.against || [], days: data.savedDays || 0, lanes: (data.lanes || []).map(([name, games]) => ({ lane: pgRole(name), games })).filter((x) => POSITION_LABELS[x.lane]) };
+  } catch (e) {}
+  if (list && list.builds.length && list.runes.length) Object.assign(POPULAR, { loading: false, list });
+  else postPopular("get-champion-build:", { champion: data.champion, position: data.position, mode: "ranked" }); // its one build is better than none
+  renderPopularBuilds();
+}
+
+// The single build of OP.GG's champion page, when it has no lists.
+function handlePopularBuild(data) {
+  if (!POPULAR.open || !POPULAR.loading || Number(data.requestId) !== BUILDER_ASK_FROM + POPULAR.askId) return;
+  POPULAR.loading = false;
+  try {
+    if (!data.ok) throw new Error(data.error || "");
+    const b = buildFromOpgg(parseOpggToolText(data.text));
+    const items = b.core.map(builderPlainId).filter(builderItem);
+    if (!items.length) throw new Error("");
+    POPULAR.list = {
+      builds: [{ items, later: b.situational.map(builderPlainId).filter(builderItem), games: b.coreGames, wins: 0 }],
+      boots: b.boots.slice(0, 1).map((id) => ({ id: builderPlainId(id), games: 0 })),
+      runes: [{ runes: cleanBuilderRunes(b.runes), games: b.runes.games, wins: Math.round((b.runes.winRate || 0) * b.runes.games) }],
+      against: [], days: data.savedDays || 0, lanes: b.lanes.map((x) => ({ lane: x.lane, games: x.games })),
+    };
+  } catch (e) {
+    POPULAR.error = `OP.GG has no builds for ${POSITION_LABELS[POPULAR.lane]} right now.`;
+  }
+  renderPopularBuilds();
+}
+
+function pickPopular(kind, i) {
+  POPULAR[kind] = i;
+  renderPopularBuilds();
+  const on = document.querySelector(`#popularCard [data-pick="${kind}:${i}"]`);
+  if (on) on.focus();
+}
+
+// The chosen items in the slots: the three, the boots, then what is bought later.
+function popularSlots() {
+  const { list, build, boots } = POPULAR, b = list.builds[build], slots = new Array(7).fill(null);
+  [...b.items, ...(list.boots[boots] ? [list.boots[boots].id] : []), ...b.later].forEach((id) => {
+    const it = builderItem(id);
+    if (!it || builderItemProblem(it, slots.map(builderItem))) return;
+    const slot = BUILDER.role === "bot" && builderIsBoots(id) ? BUILDER_BOOT_SLOT : slots.slice(0, 6).indexOf(null);
+    if (slot >= 0) slots[slot] = id;
+  });
+  return slots;
+}
+
+function usePopularBuild(to) {
+  if (!POPULAR.list) return;
+  BUILDER.builds[to] = popularSlots();
+  BUILDER.runes[to] = cleanBuilderRunes(POPULAR.list.runes[POPULAR.runes].runes);
+  Object.assign(BUILDER, { open: to, saving: false, note: `Build ${to + 1} is now a popular ${POSITION_LABELS[POPULAR.lane]} build from OP.GG.${builderHasBuild(1 - to) ? " Open Compare to see it next to the other one." : ""}` });
+  saveBuilder();
+  renderBuilder();
+  closePopularBuilds();
+}
+
+// A win rate of few games says little, so it is left out.
+const popularRate = (x) => `${x.games ? `<span><b>${builderNum(x.games)}</b> games</span>` : ""}${x.wins && x.games >= 100 ? `<span>${(x.wins / x.games * 100).toFixed(1)}% won</span>` : ""}`;
+
+function renderPopularBuilds() {
+  const modal = document.getElementById("popularBuildsModal");
+  if (!modal) return;
+  modal.style.display = POPULAR.open ? "flex" : "none";
+  if (!POPULAR.open) { modal.innerHTML = ""; return; }
+  const c = builderChamp(), list = POPULAR.list;
+  const scroll = Array.from(modal.querySelectorAll(".bd-pop-body, .bd-pop-list")).map((x) => x.scrollTop);
+  const icon = (id) => `<img src="${lolItemIconUrl(id)}" alt="${escapeHtml(builderPlain(lolItemName(id)))}" data-item-tip="${id}">`;
+  const runeIcon = (id, cls = "") => { const r = builderRuneById(id); return r ? `<img class="${cls}" src="${lolRuneIconUrl(r)}" alt="${escapeHtml(r.name)}" data-rune-tip="${id}">` : ""; };
+  const row = (kind, i, html, cls = "") => `<button type="button" role="radio" data-pick="${kind}:${i}" aria-checked="${POPULAR[kind] === i}" class="bd-pop-row ${cls}${POPULAR[kind] === i ? " active" : ""}" onclick="pickPopular('${kind}', ${i})">${html}</button>`;
+  const lanes = (POPULAR.lanes && POPULAR.lanes.champ === BUILDER.champ ? POPULAR.lanes.list : []);
+  if (list && list.lanes.length) POPULAR.lanes = { champ: BUILDER.champ, list: list.lanes };
+  const shownLanes = list && list.lanes.length ? list.lanes : lanes;
+  const laneIds = Array.from(new Set([...shownLanes.map((x) => x.lane), POPULAR.lane]));
+  const names = (list ? list.against : []).map((id) => (LOL_DATA.champions || []).find((x) => Number(x.key) === Number(id))).filter(Boolean).map((x) => x.name);
+  const slots = list ? popularSlots().filter(Boolean) : [];
+  modal.innerHTML = `
+    <div class="loc-modal-card bd-pop bd-root" id="popularCard" role="dialog" aria-modal="true" aria-label="Popular builds" tabindex="-1" onclick="event.stopPropagation()">
+      <div class="loc-modal-header"><div class="loc-modal-title-row"><img src="${builderChampIcon(c.id)}" alt="" width="34" height="34"><span class="loc-modal-title">${escapeHtml(c.name)}: popular builds</span></div>
+        <button type="button" class="loc-modal-close-btn" onclick="closePopularBuilds()" title="Close" aria-label="Close">&times;</button></div>
+      <div class="bd-pop-lanes"><div class="bd-seg" role="group" aria-label="Lane">${laneIds.map((l) => `<button type="button" class="${l === POPULAR.lane ? "active" : ""}" aria-pressed="${l === POPULAR.lane}" onclick="askPopularLane('${l}')">${POSITION_LABELS[l]}</button>`).join("")}</div></div>
+      <div class="bd-pop-body">${POPULAR.loading ? '<p class="bd-none" role="status">Loading the builds from OP.GG...</p>' : POPULAR.error ? `<p class="bd-none" role="status">${escapeHtml(POPULAR.error)}</p><button type="button" class="bd-btn" onclick="askPopularLane('${POPULAR.lane}')">Try again</button>` : `
+        <section><h3>Items</h3><div class="bd-pop-list" role="radiogroup" aria-label="Items">${list.builds.map((b, i) => row("build", i, `<span class="bd-pop-icons">${b.items.map(icon).join("")}</span><small>${popularRate(b)}</small>`)).join("")}</div></section>
+        <section><h3>Runes</h3><div class="bd-pop-list" role="radiogroup" aria-label="Runes">${list.runes.map((p, i) => row("runes", i, `<span class="bd-pop-icons is-runes">${p.runes.primary.map((id, n) => runeIcon(id, n ? "" : "is-key")).join("")}<i></i>${p.runes.secondary.map((id) => runeIcon(id)).join("")}</span><small>${popularRate(p)}</small>`)).join("")}</div>
+          ${list.boots.length ? `<h3>Boots</h3><div class="bd-pop-boots" role="radiogroup" aria-label="Boots">${list.boots.map((x, i) => row("boots", i, `${icon(x.id)}<small>${x.games ? `<b>${builderNum(x.games)}</b>` : ""}</small>`, "is-boots")).join("")}</div>` : ""}</section>`}</div>
+      ${list ? `<div class="bd-pop-foot"><div><span class="bd-pop-icons">${slots.map(icon).join("")}</span>
+          <p>${names.length ? `Ranked games against ${names.join(", ")}: the opponents ${escapeHtml(c.name)} meets most in this lane. ` : ""}Items, boots and runes are counted apart. The later items are those usually bought with the first three.${list.days ? ` OP.GG does not answer now: saved ${list.days} day${list.days > 1 ? "s" : ""} ago.` : ""}</p></div>
+        <span class="bd-actions">${[0, 1].map((i) => `<button type="button" class="bd-btn${i === BUILDER.open ? " is-main" : ""}" onclick="usePopularBuild(${i})">${builderHasBuild(i) ? "Replace" : "Put in"} build ${i + 1}</button>`).join("")}</span></div>` : ""}
+    </div>`;
+  modal.querySelectorAll(".bd-pop-body, .bd-pop-list").forEach((x, i) => { x.scrollTop = scroll[i] || 0; });
+}
+
+if (typeof document !== "undefined") document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePopularBuilds(); });
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Builder: the Compare tab, build 1 next to build 2 on the same champion, level and target.
+// ============================================================================
+
+const builderHasBuild = (i) => (BUILDER.builds[i] || []).some(Boolean) || !!(BUILDER.runes[i] && builderRuneIds(BUILDER.runes[i]).length);
+
+function builderDifference(a, b, digits, unit = "") {
+  const p = 10 ** digits, d = Math.round(b * p) / p - Math.round(a * p) / p;
+  return Math.abs(d) * p < 0.5 ? '<td class="is-same">same</td>' : `<td class="${d > 0 ? "is-up" : "is-down"}">${d > 0 ? "+" : "\u2212"}${builderNum(Math.abs(d), digits)}${unit}</td>`;
+}
+
+function builderCompareHtml(results) {
+  const missing = [0, 1].filter((i) => !builderHasBuild(i));
+  if (missing.length) {
+    const i = missing[0], other = 1 - i;
+    return `<div class="bd-cmp-empty"><p>${missing.length > 1 ? "Both builds are empty. Fill them to see them next to each other." : `Build ${i + 1} is empty. Fill it to compare it with build ${other + 1}.`}</p>
+      ${missing.length > 1 ? "" : `<button type="button" class="bd-btn is-main" onclick="openBuilderBuild(${i})">Open build ${i + 1}</button><button type="button" class="bd-btn" onclick="copyBuilderBuild(${other})">Copy build ${other + 1} to it</button>`}</div>`;
+  }
+  const any = builderChamp().any, [a, b] = results, t = BUILDER.target;
+  const line = (label, x, y, digits, unit = "", icon = "") => {
+    const p = 10 ** digits, d = Math.round(y * p) - Math.round(x * p);
+    return `<tr><th scope="row"><span>${icon}${label}</span></th><td class="${d < 0 ? "is-best" : ""}">${builderNum(x, digits)}${unit}</td><td class="${d > 0 ? "is-best" : ""}">${builderNum(y, digits)}${unit}</td>${builderDifference(x, y, digits, unit)}</tr>`;
+  };
+  const head = (title) => `<tr class="bd-cmp-group"><th scope="colgroup" colspan="4">${title}</th></tr>`;
+  const stats = (any ? BUILDER_ANY_ROWS : BUILDER_ROWS).map(([title, rows]) => {
+    const shown = rows.filter((r) => builderRowShown(r[2], a, any) || builderRowShown(r[2], b, any));
+    return shown.length ? head(title) + shown.map(([icon, label, key, digits, unit]) => line(label, a[key], b[key], digits, unit, STAT_ICONS[icon])).join("") : "";
+  }).join("");
+  // Each ability at its last rank; damage that grows with the level at the level that is set.
+  const damage = any ? [] : results.map((r) => abilityRows(getChampionSkillsData(BUILDER.champ), r, t));
+  const at = (row) => row.damage[row.damage.length > 6 ? Math.min(BUILDER.level, row.damage.length) - 1 : row.damage.length - 1];
+  const spells = any ? "" : head(`Damage on a target with ${builderNum(t.hp)} health, ${t.armor} armor and ${t.mr} magic resist`)
+    + line("Basic attacks per second", a.dpsRaw * damageTaken("physical", a, t), b.dpsRaw * damageTaken("physical", b, t), 0)
+    + damage[0].map((row, i) => (row.damage && damage[1][i] && damage[1][i].damage ? line(`<kbd>${row.key}</kbd> ${escapeHtml(row.label)}`, at(row), at(damage[1][i]), 0) : "")).join("");
+  const card = (i) => {
+    const runes = BUILDER.runes[i], key = runes.primary[0] && builderRuneById(runes.primary[0]), second = builderTree(runes.secondaryTreeId);
+    return `<div class="bd-cmp-card"><b>Build ${i + 1}</b><span class="bd-gold">${STAT_ICONS.gold}${builderNum(results[i].gold)}</span>
+      <span class="bd-saved-items">${key ? `<img src="${lolRuneIconUrl(key)}" alt="${escapeHtml(key.name)}" data-rune-tip="${key.id}">` : ""}${second ? `<img class="is-tree" src="${lolRuneIconUrl(second)}" alt="${escapeHtml(second.name)}" title="${escapeHtml(second.name)}">` : ""}${BUILDER.builds[i].filter(Boolean).map((id) => builderOwnBoots(id)).map((id) => `<img src="${lolItemIconUrl(id)}" alt="${escapeHtml(builderPlain(lolItemName(id)))}" data-item-tip="${id}">`).join("")}</span></div>`;
+  };
+  return `<div class="bd-cmp-cards">${card(0)}${card(1)}</div>
+    <table class="bd-cmp"><thead><tr><td></td><th scope="col">Build 1</th><th scope="col">Build 2</th><th scope="col">Build 2 has</th></tr></thead><tbody>${stats}${spells}</tbody></table>
+    <div class="bd-notes"><p>${any ? "What the items and runes add to any champion." : `Both on ${escapeHtml(builderChamp().name)} at level ${BUILDER.level}. Abilities are at their highest rank, after the target's resistances. Change the target in the Ability damage tab.`}</p><p>What is not counted in each build is written under its Stats.</p></div>`;
+}
+
+</script>
+  <script>
+// ============================================================================
+// League of Customs - Builder tab: pick a champion, give it items, see its stats and ability damage.
+// The numbers are in builder_calc.js and builder_data.js; runes and saved builds are in builder_runes.js,
+// popular builds in builder_popular.js, build 1 next to build 2 in builder_compare.js.
+// ============================================================================
+
+const BUILDER_KEY = "loc_builder";
+const BUILDER_BOOT_SLOT = 6; // the ADC quest's own slot
+const BUILDER = {
+  champ: "", any: false, // any: a build without a champion, for all of them
+  level: 18, role: "none", stacks: false, builds: [[], []], open: 0, target: { hp: 2000, armor: 50, mr: 50 },
+  runes: [], minutes: 30, // runes of each build; the game time some of them grow with
+  picking: false, kind: "finished", stats: [], search: "", note: "", ready: false,
+  saving: false, saveName: "", importing: null, sent: null,
+};
+const BUILDER_KINDS = [["finished", "Finished"], ["boots", "Boots"], ["parts", "Parts"], ["starter", "Starters"]];
+const BUILDER_STAT_FILTERS = [
+  ["ad", "Attack Damage", "ad", ["ad"]], ["ap", "Ability Power", "ap", ["ap"]], ["as", "Attack Speed", "as", ["as"]], ["crit", "Critical Strike", "crit", ["crit"]],
+  ["pen", "Penetration", "lethality", ["lethality", "armorPen", "magicPen", "magicPenPct"]], ["haste", "Ability Haste", "haste", ["haste"]], ["hp", "Health", "health", ["hp"]],
+  ["armor", "Armor", "armor", ["armor"]], ["mr", "Magic Resist", "mr", ["mr"]], ["mana", "Mana", "mana", ["mana", "manaRegenPct"]], ["vamp", "Life Steal and Omnivamp", "lifesteal", ["lifesteal", "omnivamp"]], ["ms", "Move Speed", "move", ["ms", "msPct"]],
+];
+
+let _championFiles = {}; // id -> readChampionFile()
+let _championFileAsked = {};
+
+// What Data Dragon leaves out of a champion's stats, from the game's own file. null = not reachable now.
+function loadChampionFile(id) {
+  if (_championFiles[id]) return Promise.resolve(_championFiles[id]);
+  if (_championFileAsked[id]) return _championFileAsked[id];
+  const name = String(id).toLowerCase();
+  const path = `game/data/characters/${name}/${name}.bin.json`;
+  const files = _championFiles, asked = _championFileAsked;
+  return (asked[id] = fetchGameFile(gamePatchOf(WIKI_STATE.patch), path)
+    .catch(() => fetchGameFile("latest", path)) // the folder of a new patch comes a little later
+    .then((json) => (files[id] = readChampionFile(json, id)))
+    .catch(() => null)
+    .then((file) => {
+      delete asked[id];
+      return file;
+    }));
+}
+
+const isChampionId = (id) => typeof id === "string" && /^[A-Za-z]{2,20}$/.test(id);
+const builderChamp = () => (BUILDER.champ ? (WIKI_STATE.championsMap || {})[BUILDER.champ] || null : BUILDER.any ? ANY_CHAMPION : null);
+const builderItem = (id) => (id && (WIKI_STATE.allItems || {})[id]) || null;
+
+// Which boots and Tear items turn into which others, worked out once for each patch's items.
+let _builderLinks = {};
+function builderLinks() {
+  if (_builderLinks.of !== WIKI_STATE.allItems) _builderLinks = { of: WIKI_STATE.allItems, boots: builderQuestBoots(WIKI_STATE.allItems), full: builderFullItems(WIKI_STATE.allItems) };
+  return _builderLinks;
+}
+const builderOwnBoots = (id) => (BUILDER.role === "mid" && builderLinks().boots[id]) || id;
+
+function saveBuilder() {
+  const { champ, any, level, role, stacks, builds, runes, minutes, open, target } = BUILDER;
+  safeLocalStorageSet(BUILDER_KEY, JSON.stringify({ champ, any, level, role, stacks, builds, runes, minutes, open, target }));
+}
+
+function loadBuilder() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(BUILDER_KEY) || "null"); } catch (e) { s = null; }
+  if (!s || typeof s !== "object") return;
+  BUILDER.champ = isChampionId(s.champ) ? s.champ : "";
+  BUILDER.any = !BUILDER.champ && s.any === true;
+  BUILDER.role = BUILDER_ROLES[s.role] ? s.role : "none";
+  BUILDER.level = clampNumber(s.level, 1, builderMaxLevel(), 18);
+  BUILDER.stacks = !!s.stacks;
+  BUILDER.builds = [0, 1].map((i) => builderItemIds((s.builds || [])[i]));
+  BUILDER.runes = [0, 1].map((i) => cleanBuilderRunes((s.runes || [])[i]));
+  BUILDER.minutes = clampNumber(s.minutes, 0, 60, 30);
+  BUILDER.open = s.open === 1 ? 1 : 0;
+  const t = s.target || {};
+  BUILDER.target = { hp: clampNumber(t.hp, 1, 30000, 2000), armor: clampNumber(t.armor, 0, 2000, 50), mr: clampNumber(t.mr, 0, 2000, 50) };
+}
+
+function clampNumber(v, min, max, usual) {
+  const n = Math.round(Number(v));
+  return v === "" || v === null || !Number.isFinite(n) ? usual : Math.min(max, Math.max(min, n));
+}
+
+const builderMaxLevel = () => (BUILDER.role === "top" ? 20 : 18);
+
+function initBuilder() {
+  if (!BUILDER.ready) {
+    BUILDER.ready = true;
+    BUILDER.builds = [new Array(7).fill(null), new Array(7).fill(null)];
+    BUILDER.runes = [noRunes(), noRunes()];
+    loadBuilder();
+  }
+  initWiki(); // champions and items
+  loadBuilderPatch();
+  if (BUILDER.champ) askBuilderChampion();
+  renderBuilder();
+}
+
+// The game's own numbers for the patch the app is on.
+let _builderPatch = "";
+function loadBuilderPatch() {
+  if (_builderPatch !== WIKI_STATE.patch) {
+    _builderPatch = WIKI_STATE.patch;
+    _championFiles = {}; // the old patch's answers still on their way go to the old lists
+    _championFileAsked = {};
+    if (BUILDER.champ && builderChamp()) askBuilderChampion();
+  }
+  loadBuilderNumbers(WIKI_STATE.patch, () => refreshBuilder());
+}
+
+// Called when champions, items or a champion's ability page arrive.
+function refreshBuilder(champId) {
+  if (!BUILDER.ready || _activeAppTab !== "builder" || (champId && champId !== BUILDER.champ)) return;
+  if (!champId) loadBuilderPatch();
+  if (champId && document.getElementById("builderResults")) renderBuilderResults();
+  else renderBuilder();
+}
+
+function askBuilderChampion() {
+  const id = BUILDER.champ, c = builderChamp();
+  if (!id) return;
+  loadChampionFile(id).then(() => refreshBuilder(id));
+  if (!c) return;
+  requestLiveWiki("champion", id, c.name);
+  if (!WIKI_STATE.champDetailCache[id]) {
+    fetch(`https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/data/en_US/champion/${id}.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!json || !json.data || !json.data[id]) return;
+        WIKI_STATE.champDetailCache[id] = json.data[id];
+        refreshBuilder(id);
+      })
+      .catch(() => {}); // only the ability icons are missing then
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Changes
+// ---------------------------------------------------------------------------
+// "" is a build for any champion. Items and runes stay when the champion changes.
+function pickBuilderChampion(id) {
+  const changed = id !== BUILDER.champ;
+  Object.assign(BUILDER, { champ: id, any: !id, picking: false, search: "", note: "" });
+  if (changed) Object.assign(BUILDER, { saving: false, saveName: "" });
+  saveBuilder();
+  askBuilderChampion();
+  renderBuilder();
+}
+
+function openBuilderPicker(on) {
+  BUILDER.picking = on;
+  BUILDER.search = "";
+  renderBuilder();
+  const box = document.getElementById("builderChampSearch");
+  if (on && box) box.focus();
+}
+
+function setBuilderLevel(v) {
+  BUILDER.level = clampNumber(v, 1, builderMaxLevel(), 18);
+  saveBuilder();
+  renderBuilderResults();
+}
+
+function setBuilderRole(role) {
+  const before = BUILDER.role;
+  BUILDER.role = role;
+  BUILDER.note = "";
+  BUILDER.level = role === "top" && BUILDER.level === 18 ? 20 : Math.min(BUILDER.level, builderMaxLevel());
+  BUILDER.builds.forEach((b) => {
+    if (role === "bot") {
+      const i = b.findIndex((id, n) => n < 6 && builderIsBoots(id));
+      if (i >= 0) { b[BUILDER_BOOT_SLOT] = b[i]; b[i] = null; }
+    } else if (before === "bot" && b[BUILDER_BOOT_SLOT]) {
+      const free = b.slice(0, 6).indexOf(null);
+      if (free >= 0) b[free] = b[BUILDER_BOOT_SLOT];
+      else BUILDER.note = "There was no free slot for the boots.";
+      b[BUILDER_BOOT_SLOT] = null;
+    }
+  });
+  saveBuilder();
+  renderBuilder();
+}
+
+function builderIsBoots(id) {
+  const it = builderItem(id);
+  return !!it && it.shopCategory === "boots";
+}
+
+function addBuilderItem(id) {
+  const b = BUILDER.builds[BUILDER.open], it = builderItem(id);
+  if (!it) return;
+  const problem = builderItemProblem(it, b.map(builderItem));
+  const slot = BUILDER.role === "bot" && builderIsBoots(id) ? BUILDER_BOOT_SLOT : b.slice(0, 6).findIndex((x) => !x);
+  BUILDER.note = problem || (slot < 0 ? "All six slots are full. Click an item above to take it out." : "");
+  if (!BUILDER.note) b[slot] = String(id);
+  saveBuilder();
+  renderBuilderResults();
+}
+
+function removeBuilderItem(slot) {
+  BUILDER.builds[BUILDER.open][slot] = null;
+  BUILDER.note = "";
+  saveBuilder();
+  renderBuilderResults();
+}
+
+function clearBuilderItems() {
+  BUILDER.builds[BUILDER.open] = new Array(7).fill(null);
+  BUILDER.note = "";
+  saveBuilder();
+  renderBuilderResults();
+}
+
+function openBuilderBuild(i) {
+  BUILDER.open = i;
+  BUILDER.note = "";
+  saveBuilder();
+  renderBuilderResults();
+}
+
+function copyBuilderBuild(from = BUILDER.open) {
+  BUILDER.builds[1 - from] = BUILDER.builds[from].slice();
+  BUILDER.runes[1 - from] = cleanBuilderRunes(BUILDER.runes[from]);
+  openBuilderBuild(1 - from);
+}
+
+function setBuilderStacks(on) {
+  BUILDER.stacks = on;
+  saveBuilder();
+  renderBuilderResults();
+}
+
+function setBuilderTarget(key, value) {
+  BUILDER.target[key] = clampNumber(value, key === "hp" ? 1 : 0, key === "hp" ? 30000 : 2000, BUILDER.target[key]);
+  saveBuilder();
+  renderBuilderResults();
+}
+
+// ---------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------
+function builderItemsOf(build) {
+  return build.map((id) => builderItem(builderOwnBoots(id)));
+}
+
+function builderStatsOf(build, runes = builderRunes()) {
+  const r = computeBuild(builderChamp(), _championFiles[BUILDER.champ] || null, builderItemsOf(build), {
+    level: BUILDER.level, role: BUILDER.role, fullStacks: BUILDER.stacks, allItems: WIKI_STATE.allItems, runes: builderRuneList(runes), minutes: BUILDER.minutes,
+  });
+  r.gold = build.reduce((n, id) => n + ((builderItem(id) && builderItem(id).gold.total) || 0), 0); // the quest's boots cost nothing more
+  return r;
+}
+
+const builderChampIcon = (id) => !id ? `${CDRAGON_PLUGINS}/rcp-be-lol-game-data/global/default/v1/champion-icons/-1.png` : `https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/champion/${id}.png`;
+
+function renderBuilder() {
+  const root = document.getElementById("builderRoot");
+  if (!root) return;
+  const c = builderChamp();
+  if (!WIKI_STATE.champions.length || (!WIKI_STATE.items.length && !WIKI_STATE.itemsFailed)) {
+    root.innerHTML = '<div class="bd-empty">Loading champions and items...</div>';
+    return;
+  }
+  if (WIKI_STATE.itemsFailed || !WIKI_STATE.champions[0].stats) { // the saved list has names only
+    root.innerHTML = '<div class="bd-empty">The Builder needs Riot\'s champion and item data, and it could not be loaded.<button type="button" class="bd-btn" onclick="retryBuilder()">Try again</button></div>';
+    return;
+  }
+  if (!c || BUILDER.picking) {
+    root.innerHTML = `
+      <div class="bd-pick-head">
+        <h2>Choose a champion</h2>
+        <input type="search" id="builderChampSearch" class="bd-search" placeholder="Search champions" aria-label="Search champions" value="${escapeHtml(BUILDER.search)}" oninput="BUILDER.search=this.value;renderBuilderChampions()" onkeydown="if(event.key==='Enter'){const b=document.querySelector('#builderChampions button');if(b)b.click()}">
+        ${c ? '<button type="button" class="bd-btn" onclick="openBuilderPicker(false)">Back</button>' : ""}
+      </div>
+      ${savedBuilds().length ? `<details class="bd-saved-list" ${(BUILDER.listOpen === undefined ? !c : BUILDER.listOpen) ? "open" : ""} ontoggle="BUILDER.listOpen=this.open"><summary>Saved builds (${savedBuilds().length})</summary>${savedBuildsHtml()}</details>` : ""}
+      <div class="bd-champions" id="builderChampions"></div>`;
+    renderBuilderChampions();
+    return;
+  }
+  root.innerHTML = `
+    <div class="bd-top">
+      <button type="button" class="bd-champ" onclick="openBuilderPicker(true)" title="Choose another champion">
+        <img src="${builderChampIcon(c.id)}" alt="" width="64" height="64">
+        <span><b>${escapeHtml(c.name)}</b><small>${c.any ? "Choose a champion" : "Change champion"}</small></span>
+      </button>
+      <label class="bd-level"><span>Level <b id="builderLevel">${BUILDER.level}</b></span>
+        <input type="range" min="1" max="${builderMaxLevel()}" value="${BUILDER.level}" oninput="setBuilderLevel(this.value)"></label>
+      <div class="bd-role"><span>Role quest</span>
+        <div class="bd-seg" role="group" aria-label="Role quest">${Object.keys(BUILDER_ROLES).map((r) => `<button type="button" class="${r === BUILDER.role ? "active" : ""}" aria-pressed="${r === BUILDER.role}" title="${BUILDER_ROLES[r].text}" onclick="setBuilderRole('${r}')">${BUILDER_ROLES[r].label}</button>`).join("")}</div>
+      </div>
+      <label class="bd-check" title="Items and runes that grow, at their most: Rod of Ages, Mejai's, Manamune as Muramana, Legend runes, Conqueror">
+        <input type="checkbox" ${BUILDER.stacks ? "checked" : ""} onchange="setBuilderStacks(this.checked)"> Full stacks</label>
+    </div>
+    <div class="bd-cols">
+      <div class="bd-left">
+        <div id="builderBuild"></div>
+        <div class="bd-shop">
+          <div class="bd-shop-bar">
+            <div class="bd-seg" role="group" aria-label="Kind of items">${BUILDER_KINDS.map(([id, label]) => `<button type="button" data-kind="${id}" onclick="setBuilderKind('${id}')">${label}</button>`).join("")}</div>
+            <input type="search" class="bd-search" placeholder="Search items" aria-label="Search items" value="${escapeHtml(BUILDER.search)}" oninput="BUILDER.search=this.value;renderBuilderShop()">
+          </div>
+          <div class="bd-filters">${BUILDER_STAT_FILTERS.map(([id, label, icon]) => `<button type="button" data-stat="${id}" title="${label}" aria-label="${label}" onclick="toggleBuilderStat('${id}')">${STAT_ICONS[icon]}</button>`).join("")}</div>
+          <div class="bd-items" id="builderShop"></div>
+        </div>
+      </div>
+      <div class="bd-right" id="builderResults"></div>
+    </div>`;
+  renderBuilderShop();
+  renderBuilderResults();
+}
+
+function retryBuilder() {
+  WIKI_STATE.itemsFailed = false;
+  WIKI_STATE.champions = [];
+  loadWikiChampionsDirect();
+  loadWikiItemsDirect();
+  renderBuilder();
+}
+
+function renderBuilderChampions() {
+  const box = document.getElementById("builderChampions");
+  if (!box) return;
+  const want = tierPlainName(BUILDER.search);
+  const list = WIKI_STATE.champions.filter((c) => tierPlainName(c.name).includes(want) || tierPlainName(c.id).includes(want)).sort((a, b) => a.name.localeCompare(b.name));
+  const any = want ? "" : `<button type="button" class="is-any" onclick="pickBuilderChampion('')" title="Items and runes only, to save and use on any champion"><img src="${builderChampIcon("")}" alt="" width="60" height="60"><span>Any champion</span></button>`;
+  box.innerHTML = any + list.map((c) => `<button type="button" onclick="pickBuilderChampion('${c.id}')"><img src="${builderChampIcon(c.id)}" alt="" width="60" height="60" loading="lazy"><span>${escapeHtml(c.name)}</span></button>`).join("") || '<p class="bd-none">No champion has this name.</p>';
+}
+
+function setBuilderKind(kind) {
+  BUILDER.kind = kind;
+  renderBuilderShop();
+}
+
+function toggleBuilderStat(id) {
+  BUILDER.stats = BUILDER.stats.includes(id) ? BUILDER.stats.filter((x) => x !== id) : [...BUILDER.stats, id];
+  renderBuilderShop();
+}
+
+function builderShopItems() {
+  const questBoots = Object.values(builderLinks().boots), want = tierPlainName(BUILDER.search);
+  const kinds = { finished: ["legendary"], boots: ["boots"], parts: ["basic", "epic"], starter: ["starter"] }[BUILDER.kind];
+  return WIKI_STATE.items.filter((it) => {
+    if (it.shopCategory === "consumable" || questBoots.includes(it.id)) return false;
+    if (want) return tierPlainName(builderPlain(it.name)).includes(want); // a name is looked for in every kind
+    if (!kinds.includes(it.shopCategory)) return false;
+    const sums = builderItemStats(it).sums;
+    return BUILDER.stats.every((id) => BUILDER_STAT_FILTERS.find((f) => f[0] === id)[3].some((k) => sums[k]));
+  }).sort((a, b) => (BUILDER.kind === "finished" ? b.gold.total - a.gold.total : a.gold.total - b.gold.total) || a.name.localeCompare(b.name));
+}
+
+function renderBuilderShop() {
+  const box = document.getElementById("builderShop");
+  if (!box) return;
+  document.querySelectorAll("[data-kind]").forEach((b) => b.classList.toggle("active", b.dataset.kind === BUILDER.kind && !BUILDER.search));
+  document.querySelectorAll(".bd-filters [data-stat]").forEach((b) => {
+    b.classList.toggle("active", BUILDER.stats.includes(b.dataset.stat));
+    b.setAttribute("aria-pressed", String(BUILDER.stats.includes(b.dataset.stat)));
+  });
+  box.innerHTML = builderShopItems().map((it) => `<button type="button" data-item-tip="${it.id}" aria-label="${escapeHtml(builderPlain(it.name))}" onclick="addBuilderItem('${it.id}')"><img src="${lolItemIconUrl(it.id)}" alt="" width="42" height="42" loading="lazy"><span>${it.gold.total}</span></button>`).join("") || '<p class="bd-none">No item matches.</p>';
+}
+
+function builderSlotHtml(build, i) {
+  const id = builderOwnBoots(build[i]);
+  if (!id) return `<span class="bd-slot${i === BUILDER_BOOT_SLOT ? " is-boots" : ""}" title="${i === BUILDER_BOOT_SLOT ? "Boots slot of the ADC quest" : "Empty slot"}"></span>`;
+  const full = BUILDER.stacks && builderLinks().full[id] ? builderLinks().full[id].id : id;
+  return `<button type="button" class="bd-slot${i === BUILDER_BOOT_SLOT ? " is-boots" : ""}" data-item-tip="${full}" aria-label="Remove ${escapeHtml(builderPlain(lolItemName(full)))}" onclick="removeBuilderItem(${i})"><img src="${lolItemIconUrl(full)}" alt="" width="48" height="48"></button>`;
+}
+
+const builderNum = (n, digits = 0) => (Math.round(n * 10 ** digits) / 10 ** digits).toLocaleString("en-US", { maximumFractionDigits: digits });
+
+// [icon, label, key of the result, decimals, unit, bonus key]
+const BUILDER_ROWS = [
+  ["Attack", [["ad", "Attack Damage", "ad", 0, "", "bonusAd"], ["as", "Attack Speed", "attackSpeed", 3], ["crit", "Critical Chance", "crit", 0, "%"], ["crit", "Critical Damage", "critDamage", 0, "%"], ["lethality", "Lethality", "lethality", 0], ["lethality", "Armor Penetration", "armorPen", 0, "%"], ["range", "Attack Range", "range", 0]]],
+  ["Abilities", [["ap", "Ability Power", "ap", 0], ["haste", "Ability Haste", "haste", 0], ["haste", "Shorter Cooldowns", "cooldownCut", 1, "%"], ["haste", "Q, W, E Haste on top", "basicHaste", 0], ["haste", "Ultimate Haste on top", "ultHaste", 0], ["mpen", "Magic Penetration", "magicPen", 0], ["mpen", "Magic Penetration %", "magicPenPct", 0, "%"], ["mana", "Mana", "mana", 0, "", "bonusMana"], ["manaregen", "Mana per 5 s", "manaRegen", 1]]],
+  ["Defense", [["health", "Health", "hp", 0, "", "bonusHp"], ["armor", "Armor", "armor", 0, "", "bonusArmor"], ["mr", "Magic Resist", "mr", 0, "", "bonusMr"], ["hpregen", "Health per 5 s", "hpRegen", 1], ["armor", "Health vs physical", "physicalHp", 0], ["mr", "Health vs magic", "magicHp", 0]]],
+  ["Other", [["move", "Move Speed", "ms", 0], ["lifesteal", "Life Steal", "lifesteal", 1, "%"], ["omnivamp", "Omnivamp", "omnivamp", 1, "%"], ["health", "Heal and Shield Power", "healPower", 0, "%"], ["mr", "Tenacity", "tenacity", 0, "%"]]],
+];
+// Without a champion: what the items and runes add
+const BUILDER_ANY_ROWS = [
+  ["Attack", [["ad", "Attack Damage", "bonusAd", 0], ["ad", "Adaptive Force", "adaptive", 0], ["as", "Attack Speed", "addedAs", 0, "%"], ["crit", "Critical Chance", "crit", 0, "%"], ["crit", "Critical Damage", "addedCritDamage", 0, "%"], ["lethality", "Lethality", "lethality", 0], ["lethality", "Armor Penetration", "armorPen", 0, "%"]]],
+  ["Abilities", [["ap", "Ability Power", "ap", 0], ...BUILDER_ROWS[1][1].slice(1, -2), ["mana", "Mana", "bonusMana", 0], ["manaregen", "Base Mana Regen", "addedManaRegen", 0, "%"]]],
+  ["Defense", [["health", "Health", "bonusHp", 0], ["armor", "Armor", "bonusArmor", 0], ["mr", "Magic Resist", "bonusMr", 0], ["hpregen", "Base Health Regen", "addedHpRegen", 0, "%"]]],
+  ["Other", [["move", "Move Speed", "addedMs", 0], ["move", "Move Speed %", "addedMsPct", 1, "%"], ...BUILDER_ROWS[3][1].slice(1)]],
+];
+const BUILDER_ALWAYS = ["ad", "attackSpeed", "ap", "haste", "hp", "armor", "mr", "ms", "range", "physicalHp", "magicHp", "hpRegen"];
+
+function builderRowShown(key, r, any) {
+  if (key === "critDamage") return !!r.crit;
+  return (any ? ["bonusAd", "ap", "bonusHp"] : BUILDER_ALWAYS).includes(key) || Math.abs(r[key]) > 0.001;
+}
+
+function builderStatsHtml(r) {
+  const any = builderChamp().any;
+  const boxes = (any ? BUILDER_ANY_ROWS : BUILDER_ROWS).map(([title, rows]) => {
+    const shown = rows.filter((row) => builderRowShown(row[2], r, any));
+    return !shown.length ? "" : `<section><h3>${title}</h3>${shown.map(([icon, label, key, digits, unit, bonus]) => `
+      <div class="bd-stat"><span>${STAT_ICONS[icon]}${label}</span>
+        <b>${any && r[key] > 0 ? "+" : ""}${builderNum(r[key], digits)}${unit || ""}${bonus && Math.abs(r[bonus]) >= 0.5 ? `<small title="From items, runes, quest and passives">${r[bonus] < 0 ? "\u2212" : "+"}${builderNum(Math.abs(r[bonus]))}</small>` : ""}</b></div>`).join("")}</section>`;
+  });
+  return `<div class="bd-stats"><div>${boxes[0]}${boxes[2]}</div><div>${boxes[1]}${boxes[3]}</div></div>
+    ${any ? "" : `<div class="bd-dps"><span>Basic attack damage per second on a target with ${BUILDER.target.armor} armor</span><b>${builderNum(r.dpsRaw * damageTaken("physical", r, BUILDER.target))}</b></div>`}
+    ${builderNotesHtml(r)}`;
+}
+
+function builderNotesHtml(r) {
+  const c = builderChamp();
+  const byItem = new Map();
+  const byChampion = c.any ? r.notCounted.filter(({ item, name }) => (BUILDER_PASSIVES[item.id] || {}).base && BUILDER_PASSIVES[item.id].counted.includes(name)) : [];
+  r.notCounted.filter((x) => !byChampion.includes(x)).forEach(({ item, name }) => byItem.set(item.id, { item, names: [...((byItem.get(item.id) || {}).names || []), name] }));
+  const lines = [];
+  const file = _championFiles[c.id], old = file && BUILDER_PASSIVE_READERS[c.id] && !file.passive;
+  if (c.any) lines.push("This is what the items and runes add to any champion. Choose a champion to see its full stats and ability damage.");
+  else if (!file) lines.push("Attack damage per level and the attack speed ratio are still missing: the game's champion file has not loaded.");
+  if (r.championPassive) lines.push(`${escapeHtml(c.name)}'s passive, ${escapeHtml(r.championPassive)}, is counted.${old ? ` Its numbers are from patch ${toOfficialLeaguePatch(BUILDER_SAVED_NUMBERS.patch)}: the current file does not have them where the app looks.` : ""}`);
+  else if (!c.any) lines.push(`${escapeHtml(c.name)}'s passive is not counted.`);
+  if (r.fixedAttackSpeed) lines.push(`Items do not change ${escapeHtml(c.name)}'s attack speed.`);
+  if (byChampion.length) lines.push(`Counted once there is a champion: ${byChampion.map(({ item, name }) => `<span data-item-tip="${item.id}">${escapeHtml(builderPlain(item.name))}</span> (${escapeHtml(name)})`).join("; ")}.`);
+  if (byItem.size) lines.push(`Not counted from items: ${Array.from(byItem.values()).map(({ item, names }) => `<span data-item-tip="${item.id}">${escapeHtml(builderPlain(item.name))}</span> (${names.map((n) => escapeHtml(n)).join(", ")})`).join("; ")}.`);
+  const runes = [...r.runesCounted, ...r.runesNotCounted].length;
+  if (runes) lines.push(r.runesNotCounted.length ? `${r.runesCounted.length} of ${runes} runes are in these numbers: the Runes tab says which.` : "All the chosen runes are in these numbers.");
+  lines.push(builderPatchText());
+  return `<div class="bd-notes">${lines.map((l) => `<p>${l}</p>`).join("")}</div>`;
+}
+
+// Where the numbers are from, and what could not be brought up to date.
+function builderPatchText() {
+  const now = gamePatchOf(WIKI_STATE.patch), n = BUILDER_NUMBERS;
+  const names = (ids) => ids.filter((id) => builderItem(id) && id !== "1206").map((id) => escapeHtml(builderPlain(builderItem(id).name))).join(", ");
+  if (n.patch !== now) return n.loading ? "Reading the numbers of this patch from the game's files..." : `Stats are from patch ${toOfficialLeaguePatch(now)}. The numbers of a few passives are still from patch ${toOfficialLeaguePatch(n.patch)}: the game's newer files could not be loaded.`;
+  return `Numbers of patch ${toOfficialLeaguePatch(now)}, from Riot's Data Dragon and the game's own files.${names(n.missing) ? ` Only the passives of ${names(n.missing)} are from patch ${toOfficialLeaguePatch(BUILDER_SAVED_NUMBERS.patch)}.` : ""}`;
+}
+
+function builderAbilitiesHtml(r) {
+  const id = BUILDER.champ, t = BUILDER.target;
+  const input = (key, label, icon) => `<label title="${label}">${STAT_ICONS[icon]}<input type="number" min="0" value="${t[key]}" aria-label="Target's ${label}" onchange="setBuilderTarget('${key}', this.value)"></label>`;
+  const spells = (WIKI_STATE.champDetailCache[id] || {}).spells || [];
+  const live = liveWikiEntry("champion", id);
+  const groups = new Map();
+  abilityRows(getChampionSkillsData(id), r, t).forEach((row) => {
+    const k = row.key + row.name;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(row);
+  });
+  const value = (row) => {
+    if (!row.damage) return `<td colspan="6" class="bd-formula">${escapeHtml(row.formula)}</td>`;
+    if (row.damage.length > 6) return `<td colspan="6">${builderNum(row.damage[Math.min(BUILDER.level, row.damage.length) - 1])} <small>at level ${BUILDER.level}</small></td>`;
+    const last = row.damage.length - 1;
+    return row.damage.map((n, i) => `<td${i === last ? ` colspan="${6 - last}"` : ""}>${builderNum(n)}</td>`).join("");
+  };
+  const cards = Array.from(groups.values()).map((rows) => {
+    const img = spells["QWER".indexOf(rows[0].key)];
+    return `<section class="bd-spell"><h3>${img && img.image ? `<img src="https://ddragon.leagueoflegends.com/cdn/${WIKI_STATE.patch}/img/spell/${img.image.full}" alt="" width="30" height="30">` : ""}<kbd>${rows[0].key}</kbd>${escapeHtml(rows[0].name)}</h3>
+      <table>${rows.map((row) => `<tr class="${row.type ? "is-" + row.type : ""}" title="${escapeHtml(row.formula)}"><th scope="row">${escapeHtml(row.label)}${row.damage && !row.type ? " <small>before resistances</small>" : ""}</th>${value(row)}</tr>`).join("")}</table></section>`;
+  }).join("");
+  const loading = live && live.status === "loading";
+  const source = liveWikiData("champion", id) ? "" : loading ? '<p>Loading the current numbers from the official wiki...</p>' : cards ? "<p>These are saved ability numbers from patch 25.15: the official wiki could not be reached.</p>" : "";
+  return `<div class="bd-target"><b>Target</b>${input("hp", "Health", "health")}${input("armor", "Armor", "armor")}${input("mr", "Magic Resist", "mr")}</div>
+    ${loading ? "" : cards || '<p class="bd-none">The wiki lists no damage per rank for these abilities.</p>'}
+    <div class="bd-notes">${source}<p>Damage of each rank on a target at full health, after its resistances and your penetration. Point at a line for its formula. Item and passive damage is not added.</p></div>`;
+}
+
+function renderBuilderResults() {
+  const box = document.getElementById("builderResults"), top = document.getElementById("builderBuild");
+  if (!box || !top || !builderChamp()) return;
+  const anyChampion = builderChamp().any;
+  const build = BUILDER.builds[BUILDER.open], results = BUILDER.builds.map((b, i) => builderStatsOf(b, BUILDER.runes[i])), r = results[BUILDER.open];
+  const level = document.getElementById("builderLevel");
+  if (level) level.textContent = BUILDER.level;
+  const slots = BUILDER.role === "bot" ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5];
+  const any = build.some(Boolean) || builderRuneIds(builderRunes()).length;
+  top.innerHTML = `
+    <div class="bd-build">
+      <div class="bd-build-bar">
+        <div class="bd-seg" role="group" aria-label="Build">${[0, 1].map((i) => `<button type="button" class="${i === BUILDER.open ? "active" : ""}" aria-pressed="${i === BUILDER.open}" onclick="openBuilderBuild(${i})">Build ${i + 1}</button>`).join("")}</div>
+        <span class="bd-gold">${STAT_ICONS.gold}${builderNum(r.gold)}</span>
+        <span class="bd-actions">
+          ${anyChampion ? "" : `<button type="button" class="bd-btn" id="builderPopular" aria-haspopup="dialog" onclick="askPopularBuild()">Popular builds</button>`}
+          ${any ? `<button type="button" class="bd-btn" onclick="copyBuilderBuild()" title="Copy these items and runes to the other build, then change one and compare">Copy to build ${2 - BUILDER.open}</button><button type="button" class="bd-btn" onclick="clearBuilderItems()">Clear items</button>
+          <button type="button" class="bd-btn is-main" onclick="openBuilderSave(true)">Save</button>
+          <button type="button" class="bd-btn is-main" onclick="importBuilderBuild(currentBuilderBuild(''))" title="Send the runes and items to the League client" ${BUILDER.importing ? "disabled" : ""}>${BUILDER.importing ? "Importing..." : "Import to League"}</button>` : ""}
+        </span>
+      </div>
+      ${BUILDER.saving && any ? `<form class="bd-save" onsubmit="event.preventDefault();saveBuilderBuild()"><input type="text" id="builderSaveName" class="bd-search" maxlength="40" aria-label="Name of the build" value="${escapeHtml(BUILDER.saveName)}" oninput="BUILDER.saveName=this.value"><button type="submit" class="bd-btn is-main">Save build</button><button type="button" class="bd-btn" onclick="openBuilderSave(false)">Cancel</button></form>` : ""}
+      <div class="bd-slots">${slots.map((i) => builderSlotHtml(build, i)).join("")}</div>
+      <p class="bd-note" role="status">${escapeHtml(BUILDER.note)}</p>
+    </div>`;
+  const tabs = tabbed("builder", [["stats", "Stats", builderStatsHtml(r)], ["abilities", "Ability damage", anyChampion ? "" : builderAbilitiesHtml(r)], ["runes", "Runes", builderRunesHtml(r)], ["compare", "Compare", builderCompareHtml(results)], ["saved", `Saved (${savedBuilds().length})`, savedBuildsHtml()]]);
+  box.innerHTML = `${tabs.bar}${tabs.panes}`;
 }
 
 </script>
@@ -48329,6 +50180,7 @@ function processChampionsData(dataObj) {
   const badge = document.getElementById('wikiChampCountBadge');
   if (badge) badge.innerText = list.length + ' Champions';
   filterAndRenderChampions();
+  if (typeof refreshBuilder === 'function') refreshBuilder();
 }
 
 const WIKI_ROLE_ICONS = {
@@ -48775,6 +50627,17 @@ function refreshWikiLanes() {
   if (WIKI_STATE.champions.length) filterAndRenderChampions();
 }
 
+// Data Dragon writes 0 for every champion's attack damage per level: the game's own file has it.
+function adPerLevelText(c) {
+  const file = _championFiles[c.id];
+  if (file) return `(+${file.adPerLevel})`;
+  loadChampionFile(c.id).then((f) => {
+    const el = document.getElementById('wikiAdPerLevel');
+    if (f && el && WIKI_STATE.activeChampModalId === c.id) el.textContent = `(+${f.adPerLevel})`;
+  });
+  return c.stats && c.stats.attackdamageperlevel ? `(+${c.stats.attackdamageperlevel})` : '';
+}
+
 function renderChampionDetailModal(c) {
   const body = document.getElementById('wikiChampDetailContent');
   if (!body) return;
@@ -48868,7 +50731,7 @@ function renderChampionDetailModal(c) {
             </div>
             <div class="wiki-stat-cell">
               <span class="st-label">${STAT_ICONS.ad} Attack Damage</span>
-              <span class="st-val">${st.attackdamage || 0} <small class="st-grow">(+${st.attackdamageperlevel || 0})</small></span>
+              <span class="st-val">${st.attackdamage || 0} <small class="st-grow" id="wikiAdPerLevel">${adPerLevelText(c)}</small></span>
             </div>
             <div class="wiki-stat-cell">
               <span class="st-label">${STAT_ICONS.armor} Armor</span>
@@ -49279,6 +51142,7 @@ function processItemsData(dataObj) {
   });
   renderLolShop();
   refreshItemHover();
+  if (typeof refreshBuilder === 'function') refreshBuilder();
 }
 
 // ==========================================================================

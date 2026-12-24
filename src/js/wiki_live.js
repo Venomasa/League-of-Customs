@@ -69,7 +69,10 @@ function handleLiveWikiPage(msg) {
   e.patch = msg.patch || "";
   e.data = data;
   e.history = history;
-  if (msg.kind === "champion") refreshWikiSpells(msg.id);
+  if (msg.kind === "champion") {
+    refreshWikiSpells(msg.id);
+    if (typeof refreshBuilder === "function") refreshBuilder(msg.id);
+  }
   else if (msg.kind === "history") refreshPatchHistory(msg.kind, msg.id);
   else if (String(LOL_SHOP_STATE.selectedItemId) === String(msg.id)) renderShopRightPane();
 }

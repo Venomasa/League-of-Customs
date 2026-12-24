@@ -12,7 +12,7 @@ No ads. No paid features.
 [![Downloads](https://img.shields.io/github/downloads/Venomasa/League-of-Customs/total?style=flat-square&color=0ac8b9&labelColor=0a1428)](https://github.com/Venomasa/League-of-Customs/releases)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%2F%2011-c8aa6e?style=flat-square&labelColor=0a1428)
 
-### [Download the installer](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-Setup-v0.9.2.exe) &nbsp;·&nbsp; [Portable ZIP](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-v0.9.2-Portable.zip)
+### [Download the installer](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.3/LeagueOfCustoms-Setup-v0.9.3.exe) &nbsp;·&nbsp; [Portable ZIP](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.3/LeagueOfCustoms-v0.9.3-Portable.zip)
 
 [Features](#features) · [Install](#install) · [Getting started](#getting-started) · [Data sources](#data-sources) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md)
 
@@ -62,6 +62,16 @@ The overlay shows only what is known before the game starts. It does not track c
 </tr>
 </table>
 
+### Builder
+
+- **Put a build together** for a champion, or for any champion: items, runes, and level, with its full stats and ability damage.
+- **Popular builds:** several item paths, rune pages, and boots for each lane, with their games and win rates.
+- **Compare two builds** side by side, save the ones you like, and import them to League.
+
+<div align="center">
+<img src="docs/screenshots/builder.jpg" alt="The Builder comparing two builds" width="100%">
+</div>
+
 ### Custom games
 
 - **Make teams** for 5v5, 1v1, or ARAM from your lobby, the chat, or a list of names.
@@ -76,8 +86,8 @@ The overlay shows only what is known before the game starts. It does not track c
 
 | Version | Download |
 |---|---|
-| **Installer** (recommended) | [LeagueOfCustoms-Setup-v0.9.2.exe](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-Setup-v0.9.2.exe) |
-| **Portable** | [LeagueOfCustoms-v0.9.2-Portable.zip](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-v0.9.2-Portable.zip), extract it anywhere and run `LeagueOfCustoms.exe` |
+| **Installer** (recommended) | [LeagueOfCustoms-Setup-v0.9.3.exe](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.3/LeagueOfCustoms-Setup-v0.9.3.exe) |
+| **Portable** | [LeagueOfCustoms-v0.9.3-Portable.zip](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.3/LeagueOfCustoms-v0.9.3-Portable.zip), extract it anywhere and run `LeagueOfCustoms.exe` |
 
 You need Windows 10 or 11 with the [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/), which is usually already installed.
 
@@ -107,6 +117,7 @@ Both can be changed in Settings. The app can also wait next to the clock, open b
 | Riot Games API | Profiles, ranks, mastery, and match history |
 | League client on your PC | Lobby, your own games, and importing builds |
 | [OP.GG](https://www.op.gg) | Builds, matchups, and the tier list. Also profiles when Riot does not answer |
+| Riot Data Dragon and [CommunityDragon](https://communitydragon.org) | Champions, items, and runes of the current patch, and the Builder's numbers |
 | [League of Legends Wiki](https://wiki.leagueoflegends.com) (CC BY-SA) | Ability numbers |
 | [Leaguepedia](https://lol.fandom.com) (CC BY-SA 3.0) | Professional games |
 
