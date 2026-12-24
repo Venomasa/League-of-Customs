@@ -1,5 +1,5 @@
 // Single source of truth for the app version shown in the UI (keep in sync with AssemblyVersion).
-const APP_VERSION = "v0.9.1";
+const APP_VERSION = "v0.9.2";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -183,12 +183,6 @@ if (window.chrome && window.chrome.webview) {
         handleMatchTimeline(data);
       } else if (data && data.matchPageType) {
         handleMatchPage(data);
-      } else if (
-        data &&
-        (data.moreMatchesType === "opgg" ||
-          data.moreMatchesType === "riot_proxy")
-      ) {
-        handleMoreMatchesResult(data);
       } else if (data && data.syncType === "live-data-sync") {
         handleLiveDataSyncResult(data);
       } else if (data && data.clipboardType === "clipboard-text") {

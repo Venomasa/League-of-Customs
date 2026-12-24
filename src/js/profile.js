@@ -203,6 +203,11 @@ function handleProfileResult(data, fromCache = false) {
 
     showToast(data.error);
     _failedSearch = profileInputs();
+    if (olderGamesFor) {
+      olderGamesFor = "";
+      matchesBusy = false;
+      refreshLoadMoreButtons();
+    }
 
     return;
   }
@@ -284,6 +289,7 @@ function handleProfileResult(data, fromCache = false) {
   renderProfileStats();
 
   showToast(`Profile loaded: ${data.gameName}`);
+  onOlderGamesProfile(); // last: its message replaces the one above
 }
 
 var currentProfileData = null; // the profile on screen
@@ -565,6 +571,34 @@ function matchTimeAgo(m) {
   return min < 1440 ? `${Math.floor(min / 60)}h ago` : `${Math.floor(min / 1440)}d ago`;
 }
 
+// OP.GG gives the last 20 games of a player and no older ones, and a profile comes from there only when Riot did not
+// answer. More games means asking Riot again: olderGamesFor is the player that was asked for.
+let olderGamesFor = "";
+
+function profileKey(p) {
+  return p ? `${p.gameName}|${p.tagLine}|${p.region}`.toLowerCase() : "";
+}
+
+function askRiotForOlderGames() {
+  const p = currentProfileData;
+  if (matchesBusy) return;
+  olderGamesFor = profileKey(p);
+  matchesBusy = true;
+  refreshLoadMoreButtons();
+  document.getElementById("profNameInput").value = p.gameName;
+  document.getElementById("profTagInput").value = p.tagLine;
+  document.getElementById("profRegionSelect").value = String(p.region).toLowerCase();
+  searchProfile(true);
+}
+
+function onOlderGamesProfile() {
+  const wanted = olderGamesFor && olderGamesFor === profileKey(currentProfileData);
+  olderGamesFor = "";
+  if (!wanted) return;
+  if (isRiotProxyProfile()) loadMoreMatches(true);
+  else showToast("Riot does not answer right now. OP.GG only has the last 20 games.");
+}
+
 function loadMoreMatches(forceFetchMore, isSilentAuto = false) {
   // Games that are loaded but not shown yet come first.
   if (!forceFetchMore && visibleMatchesCount < filteredMatches().length) {
@@ -575,6 +609,7 @@ function loadMoreMatches(forceFetchMore, isSilentAuto = false) {
 
   if (!window.chrome || !window.chrome.webview || !currentProfileData || riotHistoryDone) return;
   if (isSilentAuto && matchesBusy) return;
+  if (!isRiotProxyProfile()) return isSilentAuto ? undefined : askRiotForOlderGames();
 
   if (isSilentAuto) {
     isAutoFetchingMatches = true;
@@ -589,42 +624,8 @@ function loadMoreMatches(forceFetchMore, isSilentAuto = false) {
     refreshLoadMoreButtons();
   }
 
-  if (isRiotProxyProfile()) {
-    const request = `${currentProfileData.region}|${currentProfileData.puuid}|${riotMatchCursor}`;
-    askForPage("get-match-page:" + request, request);
-    return;
-  }
-
-  // OP.GG profile: page by OP.GG's own dates. No puuid, so it never mixes in Riot-format games.
-  const oldest = allLoadedMatches[allLoadedMatches.length - 1];
-  const endedAt = oldest ? oldest.createdAt || "" : "";
-  askForPage(
-    `get-more-matches:${currentProfileData.gameName}|${currentProfileData.tagLine}|${currentProfileData.region}|${endedAt}||${allLoadedMatches.length}`,
-  );
-}
-
-// Next page of an OP.GG profile.
-function handleMoreMatchesResult(data) {
-  pageRequest = "";
-  const wasSilent = isAutoFetchingMatches;
-  isAutoFetchingMatches = false;
-  matchesBusy = false;
-  hideStatsAutoIndicator();
-
-  if (data.error) {
-    refreshLoadMoreButtons();
-    if (!wasSilent) showToast("Could not load more games: " + data.error);
-    return;
-  }
-
-  const added = mergeLoadedMatches(data.matches);
-  if (!added) riotHistoryDone = true;
-  if (!wasSilent) visibleMatchesCount += added;
-  renderMatchCards();
-  renderProfileStats();
-  if (!wasSilent) {
-    showToast(added ? `Loaded ${added} more games (${allLoadedMatches.length} total).` : "No older games could be loaded for this player.");
-  }
+  const request = `${currentProfileData.region}|${currentProfileData.puuid}|${riotMatchCursor}`;
+  askForPage("get-match-page:" + request, request);
 }
 
 /* ==========================================

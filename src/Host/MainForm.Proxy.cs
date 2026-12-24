@@ -214,43 +214,6 @@ namespace LoLRandomizer
             return null;
         }
 
-        public static string FetchProxyMoreMatchesJson(string paramStr)
-        {
-            if (string.IsNullOrEmpty(_proxyUrl)) return null;
-            string[] parts = paramStr.Split('|');
-            if (parts.Length < 3) return null;
-            string region = parts[2].Trim().ToLowerInvariant();
-            string puuid = parts.Length > 4 ? parts[4].Trim() : "";
-            int offset = 0;
-            if (parts.Length > 5) int.TryParse(parts[5].Trim(), out offset);
-
-            if (string.IsNullOrEmpty(puuid)) return null;
-
-            string url = _proxyUrl.TrimEnd('/') + "/api/matches?puuid=" + Uri.EscapeDataString(puuid) +
-                         "&region=" + Uri.EscapeDataString(region) +
-                         "&start=" + offset +
-                         "&count=20";
-
-            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
-            req.Method = "GET";
-            req.UserAgent = "LeagueOfCustoms/1.0";
-            req.Timeout = 15000;
-            req.Proxy = null;
-            ProxyAuth.Apply(req, _proxyUrl);
-
-            using (HttpWebResponse resp = ProxyAuth.GetResponse(req, _proxyUrl))
-            using (Stream stream = resp.GetResponseStream())
-            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
-            {
-                string json = reader.ReadToEnd();
-                if (!string.IsNullOrEmpty(json) && json.Contains("\"matches\""))
-                {
-                    return json;
-                }
-            }
-            return null;
-        }
-
         public static string FetchProxyLobbyRanks(string jsonPayload)
         {
             var serializer = new JavaScriptSerializer();

@@ -698,23 +698,6 @@ namespace LoLRandomizer
                 {
                     HandleMatchPageRequest(msg.Substring("get-match-page:".Length));
                 }
-                else if (msg.StartsWith("get-more-matches:"))
-                {
-                    string paramStr = msg.Substring("get-more-matches:".Length);
-                    Task.Run(() =>
-                    {
-                        string json = null;
-                        if (_useProxy && !string.IsNullOrEmpty(_proxyUrl))
-                        {
-                            try { json = FetchProxyMoreMatchesJson(paramStr); } catch (Exception swallowEx) { AppLog.Swallowed(swallowEx); }
-                        }
-                        if (string.IsNullOrEmpty(json) || json.Contains("\"error\""))
-                        {
-                            json = FetchMoreMatchesJson(paramStr);
-                        }
-                        PostToWeb(json);
-                    });
-                }
                 else if (msg.StartsWith("inject-solo-loadout:"))
                 {
                     string payloadJson = msg.Substring("inject-solo-loadout:".Length);

@@ -2,6 +2,11 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.9.2] — 2026-12-24
+
+### Fixed
+- **"All games loaded" after 20 games:** when Riot does not answer, a profile comes from OP.GG, which gives only the last 20 games. The app took that for the whole history and closed the button. The button now stays open and asks Riot again, and says so when Riot still does not answer.
+
 ## [v0.9.1] — 2026-12-24
 
 ### Changed

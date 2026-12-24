@@ -70,6 +70,16 @@ assert.strictEqual(ctx.summarizeMatches([game({ queue: "Co-op vs AI" })]).total.
   assert.deepStrictEqual(plain(run("[sent.length, toasts.length, matchesBusy]")), [2, 1, true], "a late answer is not taken for the new page");
   run(`renderProfileMatches(__p(0, 20)); loadMoreMatches(true)`);
   assert.strictEqual(run("sent.length"), 3, "a profile opened again starts over");
+  // OP.GG has no older games to give: the button asks Riot again, and never says that all games are loaded.
+  run(`var searches = 0, keepSearch = searchProfile; searchProfile = () => searches++; toasts = [];
+    currentProfileData = { profileType: "opgg", region: "eune", gameName: "A", tagLine: "B" };
+    renderProfileMatches(__p(0, 20)); loadMoreMatches(true, true); var silent = [searches, matchesBusy]; loadMoreMatches(true); loadMoreMatches(true);`);
+  assert.deepStrictEqual(plain(run("[silent, searches, matchesBusy, sent.length]")), [[0, false], 1, true, 3]);
+  run("renderProfileMatches(__p(0, 20)); onOlderGamesProfile()");
+  assert.deepStrictEqual(plain(run("[toasts.length, /OP.GG only has the last 20/.test(toasts[0]), matchesBusy, riotHistoryDone]")), [1, true, false, false]);
+  run(`loadMoreMatches(true); currentProfileData = { profileType: "riot_proxy", puuid: "p9", region: "EUNE", gameName: "a", tagLine: "b" }; renderProfileMatches(__p(0, 20)); onOlderGamesProfile()`);
+  assert.deepStrictEqual(plain(run("[sent.length, matchesBusy, toasts.length]")), [4, true, 1], "Riot answers again: on to the older games");
+  run("searchProfile = keepSearch");
   run("window.chrome = keepChrome; showToast = keepToast; setTimeout = keepTimeout; renderMatchCards = keepCards; renderProfileStats = keepStats; renderProfileMatches([])");
 }
 
