@@ -1,101 +1,148 @@
 <div align="center">
 
-  <img src="assets/app.png" alt="League of Customs Logo" width="130" />
+<img src="assets/app.png" alt="League of Customs logo" width="120">
 
-  # LEAGUE OF CUSTOMS
-  ### Authentic League of Legends Hextech Companion & Team Randomizer
+# League of Customs
 
-  [![Version](https://img.shields.io/badge/version-v0.9.2-c8aa6e.svg?style=for-the-badge&labelColor=010a13)](https://github.com/Venomasa/League-of-Customs)
-  [![Platform](https://img.shields.io/badge/platform-Windows-005a82.svg?style=for-the-badge&labelColor=010a13)](https://github.com/Venomasa/League-of-Customs)
-  [![Framework](https://img.shields.io/badge/.NET-4.0+-785a28.svg?style=for-the-badge&labelColor=010a13)](https://github.com/Venomasa/League-of-Customs)
-  [![UI](https://img.shields.io/badge/Engine-WebView2-0a323c.svg?style=for-the-badge&labelColor=010a13)](https://github.com/Venomasa/League-of-Customs)
+**A free Windows companion for League of Legends.**<br>
+Player profiles and match history, an overlay, custom game teams, a champion wiki, and patch notes in one app.<br>
+No ads. No paid features.
 
-  <p align="center">
-    <b>A lightweight, standalone desktop companion crafted specifically for League of Legends custom games, patch notes, and solo challenges.</b>
-  </p>
+[![Release](https://img.shields.io/github/v/release/Venomasa/League-of-Customs?style=flat-square&label=release&color=c8aa6e&labelColor=0a1428)](https://github.com/Venomasa/League-of-Customs/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Venomasa/League-of-Customs/total?style=flat-square&color=0ac8b9&labelColor=0a1428)](https://github.com/Venomasa/League-of-Customs/releases)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%2F%2011-c8aa6e?style=flat-square&labelColor=0a1428)
+
+### [Download the installer](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-Setup-v0.9.2.exe) &nbsp;·&nbsp; [Portable ZIP](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-v0.9.2-Portable.zip)
+
+[Features](#features) · [Install](#install) · [Getting started](#getting-started) · [Data sources](#data-sources) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md)
+
+<img src="docs/screenshots/profile.jpg" alt="Profile page with rank, mastery, latest games and most played champions" width="100%">
 
 </div>
 
----
+## Features
 
-## Download & Installation
+### Overlay
 
-You can get **League of Customs** in two ways:
+A small window for the lobby, champion select, and the game.
 
-### Option A: Windows Installer (Recommended)
-Automatically sets up desktop and Start menu shortcuts and registers in Windows Add/Remove Programs:
-- **[Download LeagueOfCustoms-Setup-v0.9.2.exe](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-Setup-v0.9.2.exe)**
+- **In game:** both teams lane by lane, with runes, ranks, recent results, win rates, and duos.
+- **Champion select:** builds, matchups, your team, and the tier list. One button imports runes, spells, and items.
+- **Your choice:** pick which parts to show, change the shortcuts, or turn it off in Settings.
 
-### Option B: Portable ZIP (No Installation Required)
-Extract anywhere and run directly from the folder:
-- **[Download LeagueOfCustoms-v0.9.2-Portable.zip](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-v0.9.2-Portable.zip)**
+The overlay shows only what is known before the game starts. It does not track cooldowns or enemy items, and players whose names are hidden are never identified.
 
-> All releases and version changelogs are available on the **[GitHub Releases Page](https://github.com/Venomasa/League-of-Customs/releases)**.
+<div align="center">
+<img src="docs/screenshots/overlay-game.png" alt="In-game overlay with both teams, example players" width="640">
+<br><br>
+<img src="docs/screenshots/overlay-champion-select.png" alt="The four champion select tabs: build, matchups, team and tier list" width="100%">
+<br><sub>Example players from the app's own preview.</sub>
+</div>
 
----
+### Profiles and match history
 
-## Major Features
+- **Look up any Riot ID** in 15 regions: rank, champion mastery, statistics, and past games.
+- **Every match in detail:** scoreboard, a 0 to 10 score with MVP and SVP, timeline, and kill map. Save it as an image to share.
+- **Your own numbers:** which champions work for you, ban ideas, your win rate with friends, and a comparison of two players.
 
-- **Official League Patch Notes Hub**: Dedicated home page displaying the latest live League of Legends patch notes with official banner art, section quick-jump TOC, and searchable archive history of previous patches.
-- **Runs in the background**: Waits next to the clock, opens by itself with the League client, and can start with Windows.
-- **Hextech Wiki (Champions, Items & Runes Armory)**: Comprehensive encyclopedic database with instant search, rich filtering, and offline caching:
-  - **Champions Archive**: Full 173+ champion roster with official LoL role & lane icon badges, alphabetical sorting (A-Z and Z-A), lore biographies, regional faction cover artwork with centered Runeterra crest watermarks, tactical rating meters with official radar icons, base attributes, interactive abilities kit (Passive + Q, W, E, R with official League stat icons for Ability Haste, Mana Cost, and Range), and an interactive skin gallery with dedicated carousel navigation arrows.
-  - **Tier list**: The best champions of every lane from OP.GG (ranked, Emerald and above), updated by itself with every patch, next to your own results.
-  - **Items Armory**: Live official League game patch display (`PATCH 26.18`), searchable item database with tier/stat filters (AD, AP, Armor, MR, Haste, Vamp), gold cost breakdowns with individual combine cost in parentheses `[Total (Combine)]` matching the official League Wiki, formatted passive/active tooltips, and interactive recipe trees (builds from / builds into).
-  - **Runes Reforged**: Streamlined tree explorer across all 5 paths (Precision, Domination, Sorcery, Resolve, Inspiration) with keystones, minor runes, and official stat shards.
-- **Hextech Lightbox & Artwork Downloader**: Fullscreen high-resolution image viewer for champion skins and patch notes art. Features previous/next navigation arrows and keyboard controls (`ArrowLeft` / `ArrowRight`), a right-click context menu (**"Download Full Image"** and **"Copy Image Link"**), and a dedicated top-right **DOWNLOAD** button, saving high-resolution splash art directly to your Windows `Downloads` folder.
-- **Solo Challenge & Auto-Updating Build Randomizer**: Generates complete role, champion, full rune setup (modern Season 2026 runes with automatic Live Sync on every new game patch), items (starter, boots, 5 legendaries), and summoner spells powered by an intelligent Anti-Repeat engine.
-- **Direct Client Injector (LCU)**: One-click injection of runes, items, and spells directly into your active League client, with automatic page activation, active champion hover, and smart slot replacement.
-- **Build import**: Runes, summoner spells and items from OP.GG with the Import button on the overlay or in Current Lobby, or by itself when you lock in (Settings). The app keeps one rune page and changes it for every champion.
-- **Your numbers**: Champions that work for you and ones that cost games next to the tier list, ban ideas, win rate with friends, comparing two players side by side, a kill map of each game, and replays through the League client.
-- **Professional games**: The latest games of a champion in the top leagues with runes, spells and items, from [Leaguepedia](https://lol.fandom.com) (CC BY-SA 3.0).
-- **Custom Match & Lobby Randomizer**: Automatically imports custom lobbies via LCU or chat logs, balances teams (5v5, 1v1, ARAM), assigns lane-specific roles, and manages spectator benches.
-- **Summoner Profile & Match History**: Ultra-fast lookup for any Riot ID across 11 regions to inspect ranked tiers, a Top 3 Champion Mastery podium with official client crests, and detailed 10-player match scoreboards.
-- **Resilient Live Sync & Silent Background Auto-Updater**: Synchronizes live League patches, champions, items, and runes on startup with automatic offline caching and network timeout recovery, ensuring smooth and instant transitions to the application even on slow or unstable internet connections.
-- **One-Click Discord Export**: Copy generated teams or solo challenges pre-formatted with clean Discord markdown for instant sharing.
+<div align="center">
+<img src="docs/screenshots/match.jpg" alt="An opened match with statistics, runes and the scoreboard" width="100%">
+</div>
 
----
+### Wiki, tier list, and patch notes
 
-## How to Use
+- **Champions, items, and runes** with abilities, recipes, skins, and the patch history of each champion and item.
+- **Tier list** for every lane, next to your own results.
+- **Patch notes** with a searchable archive, and **Runeterra lore** with regions, stories, and comics.
 
-1. **Launch** `LeagueOfCustoms.exe` (or use the desktop shortcut).
-2. **Patch Notes Hub**: Browse the latest official balance changes or search past patch notes right from the landing page.
-3. **Hextech Wiki**: Switch to the **Wiki** tab to explore all champions, abilities, item recipe trees, and rune paths with zero ads and instant offline caching.
-4. **Custom Matches**: Click **"Read from LoL Client"** while in a custom lobby (or paste chat), pick your mode, and click **"Randomize Teams"**.
-5. **Solo Challenge**: Switch to the **Solo** tab, click **"ROLL ALL"** (or reroll individual parts), and click **"INJECT TO CLIENT"** to load the setup directly into League.
-6. **Profile Lookup**: Enter any summoner's `Name#Tag` to view rank tiers, masteries, and recent match scoreboards.
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/tier-list.jpg" alt="Tier list for every lane"></td>
+<td width="50%"><img src="docs/screenshots/patch-notes.jpg" alt="Patch notes with the archive of earlier patches"></td>
+</tr>
+</table>
 
-> **System Requirements**: Windows 10 or Windows 11 with the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (preinstalled on Windows 10/11).
+### Custom games
 
----
+- **Make teams** for 5v5, 1v1, or ARAM from your lobby, the chat, or a list of names.
+- **Assign lanes** and balance the teams by visible rank, then copy the result for Discord.
+- **Solo challenge:** roll a random champion, role, runes, items, and spells, and send them to your League client.
 
-## Building from Source
+<div align="center">
+<img src="docs/screenshots/teams.jpg" alt="Randomized blue and red teams with lanes" width="100%">
+</div>
 
-Compile in seconds using Windows' built-in .NET compiler (`csc.exe`) without any external IDE:
+## Install
 
-1. Modify files in `src/` (frontend in `src/js` and `src/css`; native host in `src/LeagueOfCustoms.cs` and `src/Host/*.cs`).
-2. Run `build_exe.bat`.
-3. The executable `LeagueOfCustoms.exe` will be built immediately.
+| Version | Download |
+|---|---|
+| **Installer** (recommended) | [LeagueOfCustoms-Setup-v0.9.2.exe](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-Setup-v0.9.2.exe) |
+| **Portable** | [LeagueOfCustoms-v0.9.2-Portable.zip](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.2/LeagueOfCustoms-v0.9.2-Portable.zip), extract it anywhere and run `LeagueOfCustoms.exe` |
 
-Run the tests (Node.js, no dependencies) with `node tests/run.js`. GitHub Actions runs them and compiles the app on every push.
+You need Windows 10 or 11 with the [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/), which is usually already installed.
 
-**Release builds** (`python build_installer.py`) are signed when a code-signing certificate is set up, which stops the Windows SmartScreen warning. See `sign_tool.py` (`LOC_SIGN_PFX`, `LOC_SIGN_PASSWORD`). Without a certificate the build is unsigned.
+> [!NOTE]
+> The app is not code-signed yet, so Windows SmartScreen may show a warning. Choose **More info**, then **Run anyway**.
 
-**Logs:** the app writes `%LOCALAPPDATA%\LeagueOfCustoms\logs\app.log` (Settings → Cache → **LOGS** opens the folder). Attach it to bug reports.
+The app checks for new versions by itself.
 
-**Riot API proxy (Cloudflare Worker):** see `cloudflare-worker/wrangler.toml`. Set the `RIOT_API_KEY` and `INSTALL_TOKEN_SECRET` secrets, then run `npx wrangler deploy`. Each app install registers once and gets its own token, which is rate-limited separately and can be blocked with `REVOKED_INSTALLS`. Once old app versions are gone, set `LEGACY_TOKEN_DISABLED = "1"` to stop accepting the old shared token.
+## Getting started
 
----
+1. Open the app and the League client. Your profile loads by itself.
+2. Join a lobby or start a game. The overlay appears with the players.
+3. In champion select, press **Import** on the overlay to set up runes, spells, and items.
+4. For a custom game, open **Randomizer**, press **Read from LoL Client**, then **Randomize Teams**.
 
-## Creator & Community
+| Shortcut | Action |
+|---|---|
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | Hide or show the overlay |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> | Move the overlay |
 
-- **Creator**: **Venomasa** ([@Venomasa](https://github.com/Venomasa))
-- **Discord**: `venomasa`
-- **Website**: [venomasa.github.io](https://venomasa.github.io/)
-- **LoL ID**: `ضياء العوضي#typat`
+Both can be changed in Settings. The app can also wait next to the clock, open by itself with the League client, and start with Windows.
 
----
+## Data sources
 
-## Legal Disclaimer
+| Source | Used for |
+|---|---|
+| Riot Games API | Profiles, ranks, mastery, and match history |
+| League client on your PC | Lobby, your own games, and importing builds |
+| [OP.GG](https://www.op.gg) | Builds, matchups, and the tier list. Also profiles when Riot does not answer |
+| [League of Legends Wiki](https://wiki.leagueoflegends.com) (CC BY-SA) | Ability numbers |
+| [Leaguepedia](https://lol.fandom.com) (CC BY-SA 3.0) | Professional games |
 
-*League of Customs isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.*
+## Build from source
+
+<details>
+<summary><b>Build, test, and release</b></summary>
+
+<br>
+
+The app compiles with the .NET compiler that comes with Windows (`csc.exe`). No IDE is needed.
+
+1. Edit the files in `src/`: the interface is in `src/js` and `src/css`, the Windows part in `src/LeagueOfCustoms.cs` and `src/Host`.
+2. Run `build_exe.bat` to get `LeagueOfCustoms.exe`.
+3. Run the tests with `node tests/run.js` (Node.js, no dependencies).
+
+`python build_installer.py` makes the installer and the portable ZIP. They are signed when a code-signing certificate is set up, see `sign_tool.py` (`LOC_SIGN_PFX`, `LOC_SIGN_PASSWORD`).
+
+</details>
+
+<details>
+<summary><b>Riot API proxy (Cloudflare Worker)</b></summary>
+
+<br>
+
+See `cloudflare-worker/wrangler.toml`. Set the `RIOT_API_KEY` and `INSTALL_TOKEN_SECRET` secrets, then run `npx wrangler deploy`.
+
+Each app install registers once and gets its own token, which is rate-limited separately and can be blocked with `REVOKED_INSTALLS`. Once old app versions are gone, set `LEGACY_TOKEN_DISABLED = "1"` to stop accepting the old shared token.
+
+</details>
+
+## Help and contact
+
+- **Found a bug?** [Open an issue](https://github.com/Venomasa/League-of-Customs/issues) and attach `app.log`. To find it, open **Settings**, then **Cache**, and press **Open folder** next to **Log files**.
+- **Creator:** [Venomasa](https://github.com/Venomasa) · [Website](https://venomasa.github.io/apps/league-of-customs/) · Discord `venomasa` · LoL `ضياء العوضي#typat`
+
+## Legal
+
+League of Customs isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
