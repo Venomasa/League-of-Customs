@@ -12,7 +12,7 @@ No ads. No paid features.
 [![Downloads](https://img.shields.io/github/downloads/Venomasa/League-of-Customs/total?style=flat-square&color=0ac8b9&labelColor=0a1428)](https://github.com/Venomasa/League-of-Customs/releases)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%2F%2011-c8aa6e?style=flat-square&labelColor=0a1428)
 
-### [Download the installer](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.3/LeagueOfCustoms-Setup-v0.9.3.exe) &nbsp;·&nbsp; [Portable ZIP](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.3/LeagueOfCustoms-v0.9.3-Portable.zip)
+### [Download the installer](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.4/LeagueOfCustoms-Setup-v0.9.4.exe) &nbsp;·&nbsp; [Portable ZIP](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.4/LeagueOfCustoms-v0.9.4-Portable.zip)
 
 [Features](#features) · [Install](#install) · [Getting started](#getting-started) · [Data sources](#data-sources) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md)
 
@@ -86,8 +86,8 @@ The overlay shows only what is known before the game starts. It does not track c
 
 | Version | Download |
 |---|---|
-| **Installer** (recommended) | [LeagueOfCustoms-Setup-v0.9.3.exe](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.3/LeagueOfCustoms-Setup-v0.9.3.exe) |
-| **Portable** | [LeagueOfCustoms-v0.9.3-Portable.zip](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.3/LeagueOfCustoms-v0.9.3-Portable.zip), extract it anywhere and run `LeagueOfCustoms.exe` |
+| **Installer** (recommended) | [LeagueOfCustoms-Setup-v0.9.4.exe](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.4/LeagueOfCustoms-Setup-v0.9.4.exe) |
+| **Portable** | [LeagueOfCustoms-v0.9.4-Portable.zip](https://github.com/Venomasa/League-of-Customs/releases/download/v0.9.4/LeagueOfCustoms-v0.9.4-Portable.zip), extract it anywhere and run `LeagueOfCustoms.exe` |
 
 You need Windows 10 or 11 with the [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/), which is usually already installed.
 
@@ -100,7 +100,7 @@ The app checks for new versions by itself.
 
 1. Open the app and the League client. Your profile loads by itself.
 2. Join a lobby or start a game. The overlay appears with the players.
-3. In champion select, press **Import** on the overlay to set up runes, spells, and items.
+3. In champion select, press **Import** on the overlay to set up runes, spells, and items. Builds you saved in the Builder are there too, next to the ones from OP.GG.
 4. For a custom game, open **Randomizer**, press **Read from LoL Client**, then **Randomize Teams**.
 
 | Shortcut | Action |

@@ -19,6 +19,7 @@ const BUILD_STATE = {
   build: null, // the build in use: one of variants
   variants: [], // [{ lane, build }]: the champion's build in your lane first, then those of other lanes it is played in
   variant: 0,
+  own: null, // a build of your own that is chosen instead of them, see own_builds.js
   askedVariants: [],
   loading: false,
   error: null,
@@ -323,7 +324,7 @@ function resetBuildState() {
   BUILD_STATE.none = "";
   BUILD_STATE.locked = false;
   BUILD_STATE.build = null;
-  Object.assign(BUILD_STATE, { variants: [], variant: 0, askedVariants: [] });
+  Object.assign(BUILD_STATE, { variants: [], variant: 0, own: null, askedVariants: [] });
   BUILD_STATE.error = null;
   BUILD_STATE.importedFor = null;
   BUILD_STATE.importStatus = "";
@@ -337,7 +338,8 @@ function resetBuildState() {
 }
 
 function buildStateKey() {
-  const v = BUILD_STATE.variants[BUILD_STATE.variant];
+  const v = BUILD_STATE.variants[BUILD_STATE.variant], own = BUILD_STATE.own;
+  if (own) return `${BUILD_STATE.champKey}|own ${own.id} ${own.at}`; // the same in every lane
   return `${BUILD_STATE.champKey}|${BUILD_STATE.position}|${BUILD_STATE.mode}${BUILD_STATE.variant && v ? `|${v.lane}` : ""}`;
 }
 
@@ -366,11 +368,13 @@ function handleMyChampSelect(data) {
   BUILD_STATE.locked = !!data.locked;
 
   if (changed) {
+    if (key !== BUILD_STATE.champKey) BUILD_STATE.own = null;
     BUILD_STATE.champKey = key;
     BUILD_STATE.position = position;
     BUILD_STATE.mode = mode;
     BUILD_STATE.lane = null;
     BUILD_STATE.tries = 0;
+    if (!BUILD_STATE.own) showSentBuild();
     fetchChampionBuild();
   } else {
     renderBuildPanel();
@@ -392,6 +396,7 @@ function ensureBuildForGame(data) {
   BUILD_STATE.position = mode === "ranked" ? lcuToOpggPosition(me.assignedPosition || me.role, champ) : "mid";
   BUILD_STATE.mode = mode;
   BUILD_STATE.locked = false; // nothing to import any more
+  showSentBuild();
   fetchChampionBuild();
 }
 
@@ -414,6 +419,7 @@ function fetchChampionBuild() {
   clearTimeout(BUILD_STATE.retryTimer);
   BUILD_STATE.build = null;
   Object.assign(BUILD_STATE, { variants: [], variant: 0, askedVariants: [] });
+  keepOwnBuild();
   BUILD_STATE.error = null;
   BUILD_STATE.loading = true;
   BUILD_STATE.requestId++;
@@ -467,6 +473,7 @@ function handleChampionBuild(data) {
     BUILD_STATE.tries++;
     scheduleBuildRetry();
   }
+  keepOwnBuild();
   renderBuildPanel();
   maybeAutoImport();
 }
@@ -516,9 +523,15 @@ function buildStyle(b, facts) {
   return "Mixed";
 }
 
-// The builds to choose from: [{ index, label, title, on }], empty when there is only one. A build of the same
-// style as one before it, or with two of the same core items, is left out.
+// The builds to choose from: [{ index, label, title, on, own }], empty when there is only one: OP.GG's, then your own.
 function buildChoices() {
+  const popular = popularBuildChoices(), own = ownBuildChoices();
+  if (own.length && !popular.length && BUILD_STATE.variants.length) popular.push({ index: 0, label: "Popular", title: "The usual build on OP.GG", on: !BUILD_STATE.own });
+  return popular.concat(own);
+}
+
+// A build of the same style as one before it, or with two of the same core items, is left out.
+function popularBuildChoices() {
   const facts = BUILD_STATE.variants.length > 1 ? itemFacts() : null;
   if (!facts) return []; // what kind of build each one is comes from Riot's item list, a moment later
   const kept = [];
@@ -534,28 +547,29 @@ function buildChoices() {
       index, style, core,
       label: index === 0 ? style || "Popular" : `${style || "Other"} · ${lane}`,
       title: `${index === 0 ? "The usual build" : `How ${lane} players build it`}, ${Number(v.build.games || 0).toLocaleString("en-US")} games`,
-      on: index === BUILD_STATE.variant,
+      on: index === BUILD_STATE.variant && !BUILD_STATE.own,
     });
   });
   return kept.length > 1 ? kept.map(({ index, label, title, on }) => ({ index, label, title, on })) : [];
 }
 
 // A build chosen from buildChoices. Locked in with import on lock-in switched on, it is imported too.
-function chooseBuildVariant(index) {
-  const v = BUILD_STATE.variants[index];
-  if (!v || index === BUILD_STATE.variant) return;
-  BUILD_STATE.variant = index;
-  BUILD_STATE.build = v.build;
+function chooseBuildVariant(value) {
+  const own = ownBuildById(value), index = own ? 0 : Number(value), v = BUILD_STATE.variants[index];
+  if (own ? BUILD_STATE.own && BUILD_STATE.own.id === own.id : !v || (index === BUILD_STATE.variant && !BUILD_STATE.own)) return;
+  Object.assign(BUILD_STATE, { variant: index, own, build: v ? v.build : null });
+  keepOwnBuild();
   renderBuildPanel();
-  maybeAutoImport();
+  maybeAutoImport(true);
 }
 
 // Import automatically once the pick is locked in (hovering only shows the build).
-function maybeAutoImport() {
+// chosen: you have just taken this build, so it also replaces one you sent before.
+function maybeAutoImport(chosen = false) {
   if (!BUILD_STATE.build || !BUILD_STATE.locked || BUILD_STATE.importing) return;
   if (!buildImportsItself()) return;
   if (BUILD_STATE.importedFor === buildStateKey()) return;
-  if (typeof ownBuildSentFor === "function" && ownBuildSentFor(BUILD_STATE.champId)) return;
+  if (!chosen && ownBuildSentFor(BUILD_STATE.champId)) return;
   importCurrentBuild(true);
 }
 
@@ -567,6 +581,7 @@ function importCurrentBuild(isAuto, replacePageId = 0) {
     if (typeof showToast === "function") showToast("No build loaded yet.");
     return;
   }
+  if (BUILD_STATE.own) return importOwnBuild(isAuto, replacePageId);
   const blocks = [
     { type: "Starter Items", items: b.starter },
     { type: "Boots", items: b.boots },
@@ -616,6 +631,7 @@ function handleBuildImportResult(data) {
   if (data && data.success) {
     BUILD_STATE.imported = ["runes", data.spellsInjected && "spells", data.itemSetInjected && "items"].filter(Boolean);
     BUILD_STATE.importStatus = "ok";
+    if (typeof BUILDER !== "undefined" && BUILDER.sent) BUILDER.sent.at = 0; // no longer the one in the client
     if (typeof showToast === "function") showToast(`${name}: ${buildImportedText().toLowerCase()} imported`);
   } else if (data && data.requiresPageSelection) {
     BUILD_STATE.importStatus = "full";
@@ -685,11 +701,12 @@ function renderBuildPanel() {
   else if (state === "fail") status = `<span class="bi-status">The import failed</span>`;
   else if (!BUILD_STATE.locked && buildImportsItself()) status = `<span class="bi-status">Imports when you lock in</span>`;
 
-  const few = b && b.games < MIN_BUILD_GAMES;
+  const own = b && b.own;
+  const few = b && !own && b.games < MIN_BUILD_GAMES;
   let body;
-  if (BUILD_STATE.loading) {
+  if (BUILD_STATE.loading && !own) {
     body = `<div class="bi-empty">Loading the best ${escapeHtml(champ.name)} build from OP.GG...</div>`;
-  } else if (BUILD_STATE.error) {
+  } else if (BUILD_STATE.error && !own) {
     body = `<div class="bi-empty bi-error">${escapeHtml(BUILD_STATE.error)}
       <button class="btn btn-secondary btn-sm" onclick="fetchChampionBuild()">Retry</button></div>`;
   } else if (b) {
@@ -707,23 +724,23 @@ function renderBuildPanel() {
         : "";
     };
     body = `
-      ${BUILD_STATE.savedDays !== null ? `<div class="bi-few">OP.GG does not answer right now. This is the build saved ${BUILD_STATE.savedDays < 1 ? "today" : BUILD_STATE.savedDays === 1 ? "yesterday" : `${BUILD_STATE.savedDays} days ago`}.</div>` : ""}
-      ${borrowed ? `<div class="bi-few">There are no build statistics for ${escapeHtml(BUILD_STATE.gameMode.name)}. This is the build from ${borrowed}.</div>` : ""}
+      ${!own && BUILD_STATE.savedDays !== null ? `<div class="bi-few">OP.GG does not answer right now. This is the build saved ${BUILD_STATE.savedDays < 1 ? "today" : BUILD_STATE.savedDays === 1 ? "yesterday" : `${BUILD_STATE.savedDays} days ago`}.</div>` : ""}
+      ${!own && borrowed ? `<div class="bi-few">There are no build statistics for ${escapeHtml(BUILD_STATE.gameMode.name)}. This is the build from ${borrowed}.</div>` : ""}
       ${few ? `<div class="bi-few">Only ${Number(b.games).toLocaleString()} games of ${escapeHtml(champ.name)} ${escapeHtml(posLabel)} on this patch, so treat this build as a hint.</div>` : ""}
       <div class="bi-grid">
         <div class="bi-section">
-          <div class="bi-label">Runes <span class="bi-sub">${pct(b.runes.winRate)} WR, ${Number(b.runes.games).toLocaleString()} games</span></div>
-          <div class="bi-row">${runeImg(b.runes.primary[0], "keystone")}${b.runes.primary.slice(1).map((id) => runeImg(id)).join("")}</div>
-          <div class="bi-row">${runeImg(b.runes.secondaryTreeId, "tree")}${b.runes.secondary.map((id) => runeImg(id)).join("")}<span class="bi-gap"></span>${b.runes.shards.map((id) => runeImg(id, "shard")).join("")}</div>
+          <div class="bi-label">Runes${own ? "" : ` <span class="bi-sub">${pct(b.runes.winRate)} WR, ${Number(b.runes.games).toLocaleString()} games</span>`}</div>
+          <div class="bi-row">${b.runes.primary.length ? runeImg(b.runes.primary[0], "keystone") : "None in this build"}${b.runes.primary.slice(1).map((id) => runeImg(id)).join("")}</div>
+          <div class="bi-row">${b.runes.secondaryTreeId ? runeImg(b.runes.secondaryTreeId, "tree") : ""}${b.runes.secondary.map((id) => runeImg(id)).join("")}<span class="bi-gap"></span>${b.runes.shards.map((id) => runeImg(id, "shard")).join("")}</div>
         </div>
         <div class="bi-section">
-          <div class="bi-label">Spells & Start</div>
+          <div class="bi-label">${own ? "Skills of OP.GG's usual build" : "Spells & Start"}</div>
           <div class="bi-row">${b.spells.map(spellImg).join("")}<span class="bi-gap"></span>${b.starter.map(itemImg).join("")}</div>
           ${b.skillMax.length ? `<div class="bi-skill">Max ${b.skillMax.map((s) => `<b>${escapeHtml(s)}</b>`).join(" &rsaquo; ")}</div>` : ""}
         </div>
         <div class="bi-section">
-          <div class="bi-label">Core Build${b.coreGames ? ` <span class="bi-sub">${Number(b.coreGames).toLocaleString()} games</span>` : ""}</div>
-          <div class="bi-row">${b.boots.map(itemImg).join("")}${b.core.map(itemImg).join("")}</div>
+          <div class="bi-label">${own ? "Items" : "Core Build"}${b.coreGames ? ` <span class="bi-sub">${Number(b.coreGames).toLocaleString()} games</span>` : ""}</div>
+          <div class="bi-row">${(own ? b.order : b.boots.concat(b.core)).map(itemImg).join("")}</div>
           ${b.situational.length ? `<div class="bi-label bi-label-sm">Situational</div><div class="bi-row">${b.situational.map(itemImg).join("")}</div>` : ""}
         </div>
       </div>
@@ -738,7 +755,7 @@ function renderBuildPanel() {
       <img class="bi-champ" src="${icon}" alt="${escapeHtml(champ.name)}">
       <div class="bi-title">
         <div class="bi-name">${escapeHtml(champ.name)} <span class="bi-pos">${escapeHtml(posLabel)}</span></div>
-        <div class="bi-meta">${b ? `Win ${pct(b.winRate)} &bull; Pick ${pct(b.pickRate)} &bull; ${Number(b.games).toLocaleString()} games &bull; OP.GG` : "Recommended build"}</div>
+        <div class="bi-meta">${own ? escapeHtml(ownBuildTitle(own)) : b ? `Win ${pct(b.winRate)} &bull; Pick ${pct(b.pickRate)} &bull; ${Number(b.games).toLocaleString()} games &bull; OP.GG` : "Recommended build"}</div>
       </div>
       <div class="bi-actions">
         ${status}
@@ -749,10 +766,10 @@ function renderBuildPanel() {
 }
 
 function buildChoicesHtml() {
-  const list = BUILD_STATE.build ? buildChoices() : [];
+  const list = BUILD_STATE.build || BUILD_STATE.error ? buildChoices() : [];
   if (!list.length) return "";
   return `<div class="bi-variants"><span class="bi-sub">Builds</span>${list
-    .map((c) => `<button class="bi-variant${c.on ? " on" : ""}" title="${escapeHtml(c.title)}" onclick="chooseBuildVariant(${c.index})">${escapeHtml(c.label)}</button>`)
+    .map((c) => `<button class="bi-variant${c.on ? " on" : ""}" title="${escapeHtml(c.title)}" onclick="chooseBuildVariant('${c.index}')">${escapeHtml(c.label)}</button>`)
     .join("")}</div>`;
 }
 if (typeof window !== "undefined") {

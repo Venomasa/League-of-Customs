@@ -220,7 +220,7 @@ function overlayExampleModel(view, tab) {
   const saved = Object.assign({}, BUILD_STATE);
   try {
     Object.assign(BUILD_STATE, {
-      champId: 166, champKey: "AKSHAN", position: "mid", lane: null, mode: "ranked", locked: false, importing: false, importedFor: null, savedDays: null,
+      champId: 166, champKey: "AKSHAN", position: "mid", lane: null, mode: "ranked", locked: false, importing: false, importedFor: null, savedDays: null, own: null, variants: [{ lane: "mid", build: null }], variant: 0,
       build: {
         games: 92092, runes: { primary: [8005, 8009, 9104, 8017], secondaryTreeId: 8200, secondary: [8233, 8236], shards: [5005, 5008, 5011] },
         spells: [4, 14], starter: [1055, 2003], boots: [3006], core: [6676, 3031, 3036], situational: [3094, 3026, 3072, 6672], skillMax: ["Q", "E", "W"],

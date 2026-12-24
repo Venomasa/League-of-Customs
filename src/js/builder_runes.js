@@ -26,7 +26,7 @@ function builderRuneById(id) {
 
 const builderRuneIds = (r) => [...r.primary, ...r.secondary, ...r.shards].filter(Boolean);
 const builderRuneList = (r) => builderRuneIds(r).map(builderRuneById).filter(Boolean);
-const builderRunesDone = (r) => builderRuneList(r).length === 9; // all nine, and all still in the game
+const builderRunesDone = (r) => (builderTrees().length ? builderRuneList(r) : builderRuneIds(r)).length === 9; // all nine, and all still in the game
 
 function cleanBuilderRunes(r) {
   const ids = (list, n) => Array.from({ length: n }, (_, i) => (Array.isArray(list) && Number.isInteger(list[i]) && list[i] > 0 ? list[i] : 0));
@@ -163,6 +163,7 @@ function saveBuilderBuild() {
   if (same >= 0) list.splice(same, 1);
   if (!safeLocalStorageSet(BUILDER_SAVED_KEY, JSON.stringify([build, ...list]))) BUILDER.note = "The build could not be saved: the app's storage is full.";
   else Object.assign(BUILDER, { saving: false, saveName: name, note: `${same >= 0 ? "Updated" : "Saved"} "${name}". It is in the Saved tab.` });
+  ownBuildSaved(savedBuilds().find((b) => b.id === build.id) || build);
   renderBuilderResults();
 }
 
@@ -213,19 +214,23 @@ function importSavedBuild(id) {
 
 const builderBuildChampion = (b) => (b.champ ? lolChampionBySlug(b.champ) : { name: b.name || ANY_CHAMPION.name, key: 0 });
 
-function importBuilderBuild(b, replacePageId = 0) {
-  if (!b || BUILDER.importing) return;
-  const champ = builderBuildChampion(b), withRunes = builderRunesDone(b.runes);
-  const items = b.items.filter((id) => id && builderItem(id)), boots = items.filter(builderIsBoots);
-  if (!items.length && !withRunes) return showToast(builderRuneIds(b.runes).length ? "Some runes are missing: choose all of them and the three stat shards." : "This build is empty.");
+// pickedFor: the champion in champion select, when it is sent from there. True once it is on its way.
+function importBuilderBuild(b, replacePageId = 0, pickedFor = null) {
+  if (!b || BUILDER.importing) return false;
+  const champ = pickedFor || builderBuildChampion(b), withRunes = builderRunesDone(b.runes);
+  const items = b.items.filter((id) => id && builderItemKnown(id)), boots = items.filter(builderIsBootsId);
+  if (!items.length && !withRunes) {
+    showToast(builderRuneIds(b.runes).length ? "Some runes are missing: choose all of them and the three stat shards." : "This build is empty.");
+    return false;
+  }
   const payload = {
-    championName: champ.name, championId: Number(champ.key) || 0,
+    championName: b.champ || !b.name ? champ.name : b.name, championId: Number(champ.key) || 0,
     primaryTreeId: b.runes.primaryTreeId, secondaryTreeId: b.runes.secondaryTreeId, selectedPerkIds: withRunes ? builderRuneIds(b.runes) : [],
     spell1Id: 0, spell2Id: 0, starterId: 0, bootsId: Number(boots[0]) || 0, coreItemIds: items.map(Number),
     itemBlocks: [{ type: "Build", items: items.filter((id) => !boots.includes(id)).map(Number) }, { type: "Boots", items: boots.map(Number) }].filter((x) => x.items.length),
     setTitle: `LoC: ${b.name || champ.name}`, skipHover: true, replacePageId,
   };
-  BUILDER.importing = b;
+  Object.assign(BUILDER, { importing: b, importingFor: pickedFor });
   try {
     window.chrome.webview.postMessage("import-builder:" + JSON.stringify(payload));
   } catch (e) {
@@ -233,23 +238,23 @@ function importBuilderBuild(b, replacePageId = 0) {
     showToast("Only available in the desktop app");
   }
   refreshBuilder();
+  return !!BUILDER.importing;
 }
 
 function handleBuilderImport(data) {
-  const b = BUILDER.importing;
-  BUILDER.importing = null;
+  const b = BUILDER.importing, pickedFor = BUILDER.importingFor;
+  Object.assign(BUILDER, { importing: null, importingFor: null });
   refreshBuilder();
   if (!b) return;
+  const parts = [data.runesInjected && "runes", data.itemSetInjected && "items"].filter(Boolean);
   if (data.success) {
-    const champ = builderBuildChampion(b), sent = [data.runesInjected && "runes", data.itemSetInjected && "items"].filter(Boolean).join(" and ");
-    BUILDER.sent = { champId: Number(champ.key), at: Date.now() };
+    const champ = pickedFor || builderBuildChampion(b), sent = parts.join(" and ");
+    BUILDER.sent = { champId: Number(champ.key), at: Date.now(), build: b, parts };
+    if (!pickedFor && window._lcuPhase === "ChampSelect" && ownBuildSentFor(BUILD_STATE.champId)) { showSentBuild(); renderBuildPanel(); }
     const half = !builderRunesDone(b.runes) && builderRuneIds(b.runes).length ? ". The runes are not complete, so they were left out" : data.runesInjected && b.items.some(Boolean) && !data.itemSetInjected ? ". The items could not be sent" : "";
     showToast(`${b.name || champ.name}: ${sent} imported${half}`);
-  } else if (data.requiresPageSelection) openRunePageSelectModal(data.pages, data.championName, (id) => importBuilderBuild(b, id));
+  } else if (pickedFor && data.requiresPageSelection) {} // ownBuildImported() asks
+  else if (data.requiresPageSelection) openRunePageSelectModal(data.pages, data.championName, (id) => importBuilderBuild(b, id));
   else showToast(data.error || data.message || "Import failed");
-}
-
-// Import on lock-in leaves a champion alone that just got a build of your own. One for any champion counts for all.
-function ownBuildSentFor(champId) {
-  return !!BUILDER.sent && (!BUILDER.sent.champId || BUILDER.sent.champId === Number(champId)) && Date.now() - BUILDER.sent.at < 20 * 60000;
+  if (pickedFor) ownBuildImported(data, parts);
 }

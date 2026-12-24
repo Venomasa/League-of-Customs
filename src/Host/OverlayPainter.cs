@@ -566,7 +566,7 @@ namespace LoLRandomizer
             if (b.Role.Length > 0) Write(b.Role, _body, Muted, Pad + 52 + Width(b.Champ, _name) + 7, y + 4);
             WriteIn(b.Source, _small, Muted, Pad + 52, y + 22, w - Pad * 2 - 52);
             y += 50;
-            if (b.Variants.Count > 1) y = Variants(b.Variants, y, w);
+            if (b.Variants.Count > 1 || b.Variants.Exists(t => t.Own)) y = Variants(b.Variants, y, w);
             if (b.Status.Length > 0) y = ImportBar(b, y, w);
             if (b.Mine.Length > 0)
             {
@@ -598,7 +598,7 @@ namespace LoLRandomizer
             }
             if (b.Path.Count > 0) { PathGroup(b.Path, b.PathTitle, Pad, y, 28, w - Pad * 2); y += PathHeight(b.Path, 28); }
             else if (b.Core.Count > 0) { Group("Core", b.Core, b.Boots, Pad, y, 28); y += 52; }
-            if (b.Options.Count > 0) { Group("Then pick what fits", b.Options, "", Pad, y, 28); y += 52; }
+            if (b.Options.Count > 0) { Group(b.OptionsTitle, b.Options, "", Pad, y, 28); y += 52; }
             if (b.Skills.Count > 0) { MaxOrder(b.Skills, Pad, y); y += 28; }
             if (b.Order.Count >= 6) y = Levels(b.Order, Pad, y, w - Pad * 2);
             Line(Pad, y, w - Pad, Color.FromArgb(24, 255, 255, 255));
@@ -606,8 +606,11 @@ namespace LoLRandomizer
         }
 
         // The builds of other styles, side by side: the chosen one in gold. A click takes that one.
+        // Your own builds go under OP.GG's when they do not all fit in one row.
         private int Variants(List<OverlayTab> list, int y, int w)
         {
+            if (list.Count > 3 && list.Exists(t => t.Own) && list.Exists(t => !t.Own))
+                return Variants(list.FindAll(t => t.Own), Variants(list.FindAll(t => !t.Own), y, w) - 3, w);
             const int gap = 5, h = 24;
             float cell = (w - Pad * 2 + gap) / (float)list.Count;
             for (int i = 0; i < list.Count; i++)
@@ -643,12 +646,12 @@ namespace LoLRandomizer
                 // The path takes the row of the core items; what fits comes under it.
                 PathGroup(b.Path, b.PathTitle, x, y, 24, SmallWidth - Pad * 2);
                 y += PathHeight(b.Path, 24) - 3;
-                if (b.Options.Count > 0) { Group("Then pick what fits", b.Options, "", x, y, 24); y += 49; }
+                if (b.Options.Count > 0) { Group(b.OptionsTitle, b.Options, "", x, y, 24); y += 49; }
             }
             else
             {
                 if (b.Core.Count > 0) x = Group("Core", b.Core, b.Boots, x, y, 24) + 14;
-                if (b.Options.Count > 0) Group("Then pick what fits", b.Options, "", x, y, 24);
+                if (b.Options.Count > 0) Group(b.OptionsTitle, b.Options, "", x, y, 24);
                 if (b.Core.Count + b.Options.Count > 0) y += 49;
             }
             if (b.Order.Count >= 6) y = Levels(b.Order, Pad, y, SmallWidth - Pad * 2);
@@ -662,7 +665,7 @@ namespace LoLRandomizer
             if (b.Start.Count > 0) x = Group("Start", b.Start, "", x, y, 28) + 20;
             if (b.Path.Count > 0) x = PathGroup(b.Path, b.PathTitle, x, y, 28, 300) + 20;
             else if (b.Core.Count > 0) x = Group("Core", b.Core, b.Boots, x, y, 28) + 20;
-            if (b.Options.Count > 0) Group("Then pick what fits", b.Options, "", x, y, 28);
+            if (b.Options.Count > 0) Group(b.OptionsTitle, b.Options, "", x, y, 28);
             if (b.Skills.Count > 0)
             {
                 float room = Width("Max", _body) + 6 + b.Skills.Count * 24 + (b.Skills.Count - 1) * 12;

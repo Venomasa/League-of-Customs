@@ -2,6 +2,17 @@
 
 All notable changes to **League of Customs** are documented here.
 
+## [v0.9.4] — 2026-12-24
+
+### Added
+- **Your own builds on the overlay.** In champion select the Build tab now has the builds you saved in the Builder for the champion you picked, and your "Any champion" builds, next to the ones from OP.GG. The overlay shows three of your own; Current Lobby has them all.
+- **Import from the overlay sends the build you chose**, so a build of your own can go to League without opening the Builder.
+- A build you send from the Builder is the one the overlay shows for that champion, in champion select and in the game.
+- When OP.GG does not answer, your own builds can still be chosen.
+
+### Good to know
+- A build of your own changes your runes and items, and leaves your summoner spells as they are. The skill order next to it is the one of OP.GG's usual build.
+
 ## [v0.9.3] — 2026-12-24
 
 ### Added

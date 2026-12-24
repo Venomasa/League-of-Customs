@@ -138,7 +138,7 @@ function isFinishedItem(id) {
 // What your champion's players finished against this opponent: { foe, items: [{ id, games, rate }] } or null.
 // They are those of the usual build in your lane: with another build chosen (AP Malphite) they say nothing.
 function itemsAgainstLane(enemies) {
-  if (BUILD_STATE.variant) return null;
+  if (BUILD_STATE.variant || BUILD_STATE.own) return null;
   const lane = myBuildLane();
   const foe = lane && laneOpponent(enemies, lane);
   const page = foe && matchupPage(BUILD_STATE.champKey, lane, championKeyOf(foe.id), true);
@@ -241,7 +241,7 @@ function teamNeeds(enemies) {
 // Of the items your champion's players build, those that answer the enemy team: [{ id, need, note, why }].
 function itemsForTeam(enemies) {
   const b = BUILD_STATE.build;
-  const needs = b && BUILD_STATE.mode ? teamNeeds(enemies) : [];
+  const needs = b && !BUILD_STATE.own && BUILD_STATE.mode ? teamNeeds(enemies) : [];
   const facts = needs.length ? itemFacts() : null;
   if (!facts) return [];
   // The page about your lane opponent has the items of the usual build there. An item few of them build is no advice:

@@ -79,7 +79,7 @@ function overlayGameTab(model, open, ranked) {
   });
   // teams: how many stand side by side, so every tab is as wide. strip: what stays once the game has loaded.
   const out = { view: "game", title: model.title, playing: model.playing, small: model.small, teams, tabs, allies: [], enemies: [], build: null };
-  if (filled("core", "options", "skills", "order")) out.strip = { core: b.core, boots: b.boots, path: b.path || [], pathTitle: b.pathTitle || "", options: b.options, skills: b.skills, order: b.order };
+  if (filled("core", "options", "skills", "order")) out.strip = { core: b.core, boots: b.boots, path: b.path || [], pathTitle: b.pathTitle || "", options: b.options, optionsTitle: b.optionsTitle || "", skills: b.skills, order: b.order };
   if (id === "build") return Object.assign(out, { build: withoutMatchups(b) });
   if (id === "matchups") return Object.assign(out, { groups, note: groups.length ? "" : "No matchup numbers for this game yet" });
   return Object.assign({}, model, out, { allies: model.allies, enemies: model.enemies });

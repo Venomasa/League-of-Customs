@@ -225,6 +225,7 @@ function overlayDamage(players) {
 // Your build
 // ---------------------------------------------------------------------------
 const overlayIsBoots = (id) => isBootsItem(id);
+const OWN_PATH_ITEMS = 5; // of a build of your own, boots included; the others stand under it
 const PATH_ITEMS = 4, PATH_CORE = 3; // without the boots; how many of the usual items always stay
 
 // The order to buy in: first core item, boots, the rest of the core, each with the items it is built from.
@@ -233,6 +234,8 @@ const PATH_ITEMS = 4, PATH_CORE = 3; // without the boots; how many of the usual
 // The first three core items always stay: OP.GG counts them as one build.
 // { steps: [{ icon, parts }], title } - title says what changed, empty when nothing did.
 function overlayBuildPath(b, enemies) {
+  const step = (id) => ({ icon: lolItemIconUrl(id), parts: lolItemParts(id).slice(0, 3).map(lolItemIconUrl) });
+  if (b.own) return { steps: b.order.slice(0, OWN_PATH_ITEMS).map(step), title: "" }; // as you made it
   const items = (b.core || []).slice(0, PATH_ITEMS).map(Number).filter((n) => n > 0), why = [];
   if (!items.length) return { steps: [], title: "" };
   let boots = b.boots && b.boots.length ? Number(b.boots[0]) : 0;
@@ -260,14 +263,14 @@ function overlayBuildPath(b, enemies) {
     taken.forEach((x) => why.push(x.note));
   }
   const order = boots > 0 ? [items[0], boots].concat(items.slice(1)) : items;
-  const steps = order.map((id) => ({ icon: lolItemIconUrl(id), parts: lolItemParts(id).slice(0, 3).map(lolItemIconUrl) }));
-  return { steps, title: why.length ? `Build path · vs ${Array.from(new Set(why)).join(", ")}` : "" };
+  return { steps: order.map(step), title: why.length ? `Build path · vs ${Array.from(new Set(why)).join(", ")}` : "" };
 }
 
 // view: only the parts that are switched on there. enemies: to mark the matchups that are in this game.
 function overlayBuild(view = "select", players = {}) {
-  if (typeof BUILD_STATE === "undefined" || !BUILD_STATE.build || !BUILD_STATE.champId) return null;
+  if (typeof BUILD_STATE === "undefined" || !BUILD_STATE.champId) return null;
   const b = BUILD_STATE.build;
+  if (!b) return view === "select" && BUILD_STATE.error ? overlayOwnOnly() : null;
   const runes = b.runes || {};
   const rune = (id) => lolRuneIconUrl(lolRuneById(id));
   const letters = (list, max) => (list || []).slice(0, max).map((s) => String(s).toUpperCase().charAt(0));
@@ -275,8 +278,8 @@ function overlayBuild(view = "select", players = {}) {
     champ: lolChampionName(BUILD_STATE.champId),
     icon: lolChampionIconUrl(BUILD_STATE.champId),
     role: overlayBuildRole(),
-    variants: view === "select" ? buildChoices().map((c) => ({ id: String(c.index), label: c.label, on: c.on })) : [],
-    source: BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : BUILD_STATE.variant && BUILD_STATE.variants[BUILD_STATE.variant] ? `How ${POSITION_LABELS[BUILD_STATE.variants[BUILD_STATE.variant].lane]} players build it` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
+    variants: view === "select" ? overlayBuildChoices() : [],
+    source: b.own ? ownBuildTitle(b.own) : BUILD_STATE.savedDays !== null && BUILD_STATE.savedDays !== undefined ? "Saved build, OP.GG does not answer" : `${buildBorrowedFrom() ? `From ${buildBorrowedFrom()} on OP.GG` : BUILD_STATE.variant && BUILD_STATE.variants[BUILD_STATE.variant] ? `How ${POSITION_LABELS[BUILD_STATE.variants[BUILD_STATE.variant].lane]} players build it` : "Popular on OP.GG"}, ${b.games < MIN_BUILD_GAMES ? "only " : ""}${Number(b.games || 0).toLocaleString("en-US")} games`,
     ...overlayImport(),
     runes: (runes.primary || []).slice(0, 4).map(rune),
     tree: runes.secondaryTreeId ? rune(runes.secondaryTreeId) : "",
@@ -286,7 +289,8 @@ function overlayBuild(view = "select", players = {}) {
     start: (b.starter || []).slice(0, 3).map(lolItemIconUrl),
     core: (b.core || []).slice(0, 4).map(lolItemIconUrl),
     boots: b.boots && b.boots.length ? lolItemIconUrl(b.boots[0]) : "",
-    options: (b.situational || []).slice(0, 5).map(lolItemIconUrl),
+    options: (b.own ? b.order.slice(OWN_PATH_ITEMS) : b.situational || []).slice(0, 5).map(lolItemIconUrl),
+    optionsTitle: b.own ? "Then" : "",
     path: [],
     pathTitle: "",
     skills: letters(b.skillMax, 3),
@@ -295,7 +299,7 @@ function overlayBuild(view = "select", players = {}) {
     good: overlayMatchups(b.good, players.enemies),
     bad: overlayMatchups(b.bad, players.enemies),
   };
-  if (!build.core.length && !build.skills.length) return null;
+  if (!build.core.length && !build.skills.length && !b.own) return null;
   const path = overlayBuildPath(b, players.enemies);
   Object.assign(build, { path: path.steps, pathTitle: path.title });
   const show = (part) => overlayShows(view, part);
@@ -324,16 +328,29 @@ function overlayBuild(view = "select", players = {}) {
   return view === "game" && !used && !build.lane ? null : build;
 }
 
+// OP.GG does not answer: your own builds can be chosen all the same.
+function overlayOwnOnly() {
+  const variants = overlayBuildChoices();
+  return variants.length ? { champ: lolChampionName(BUILD_STATE.champId), icon: lolChampionIconUrl(BUILD_STATE.champId), role: overlayBuildRole(), source: "Your own builds", variants } : null;
+}
+
+// Three of your own at most: the first ones, and always the chosen one.
+function overlayBuildChoices() {
+  const all = buildChoices(), own = all.filter((c) => c.own), shown = own.slice(0, 3), on = own.find((c) => c.on);
+  if (on && !shown.includes(on)) shown[2] = on;
+  return all.filter((c) => !c.own).slice(0, 4).concat(shown).map((c) => ({ id: String(c.index), label: c.label, on: c.on, own: !!c.own }));
+}
+
 // "Top", or with another build chosen "Top · AP".
 function overlayBuildRole() {
-  const chosen = BUILD_STATE.variant ? buildChoices().find((c) => c.on) : null;
+  const chosen = BUILD_STATE.variant && !BUILD_STATE.own ? buildChoices().find((c) => c.on) : null;
   return chosen ? `${buildModeLabel()} · ${chosen.label.split(" · ")[0]}` : buildModeLabel();
 }
 
 // The bar under the champion: a button in champion select. status: its text, press: it can be pressed.
 function overlayImport() {
   const state = buildImportState();
-  const parts = (BUILD_STATE.gameMode || {}).id === "ULTBOOK" ? "runes and items" : "runes, spells and items";
+  const parts = BUILD_STATE.own ? ownBuildParts(BUILD_STATE.own).join(" and ") || "this build" : (BUILD_STATE.gameMode || {}).id === "ULTBOOK" ? "runes and items" : "runes, spells and items";
   return {
     status: {
       busy: "Importing...",
@@ -352,7 +369,7 @@ function handleOverlayAction(data) {
   if (data.overlayAction === "tab" && (OVERLAY_TABS[overlayView()] || []).some(([id]) => id === value)) OVERLAY_TAB.id = value;
   else if (data.overlayAction === "lane" && TIER_LANES.some(([id]) => id === value)) OVERLAY_TAB.lane = value;
   else if (data.overlayAction === "import" && overlayView() === "select" && !BUILD_STATE.importing) importCurrentBuild(false);
-  else if (data.overlayAction === "variant" && overlayView() === "select") chooseBuildVariant(Number(value));
+  else if (data.overlayAction === "variant" && overlayView() === "select") chooseBuildVariant(value);
   pushOverlayModel();
 }
 

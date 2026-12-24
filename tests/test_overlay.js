@@ -3,7 +3,7 @@ const assert = require("assert");
 const vm = require("vm");
 const { loadScripts } = require("./helpers/browser_sandbox");
 
-const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js", "overlay.js", "overlay_tabs.js", "overlay_settings.js"]);
+const ctx = loadScripts(["lol_data.js", "lol_assets.js", "app.js", "current_lobby.js", "scouting.js", "build_import.js", "own_builds.js", "matchups.js", "tier_list.js", "champion_extras.js", "profile_stats.js", "overlay.js", "overlay_tabs.js", "overlay_settings.js"]);
 const run = (code) => vm.runInContext(code, ctx);
 const get = (code) => JSON.parse(run(`JSON.stringify(${code})`));
 

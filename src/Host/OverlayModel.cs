@@ -41,6 +41,7 @@ namespace LoLRandomizer
         public List<string> Skills = new List<string>(), Order = new List<string>();
         public List<OverlayTab> Variants = new List<OverlayTab>(); // builds of other styles to choose from, in champion select
         public List<OverlayStep> Path = new List<OverlayStep>(); // the order to buy in, with what each item is built from
+        public string OptionsTitle = "Then pick what fits";
         public string PathTitle = ""; // "Build path · vs AP, heal" when the enemy picks changed it
         public string Mine = "";    // the player's own record on the pick
         public int MineRate = -1, MineGames;
@@ -51,7 +52,7 @@ namespace LoLRandomizer
     internal class OverlayStep { public string Icon = ""; public List<string> Parts = new List<string>(); }
 
     // A tab, or with an Icon a lane to choose. On: the open one.
-    internal class OverlayTab { public string Id = "", Label = "", Icon = ""; public bool On; }
+    internal class OverlayTab { public string Id = "", Label = "", Icon = ""; public bool On, Own; }
 
     // Champions or items in a row, with a title. Tone: "good", "bad" or by each win rate.
     internal class OverlayGroup { public string Title = "", Tone = ""; public List<OverlayMatchup> List = new List<OverlayMatchup>(); }
@@ -164,8 +165,8 @@ namespace LoLRandomizer
                 Spells = Strings(b, "spells", 2, 300), Start = Strings(b, "start", 3, 300), Core = Strings(b, "core", 4, 300),
                 Options = Strings(b, "options", 5, 300), Skills = Strings(b, "skills", 3, 1), Order = Strings(b, "order", 18, 1),
                 Mine = Str(b, "mine", 50), MineRate = Num(b, "mineRate", -1), MineGames = Math.Max(0, Num(b, "mineGames", 0)),
-                Variants = TabList(b, "variants"),
-                PathTitle = Str(b, "pathTitle", 60),
+                Variants = TabList(b, "variants", 7),
+                PathTitle = Str(b, "pathTitle", 60), OptionsTitle = Str(b, "optionsTitle", 20).Length > 0 ? Str(b, "optionsTitle", 20) : "Then pick what fits",
                 Path = Objects(b, "path", 5).Select(d => new OverlayStep { Icon = Str(d, "icon", 300), Parts = Strings(d, "parts", 3, 300) }).Where(x => x.Icon.Length > 0).ToList()
             };
         }
@@ -183,10 +184,10 @@ namespace LoLRandomizer
             }
         }
 
-        private static List<OverlayTab> TabList(Dictionary<string, object> root, string key)
+        private static List<OverlayTab> TabList(Dictionary<string, object> root, string key, int max = 5)
         {
             var result = new List<OverlayTab>();
-            foreach (var d in Objects(root, key, 5)) result.Add(new OverlayTab { Id = Str(d, "id", 12), Label = Str(d, "label", 24), Icon = Str(d, "icon", 300), On = Flag(d, "on") });
+            foreach (var d in Objects(root, key, max)) result.Add(new OverlayTab { Own = Flag(d, "own"), Id = Str(d, "id", 12), Label = Str(d, "label", 24), Icon = Str(d, "icon", 300), On = Flag(d, "on") });
             return result;
         }
 

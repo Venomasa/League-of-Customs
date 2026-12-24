@@ -43,6 +43,8 @@ function loadChampionFile(id) {
 const isChampionId = (id) => typeof id === "string" && /^[A-Za-z]{2,20}$/.test(id);
 const builderChamp = () => (BUILDER.champ ? (WIKI_STATE.championsMap || {})[BUILDER.champ] || null : BUILDER.any ? ANY_CHAMPION : null);
 const builderItem = (id) => (id && (WIKI_STATE.allItems || {})[id]) || null;
+const builderItemKnown = (id) => !Object.keys(WIKI_STATE.allItems || {}).length || !!builderItem(id); // before the list is here nothing counts as gone
+const builderIsBootsId = (id) => (builderItem(id) ? builderIsBoots(id) : isBootsItem(id));
 
 // Which boots and Tear items turn into which others, worked out once for each patch's items.
 let _builderLinks = {};
@@ -108,6 +110,7 @@ function loadBuilderPatch() {
 
 // Called when champions, items or a champion's ability page arrive.
 function refreshBuilder(champId) {
+  if (!champId && BUILD_STATE.own) { keepOwnBuild(); renderBuildPanel(); }
   if (!BUILDER.ready || _activeAppTab !== "builder" || (champId && champId !== BUILDER.champ)) return;
   if (!champId) loadBuilderPatch();
   if (champId && document.getElementById("builderResults")) renderBuilderResults();

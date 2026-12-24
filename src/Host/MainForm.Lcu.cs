@@ -552,7 +552,7 @@ private static readonly Dictionary<string, int> _championNumericMap = new Dictio
                 {
                     int.TryParse(payload["championId"].ToString(), out champNumericId);
                 }
-                if (champNumericId <= 0)
+                if (champNumericId <= 0 && !skipHover) // a build for any champion has no champion, whatever its name
                 {
                     string normChamp = champName.Trim().ToLowerInvariant();
                     if (_championNumericMap.ContainsKey(normChamp))
